@@ -407,10 +407,17 @@ spells that make a warning apply. Ask the author before changing
   border inside the icon so the slot covers it whole. Out of combat, DBR
   sets its level: under the slot while the buff is up on everyone (armed to
   recast it on you, `ArmedAction`, a Druid's with /cancelform), above it
-  while anyone lacks it or yours runs out (smart click, countdown). In
+  while a group member lacks it or yours runs out (smart click, countdown).
+  While only you lack it, under the empty slot (`Raise`'s empty,
+  `icon.emptySlot`; Neoila, 2026-11-28: Divine Spirit cast in combat stayed
+  shown until combat ended), with the glow at full size: a cast in combat
+  then shows at once, the slot drawing the buff over our icon, and
+  `OwnCast` hides the glow (alpha only), which is wider than the icon. In
   combat our icon's level does not change: when a buff drops the engine
-  hides its slot and the red-bordered icon shows through. A state above the slot at combat start
-  stays until combat ends. Without the container, up buffs' icons hide, as
+  hides its slot and the red-bordered icon shows through. A state above the
+  slot at combat start stays until combat ends. Known gap: the buff cast on
+  you by another player in combat leaves the glow's edge around the slot
+  until combat ends (no cast event of yours). Without the container, up buffs' icons hide, as
   before 1.2.0.
 - No reminders on a flight path (author: one you cannot act on is noise):
   `UnitOnTaxi("player")` (pinned UnitDocumentation.lua:2570; secret or

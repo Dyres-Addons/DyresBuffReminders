@@ -18,7 +18,7 @@ local addonName, DBR = ...
 -- in and out of combat. Under it sits our icon, armed to recast it on you:
 -- when the buff expires, is dispelled, or is cancelled, the engine hides its
 -- slot and our pulsing icon shows through, also in combat. Out of combat,
--- while anyone lacks the buff or yours is running out, our icon is raised
+-- while a group member lacks the buff or yours is running out, our icon is raised
 -- above the slot, with its smart click (group members, the tank, the group
 -- version) and countdown; that state stays through a fight. AddOn code can
 -- read none of this in combat (found in client: these auras are secret
@@ -928,7 +928,7 @@ end
 -- while the buff is up; elsewhere it is the action bars' size, around it.
 local function SizeAlert(icon)
     local alert = icon.alert
-    local size = ICON_SIZE * (icon.underSlot and 1 or GLOW_OUTSIDE)
+    local size = ICON_SIZE * (icon.underSlot and not icon.emptySlot and 1 or GLOW_OUTSIDE)
     if alert and alert.size ~= size then
         alert.size = size
         alert:ClearAllPoints()
@@ -1113,12 +1113,15 @@ local function Countable(reminder)
 end
 
 -- Out of combat: our icon above the slot (anyone lacks it, it runs out, or
--- unlocked) or under it (the slot covers it while the buff is up).
-local function Raise(icon, holder, above)
+-- unlocked) or under it (the slot covers it while the buff is up). empty:
+-- under a slot with no buff yet (only you lack it), so the glow keeps its
+-- full size; your own cast in combat hides it (OwnCast).
+local function Raise(icon, holder, above, empty)
     if holder.slot then
         icon:SetFrameLevel(holder.slot:GetFrameLevel() + (above and SLOT_LEVELS_ABOVE or -SLOT_LEVELS_ABOVE + 1))
     end
     icon.underSlot = holder.slot ~= nil and not above
+    icon.emptySlot = icon.underSlot and empty == true or nil
     SizeAlert(icon)
 end
 
@@ -1436,12 +1439,22 @@ function DBR.RefreshReminders()
             icon.missing, icon.soon = MissingNames(missing, false), MissingNames(missing, true)
             if #missing > 0 then
                 -- Someone lacks it, or yours runs out: ours, above the slot;
-                -- red while anyone lacks it, else yellow and flashing.
+                -- red while anyone lacks it, else yellow and flashing. Only
+                -- you lack it: ours under the slot, which is empty, so it
+                -- shows; cast in combat, the slot draws the buff over it at
+                -- once (Neoila, 2026-11-28: Divine Spirit stayed until
+                -- combat ended, as our icon cannot move down in combat).
                 ApplyClick(icon, reminder, ClickAction(reminder, missing))
                 ShowIcon(icon, true, #missing)
                 ShowTimeLeft(icon, missing)
                 SetDriver(icon, neededDriver)
-                Raise(icon, holder, true)
+                local onlyYou = true
+                for _, entry in ipairs(missing) do
+                    if entry.unit ~= "player" or entry.soon then
+                        onlyYou = false
+                    end
+                end
+                Raise(icon, holder, not onlyYou, onlyYou)
                 local lacking = #icon.missing > 0
                 local timed = reminders.timed[reminder.key]
                 -- Someone but the unit DBR times needs it: in combat, DBR
@@ -2022,12 +2035,17 @@ local function OwnCast(name)
         local mine = kind == "group" or reminder.castOnYou
             or not (reminder.group or reminder.others or reminder.tank)
         if kind and holder and holder.warn and (mine or CastOn(reminders.timed[key] or "player")) then
+            -- Only you lacked it: the slot now draws it over our icon; the
+            -- glow, wider than the icon, goes (alpha only, as RedAtEnd).
+            local icon = reminders.icons[key]
+            if icon and icon.emptySlot then
+                icon.glow:SetAlpha(0)
+            end
             local seen = reminders.seen[key]
             local duration = seen and seen.duration or reminder.duration
             if duration then
                 local expires = GetTime() + duration
                 reminders.seen[key] = {expires = expires, duration = duration}
-                local icon = reminders.icons[key]
                 if icon.redAtEnd then
                     icon.glow:SetAlpha(0)
                     icon.timeLeft:SetCooldown(GetTime(), duration)

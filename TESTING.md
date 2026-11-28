@@ -519,6 +519,11 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       ready, in and out of combat; a higher rank of Frost Nova chimes too;
       Text to Speech says "Blink ready"; the "Chime early" slider moves the
       chime; "Enable" under Chimes off silences them while the buff reminders keep working.
+- [ ] Buff cast in combat, unreleased (Neoila): a Priest solo with Divine
+      Spirit missing enters combat and clicks the glowing icon: the buff's
+      own icon and time show at once, with no glow around it; it does not
+      wait for the end of combat. In a group where someone else lacks it,
+      the reminder stays until combat ends, as before.
 - [ ] Unlearned chimes, 1.15.1: a level 21 Warlock opens `/dbr` and WTF's
       Chimes page: Shadowburn, Conflagrate, Amplify Curse, Bane of Doom, and
       Inferno are listed with grey names, checkboxes, and sound menus; Death

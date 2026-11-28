@@ -5,6 +5,12 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.16.1
+
+### Fixes
+
+- When you cast a missing buff on yourself in combat, its reminder now goes away right away, instead of waiting until the fight ends. Thanks to Neoila for the report. In a group where someone else still lacks the buff, the reminder stays until the fight ends, because the game doesn't let AddOns check their buffs in combat.
+
 ## 1.16.0
 
 ### Features

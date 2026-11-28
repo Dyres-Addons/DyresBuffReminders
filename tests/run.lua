@@ -310,12 +310,13 @@ local function secret()
 end
 
 -- Whether a buff's reminder can be seen: shown, and not under its aura slot
--- (where the engine draws the buff while it is up).
+-- (where the engine draws the buff while it is up). Under an empty slot (only
+-- you lack the buff, read out of combat) it shows.
 local function visible(icon)
     if not icon.shown then return false end
     local slot = icon.parent and icon.parent.slot
     if not slot then return true end
-    return icon:GetFrameLevel() > slot:GetFrameLevel()
+    return icon:GetFrameLevel() > slot:GetFrameLevel() or (type(icon.missing) == "table" and #icon.missing > 0)
 end
 
 local function fixture(options)
@@ -3802,6 +3803,52 @@ test("the lead is a share of the buff's own length: 60 minutes at 10% is 6 minut
     equal(visible(intellect), false, "per buff and rank: 10% of a 10-minute one is 60 seconds")
 end)
 
+test("only you lack a buff: ours under the empty slot, so a cast in combat shows the buff at once (Neoila)", function()
+    local state = fixture({class = "PRIEST", glowArt = true, known = {[14752] = true},
+        db = {spells = {divineSpirit = true}, groups = {divineSpirit = false}}})
+    local icon, slot = state.icon("divineSpirit"), state.slotOf("divineSpirit")
+    equal(visible(icon), true, "missing: it shows")
+    equal(icon:GetFrameLevel() < slot:GetFrameLevel(), true, "under the slot, which is empty")
+    equal(icon.alert.shown, true, "the glow")
+    equal(icon.alert.width, 56, "at full size: no buff covers it yet")
+    equal(icon.attributes.spell1, "Divine Spirit", "a click casts it")
+    equal(icon.attributes.unit1, "player", "on you")
+    state.combat = true
+    state.applyDrivers()
+    state.emit("PLAYER_REGEN_DISABLED")
+    state.cast(14752)
+    equal(icon.glow.alpha, 0, "your cast: the glow, wider than the icon, goes")
+    equal(icon:GetFrameLevel() < slot:GetFrameLevel(), true, "the slot draws the buff over our icon")
+    state.buff("player", "Divine Spirit", state.now + 1800)
+    state.combat = false
+    state.applyDrivers()
+    state.emit("PLAYER_REGEN_ENABLED")
+    equal(visible(icon), false, "after combat: up, under the slot")
+    equal(icon.glow.alpha, 1, "armed again for the moment it drops")
+    equal(icon.alert.width, 40, "inside the icon, so the slot covers it")
+    -- Running out: above the slot, which draws the buff.
+    state.wait(1800 - 179)
+    equal(icon:GetFrameLevel() > slot:GetFrameLevel(), true, "running out: ours above the slot")
+    equal(icon.emptySlot, nil)
+    -- A group member lacks it: above the slot, for the click on them; your
+    -- cast in combat leaves them lacking, so it stays.
+    local group = fixture({class = "PRIEST", glowArt = true, known = {[14752] = true},
+        db = {spells = {divineSpirit = true}, groups = {divineSpirit = true}}})
+    group.party({{name = "Healy", class = "PRIEST"}})
+    group.buff("player", "Divine Spirit", group.now + 1800)
+    group.update("UNIT_AURA", "player")
+    local gicon = group.icon("divineSpirit")
+    equal(gicon:GetFrameLevel() > group.slotOf("divineSpirit"):GetFrameLevel(), true, "someone else lacks it: above")
+    group.units.player.buffs = {}
+    group.update("UNIT_AURA", "player")
+    equal(gicon:GetFrameLevel() > group.slotOf("divineSpirit"):GetFrameLevel(), true, "you and they lack it: above")
+    group.combat = true
+    group.applyDrivers()
+    group.emit("PLAYER_REGEN_DISABLED")
+    group.cast(14752)
+    equal(gicon.glow.alpha, 1, "they still lack it: the glow stays")
+end)
+
 test("Missing buff Glow: the glow shows instead of the red edge only while the buff is gone", function()
     local state = fixture({glowArt = true, known = {[INTELLECT] = true}})
     equal(state.dbr.db.missingStyle, "glow", "the default")
@@ -3819,7 +3866,7 @@ test("Missing buff Glow: the glow shows instead of the red edge only while the b
     equal(intellect.glow.backdropBorder[4], 0, "missing: the red edge is clear")
     equal(alert.shown, true, "and the glow shows")
     equal(alert.flip.playing, true)
-    equal(alert.width, 56, "raised above the slot: the action bars' 1.4 times")
+    equal(alert.width, 56, "missing: the action bars' 1.4 times")
     state.buff("player", "Arcane Intellect", state.now + 600)
     state.update("UNIT_AURA", "player")
     equal(alert.shown, true, "up: armed under the slot, for the moment it drops")
