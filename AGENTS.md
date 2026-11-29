@@ -1281,8 +1281,7 @@ switching; no account table.
   dated status reports or test-result logs to the docs; CHANGELOG.md is the
   release record. Keep README's claims true.
 - The project uses the MIT License. The public author name is `Dyre` (TOC
-  `## Author`, login banner, listings); LICENSE keeps the legal name, John
-  Bedworth, and the release builder requires that exact notice.
+  `## Author`, login banner, listings); LICENSE holds the name Dyre, and the release builder requires that exact notice.
 - The TOC has `## Group: DyresToolkit` (author, 2026-10-19), so DBR nests
   under Dyre's Toolkit's "Dyre's AddOns" section in the in-game AddOn list;
   `## Category: Buffs & Debuffs` stays for when the toolkit is missing (a child
