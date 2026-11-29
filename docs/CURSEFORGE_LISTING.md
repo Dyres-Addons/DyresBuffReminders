@@ -18,8 +18,8 @@ tested.
 | Logo | artwork/dyres-buff-reminders-logo.png (1024 x 1024); artwork/dyres-buff-reminders-logo-512.png if a smaller square is wanted |
 | Relations | Dyre's Sounds (slug `dyres-sounds`), for the chimes' and procs' sounds, and Dyre's Toolkit (slug `dyres-toolkit`), which places and sizes DBR's bars and holds its settings: both required dependencies. CI uploads set them; add them by hand on any file uploaded through the website. |
 | Screenshots | None yet (no artwork/screenshots/ folder; see artwork/README.md). Any old gallery image showing the 1.1.0 buff bars is out of date. |
-| Source | https://github.com/jbedworth/DyresBuffReminders |
-| Issues | https://github.com/jbedworth/DyresBuffReminders/issues |
+| Source | https://github.com/Dyres-Addons/DyresBuffReminders |
+| Issues | https://github.com/Dyres-Addons/DyresBuffReminders/issues |
 | Donation | Ko-fi, https://ko-fi.com/dyre_janelle (the project's Donation field) |
 
 ## Summary
@@ -105,9 +105,9 @@ I made it for World of Warcraft: Forever 1.60.1 and tested it on build 70450. It
 
 WowUp users with 2.24.0 or later can install from the repository URL, because the GitHub releases carry what WowUp needs.
 
-Let me know what you think in the comments, or open an issue at https://github.com/jbedworth/DyresBuffReminders/issues for a bug.
+Let me know what you think in the comments, or open an issue at https://github.com/Dyres-Addons/DyresBuffReminders/issues for a bug.
 
 Dyre's AddOns are free. If you enjoy them, you can support them on Ko-fi: https://ko-fi.com/dyre_janelle
 
-Source (MIT): https://github.com/jbedworth/DyresBuffReminders
+Source (MIT): https://github.com/Dyres-Addons/DyresBuffReminders
 ```

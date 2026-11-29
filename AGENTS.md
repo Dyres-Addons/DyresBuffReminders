@@ -1292,7 +1292,7 @@ switching; no account table.
   2026-11-20; John's own art, made by scripts/make_arcane_arcs.py). The
   builder checks them as 32-bit square TGAs (MEDIA_FILES). Add no other
   without agreement.
-- Git origin: git@github.com:jbedworth/DyresBuffReminders.git (public, as all
+- Git origin: git@github.com:Dyres-Addons/DyresBuffReminders.git (public, as all
   of the author's AddOns). Inspect Git state before acting and preserve user
   work. Text is LF under
   .gitattributes.
