@@ -12,14 +12,14 @@ the in-client results in TESTING.md.
   IDs are a starting point only; Forever adds new spells with new IDs (Seal
   of Fury, found in client; it did not exist in Classic). No Classic ID
   checked in client has changed on Forever so far (Polymorph, Conjure Water
-  and Food ranks 1-3; John, 2026-11-16).
+  and Food ranks 1-3; Dyre, 2026-11-16).
 - **Blizzard's WoW Forever Beta Development Notes** (official forum thread
   https://us.forums.blizzard.com/en/wow/t/2360696, Sept 24 and Oct 1 read
   directly; Oct 8 and Oct 15/16 read as a summary). Marked **[B]**.
 - **Fan summaries** (https://wowforeverguides.com/classes/changes and
   https://lfcarry.com/guides/wow-forever-class-changes, both mid-October).
   Marked **[fan]**: plausible, unconfirmed.
-- **In client** (John's tests and `/dbr probe`). Marked **[client]**. This is
+- **In client** (Dyre's tests and `/dbr probe`). Marked **[client]**. This is
   the only proof that counts for IDs and combat behavior.
 - Forever is still in beta: anything here can change with a patch.
 
@@ -139,7 +139,7 @@ changes and limits). Priority: **P1** next release, **P2** soon, **P3** later.
 | Pet | — | **P2** "No demon summoned" reminder, out of combat | — |
 | Proc | Nightfall (off) | **P3** Soul Harvest (renamed, mana regen [B]) if it is a buff | — |
 | Cooldown chimes | 10 | — | Curse of Agony and Curse of Doom become "Banes", one per Warlock per target [fan]; Doom chime name may change. |
-| Consumable | — | **P1** Soul Shard count and warn-at (Class Consumables, John-approved design: DBR shows, WTF deletes) | No shard change found on Forever. Firestone/Spellstone become weapon imbues [fan]: probe. Healthstone/Soulstone stay in WTF (author). |
+| Consumable | — | **P1** Soul Shard count and warn-at (Class Consumables, Dyre-approved design: DBR shows, WTF deletes) | No shard change found on Forever. Firestone/Spellstone become weapon imbues [fan]: probe. Healthstone/Soulstone stay in WTF (author). |
 
 ### Rogue
 

@@ -267,8 +267,8 @@ local function RefreshAmmo()
     if not itemID or (count and count <= 0) then
         -- An empty ammo slot or none left: missing. Ammo of that kind in a
         -- bag is not fired until you put it in the ammo slot (found in client:
-        -- John used up his arrows, the slot was empty, and his quiver was
-        -- full of the next tier). John's words for the hint.
+        -- Dyre used up his arrows, the slot was empty, and his quiver was
+        -- full of the next tier). Dyre's words for the hint.
         state = "missing"
         ammo.hint = InBags(kind) and HINT_IN_BAGS or HINT_NOT_IN_BAGS
     elseif count and count <= saved.ammoWarn then
@@ -560,7 +560,7 @@ local function ReportReagent(entry)
         tostring(entry.state)))
 end
 
--- /dbr debug: what John needs to confirm ammo on Forever in one line.
+-- /dbr debug: what Dyre needs to confirm ammo on Forever in one line.
 function DBR.ReportConsumablesDebug()
     if not ammo.list then
         DBR.Report("debug consumables none for this class")

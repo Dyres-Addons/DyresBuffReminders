@@ -11,7 +11,7 @@ local _, DBR = ...
 -- (CustomAuraContainerTemplate from Blizzard_AuraContainer): AddOn code cannot
 -- read auras in combat there, so the engine reads them and draws into regions
 -- the AddOn made. Classic Era and Anniversary have no such engine, but AddOn code may
--- read auras in combat and nothing is secret (John, WTF 1.3.2: "how can we get
+-- read auras in combat and nothing is secret (Dyre, WTF 1.3.2: "how can we get
 -- those up and working on pre-forever?"). There this file gives the same
 -- container in plain Lua: AddAuraSlot, SetUnit, UpdateAllAuras, and
 -- SetAuraSlotCandidateFilters, each slot one hidden button whose initializer

@@ -67,10 +67,10 @@ local RED = {1, 0.2, 0.2}
 local YELLOW = {1, 1, 0}
 local PULSE_SECONDS = 0.6
 local PULSE_LOW_ALPHA = 0.15
--- The missing look (John, 2026-11-20, from a player's request: "so the glow
+-- The missing look (Dyre, 2026-11-20, from a player's request: "so the glow
 -- shows instead of the red border"; "glow only for gone", running out stays
 -- yellow): "glow", the action bars' proc glow, or "border", the red border.
--- Glow is the default (John, in client: "new effect looks good, ship it").
+-- Glow is the default (Dyre, in client: "new effect looks good, ship it").
 DBR.MISSING_STYLE_ORDER = {"glow", "border"}
 DBR.MISSING_STYLE_LABELS = {glow = "Glow", border = "Red border"}
 DBR.DEFAULT_MISSING_STYLE = "glow"
@@ -106,7 +106,7 @@ local GROUP_SPELL_AT = 2
 -- one refresh this long after the first covers each burst.
 local REFRESH_DELAY = 0.2
 -- A group, role, or zone change is checked again this many seconds later
--- (John, 2026-11-25, as Dyre's Toolkit's pet taunt fix: "Yes, both"; found
+-- (Dyre, 2026-11-25, as Dyre's Toolkit's pet taunt fix: "Yes, both"; found
 -- in client in the toolkit: the first check came before the group, role, or
 -- pet bar data was ready, and nothing fired again while autocast stayed on).
 -- One timer; a newer event makes the waiting one do nothing.
@@ -118,18 +118,18 @@ local TIMER_SLACK = 0.05
 -- AddOn restrictions that hide auras out of combat (found in client, 1.13.2:
 -- every boss fight in Dire Maul showed buffs that were up as missing; a
 -- read during the encounter, out of combat, returned nothing, not a secret).
--- Map is left out: Deadmines has it, and reads there worked (John, in client).
+-- Map is left out: Deadmines has it, and reads there worked (Dyre, in client).
 -- Pinned RestrictedActionsConstantsDocumentation.lua.
 local AURA_RESTRICTIONS = {"Encounter", "ChallengeMode", "PvPMatch"}
 
--- The Aspect reminder's modes (Buffs.lua's combatAspect; John, 1.8.0):
+-- The Aspect reminder's modes (Buffs.lua's combatAspect; Dyre, 1.8.0):
 -- Normal (default), Speed-Running (Cheetah is fine in combat), Disabled.
 DBR.ASPECT_MODE_ORDER = {"normal", "speed", "off"}
 DBR.ASPECT_MODE_LABELS = {normal = "Normal", speed = "Speed-Running", off = "Disabled"}
 
--- "Show only when needed", per buff (db.needed[key]; John, 2026-11-18: "A
+-- "Show only when needed", per buff (db.needed[key]; Dyre, 2026-11-18: "A
 -- yes, per buff"). Default on for a short buff (combatWindow: Battle Shout),
--- off for a long one (John, 2026-11-19, "1a", reversing "default all short
+-- off for a long one (Dyre, 2026-11-19, "1a", reversing "default all short
 -- and long term buffs to on"): on, a buff dropped in a fight (dispelled or
 -- cancelled) stays hidden until its timed warning, because AddOn code
 -- cannot see it go (found in client, 2026-11-19: UNIT_AURA's removed IDs
@@ -139,10 +139,10 @@ DBR.ASPECT_MODE_LABELS = {normal = "Normal", speed = "Speed-Running", off = "Dis
 -- ones off once. While the buff is up and outside its lead, its icon and the game's
 -- buff icon in its place show at "Visibility when not needed"
 -- (db.faintPercent, 0 to 80%, default 0: hidden), the same alpha in and out
--- of combat (John: "it should be consistent alpha both in and out of
+-- of combat (Dyre: "it should be consistent alpha both in and out of
 -- combat"). Off, the icon always shows in full. 80% at most: more would be
--- the switch off (John). Players asked for 1.10's invisible Battle Shout
--- back, so 0 is the default (John: "waive it; default Hidden, apply to
+-- the switch off (Dyre). Players asked for 1.10's invisible Battle Shout
+-- back, so 0 is the default (Dyre: "waive it; default Hidden, apply to
 -- all"). A hidden icon still takes clicks in combat (a click there casts
 -- the buff): in combat AddOn code cannot hide a secure button or turn its
 -- mouse off, only change its alpha. Out of combat at 0 it is hidden.
@@ -168,7 +168,7 @@ function DBR.NeededDefault(reminder)
     return reminder.combatWindow == true
 end
 
--- "Show only in combat" (db.combatOnly[key], default off; John, 2026-11-26),
+-- "Show only in combat" (db.combatOnly[key], default off; Dyre, 2026-11-26),
 -- for a short buff (combatWindow: Battle Shout). On, out of combat nothing of
 -- it shows (our icon, the game's slot, the running-out border), missing or
 -- not; in combat it shows as before. The icon's driver lets the game show it
@@ -379,7 +379,7 @@ function DBR.SanitizeReminders(db, sanitizePosition)
                 db.spells[key] = reminder.on
             end
             if reminder.combatAspect then
-                -- The mode replaces the switch (John, 1.8.0): a switch saved off is Disabled.
+                -- The mode replaces the switch (Dyre, 1.8.0): a switch saved off is Disabled.
                 if not DBR.ASPECT_MODE_LABELS[db.aspectMode] then
                     db.aspectMode = spells[key] == false and "off" or "normal"
                 end
@@ -1165,7 +1165,7 @@ end
 -- The Aspect reminder has no visibility driver: the game's driver manager
 -- shows or hides a frame with one every 0.2 s, changed or not (pinned
 -- SecureStateDriver.lua:95-105 and :119-129), so a secure Hide in combat held
--- for at most 0.2 s (found in client, John, 2026-11-14: after a click on the
+-- for at most 0.2 s (found in client, Dyre, 2026-11-14: after a click on the
 -- reminder in combat it "faded, and then went away when combat ended"). An
 -- attribute driver sets its attribute only on a change (:106-115), so the
 -- icon gets "state-dbrcombat" (1 in combat, else 0) and this handler (a
@@ -1199,7 +1199,7 @@ local function OnTaxi()
     return not DBR.IsSecret(onTaxi) and onTaxi == true
 end
 
--- The Aspect reminder (Buffs.lua's combatAspect; John, 1.8.0): "gives a
+-- The Aspect reminder (Buffs.lua's combatAspect; Dyre, 1.8.0): "gives a
 -- visual indicator in or out of combat if you have no aspect at all up - Red
 -- Outline. If I enter combat without an aspect up, or with Cheeta or Pack up,
 -- it should similarly show a visual indicator". One secure icon with a red
@@ -1244,7 +1244,7 @@ local function AspectNow(reminder)
     return travel or "none"
 end
 
--- Whether an aspect up in combat is a problem (John): Pack in Normal and
+-- Whether an aspect up in combat is a problem (Dyre): Pack in Normal and
 -- Speed-Running; Cheetah in Normal only ("sometimes hunters fight with Cheeta
 -- up in the open world to kill fast"); a combat aspect never.
 local function BadInCombat(reminder, name)
@@ -1911,7 +1911,7 @@ end
 -- Battle Shout). It counts YOUR casts (author: "a helper to maintain YOUR
 -- battle shout's up-time"). A hidden icon still takes clicks (it casts the
 -- buff). Transparent until 2026-11-17, faint in 1.11.0, transparent again by
--- default (John, 2026-11-18). "Show buffs only when needed" (John,
+-- default (Dyre, 2026-11-18). "Show buffs only when needed" (Dyre,
 -- 2026-11-17) used the same window for every buff (Windowed); since
 -- 2026-11-18 each buff has its own switch, and all use db.faintPercent.
 
@@ -2268,7 +2268,7 @@ local function SampleText(warning)
 end
 
 -- The message box shows only while DBR can give a warning, or one still
--- shows (John, 2026-11-27: in layout mode an empty "Warning messages"
+-- shows (Dyre, 2026-11-27: in layout mode an empty "Warning messages"
 -- outline beside Dyre's Threat and Combat Tools' one: "I can't tell what the
 -- top warning messages are from"). The toolkit's outline is a child of the
 -- frame, so it hides too. Not protected: fine in combat. The place stays

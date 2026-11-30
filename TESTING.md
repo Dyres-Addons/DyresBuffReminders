@@ -388,7 +388,7 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       count, also in combat as you shoot. Set Warn at above your count: the
       count turns red and pulses. Unequip the arrows (keep them in a bag):
       missing, tooltip "You have ammunition in your inventory. Remember to
-      equip your ammo." Use up the arrows, then buy the next tier (John,
+      equip your ammo." Use up the arrows, then buy the next tier (Dyre,
       1.8.0): the slot is empty, count 0, red, and the same tooltip. A thrown weapon or wand: nothing
       shows. `/dbr debug` shows `debug ammo ... countAPI=ok`.
 - [ ] Paladin, Righteous Fury, 1.5.0: solo with it down, it shows (with or
@@ -529,7 +529,7 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       Inferno are listed with grey names, checkboxes, and sound menus; Death
       Coil is live. A Mage with only a higher rank of a chime spell sees it live.
 - [ ] Frost Mage (talent): Cold Snap cancels Frost Nova's chime. Frost
-      only: not checked in client; not a release blocker (John, 2026-11-16).
+      only: not checked in client; not a release blocker (Dyre, 2026-11-16).
 - [ ] On each other class: `/dbr debug` shows `name=` for every chime spell,
       and a spell on by default chimes after a cast in combat. As a Rogue,
       Preparation cancels Sprint's chime.
@@ -566,7 +566,7 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       `debug combo` line shows whether the count reads as secret; if so,
       each point plays one mid note and a finisher plays the spend sound
       (`/dbr probe` to confirm the events).
-- [ ] Cast chime delay 0.2 s (John, 2026-11-17: "reduce the delay by
+- [ ] Cast chime delay 0.2 s (Dyre, 2026-11-17: "reduce the delay by
       about 75%"; was 0.75 s): Bear Form, Cat Form, and Sprint chime about
       0.2 s after the shift or cast. Check that the chime does not clash
       with the game's own spell sound (the 0.75 s wait was there so the

@@ -2071,7 +2071,7 @@ test("Hunter: without a combat aspect cast, Hawk, then Monkey; off or unknown ta
     off.slash("debug")
     contains(off.find("debug aspect"), "unknownIDs=none last=nil")
 end)
--- The Aspect reminder (John, 1.8.0): one widget, shown only when there is a problem.
+-- The Aspect reminder (Dyre, 1.8.0): one widget, shown only when there is a problem.
 local function hunterFixture(options)
     options = options or {}
     options.class = "HUNTER"
@@ -2143,7 +2143,7 @@ test("ammo: arrows in your bags but none equipped shows missing, with what to do
     equip(crossbow, CROSSBOW, nil, 0)
     contains(tooltip(crossbow, crossbowIcon), "You have ammunition in your inventory. Remember to equip your ammo.", "a crossbow takes arrows")
 end)
-test("ammo: a tier switch (John): arrows used up, the slot empty, the next tier in the bags", function()
+test("ammo: a tier switch (Dyre): arrows used up, the slot empty, the next tier in the bags", function()
     local state, frame, icon = ammoFixture()
     equip(state, BOW, ARROW, 1000)
     equal(icon.count.text, "1000")
@@ -2289,7 +2289,7 @@ test("ammo: settings, its widget, and saved settings repaired", function()
     equal(warn.options.maxValue, 1000)
     equal(warn.options.step, 50)
     local tick = warn.dyreDefault
-    equal(tick ~= nil, true, "the toolkit's gold default mark (John: \"set notches on the sliders default values\")")
+    equal(tick ~= nil, true, "the toolkit's gold default mark (Dyre: \"set notches on the sliders default values\")")
     equal(tick.min, state.dbr.AMMO_WARN_MIN)
     equal(tick.max, state.dbr.AMMO_WARN_MAX)
     equal(tick.default, state.dbr.DEFAULT_AMMO_WARN)
@@ -2941,7 +2941,7 @@ test("Warrior: Battle Shout shows only when needed: missing or within its 60 s, 
     state.applyDrivers()
     state.emit("PLAYER_REGEN_DISABLED")
     equal(shout.shown, true, "in combat under its slot...")
-    equal(shout.alpha, 0, "...but hidden by default (John, 2026-11-18): 90 s left, outside the 60 s window")
+    equal(shout.alpha, 0, "...but hidden by default (Dyre, 2026-11-18): 90 s left, outside the 60 s window")
     equal(slot.alpha, 0)
     state.advance(29)
     equal(shout.alpha, 0, "61 s left: still outside")
@@ -2976,7 +2976,7 @@ test("Warrior: Battle Shout shows only when needed: missing or within its 60 s, 
     equal(mage.slotOf("arcaneIntellect").alpha, nil, "Show only when needed off: the slot never transparent")
     equal(mage.icon("arcaneIntellect").shown, true)
 end)
--- Show only in combat (John, 2026-11-26).
+-- Show only in combat (Dyre, 2026-11-26).
 local function rowIndex(state, variable)
     for index, row in ipairs(state.page().initializers) do
         if row.setting and row.setting.variable == variable then return index end
@@ -3317,7 +3317,7 @@ test("Hunter and Warlock: a pet taunt on autocast in a group where you aren't th
     equal(priest.env.DyresBuffRemindersWarning, nil, "a class without warnings: no message box")
 end)
 
--- The 2 s re-check (John, 2026-11-25, as Dyre's Toolkit's pet taunt fix): a
+-- The 2 s re-check (Dyre, 2026-11-25, as Dyre's Toolkit's pet taunt fix): a
 -- group, role, or zone event is checked again 2 s later, for data that comes late.
 test("re-check: a group formed with Growl on autocast, the pet bar late, warns 2 s later", function()
     local state = fixture({class = "HUNTER", known = {[883] = true}, toolkitBefore29 = true})
@@ -3968,7 +3968,7 @@ test("Boss encounter: the Map restriction alone does not stop the reads", functi
     state.update("UNIT_AURA", "player")
     state.env.Enum.AddOnRestrictionType.Map = 4
     state.env.C_RestrictedActions.IsAddOnRestrictionActive = function(kind) return kind == 4 end
-    equal(state.dbr.AuraRestriction(), nil, "Deadmines: Map only, reads worked (John, in client)")
+    equal(state.dbr.AuraRestriction(), nil, "Deadmines: Map only, reads worked (Dyre, in client)")
     state.units.player.buffs["Arcane Intellect"] = nil
     state.update("UNIT_AURA", "player")
     equal(intellect.missing[1] ~= nil, true, "a real drop still counts")
@@ -4360,7 +4360,7 @@ test("chimes in combat: the secret cooldown is never read; Classic's or a learne
     equal(#again.played, 1, "13 s learned, kept across sessions, minus the lead")
 end)
 local COUNTERSPELL = 2139
-test("chimes: Counterspell's own length is 30 s, as its tooltip in Classic and Forever (John, 2026-11-26)", function()
+test("chimes: Counterspell's own length is 30 s, as its tooltip in Classic and Forever (Dyre, 2026-11-26)", function()
     local state = fixture()
     state.combat = true
     state.cast(COUNTERSPELL)
@@ -5481,7 +5481,7 @@ test("procs: the settings page has a Procs section, one row per proc, aura sound
         equal(other.row("DBR_PROCS_ENABLED"), nil, "no section without procs or aura sounds")
     end
 end)
--- Proc cues in Dyre's Toolkit (2.11.0; John, 2026-11-18): a class Tools AddOn plays
+-- Proc cues in Dyre's Toolkit (2.11.0; Dyre, 2026-11-18): a class Tools AddOn plays
 -- its procs with arcs and a sound, so DBR steps aside for those procs.
 local function procRowLive(state, variable)
     local row = state.row(variable)
@@ -5896,7 +5896,7 @@ local function setVertical(state, value)
 end
 
 test("Aspect bar: a new Hunter gets it on; other classes get no bar, sample, or settings", function()
-    -- A new character: no saved settings at all (John: "make it on by default for hunters").
+    -- A new character: no saved settings at all (Dyre: "make it on by default for hunters").
     local state = hunterFixture({known = {[HAWK] = true, [MONKEY] = true}})
     equal(state.dbr.db.aspectBar.enabled, true, "on at first for a Hunter")
     equal(aspectBar(state).shown, true, "shown at login")
@@ -6072,7 +6072,7 @@ test("Aspect bar: an aspect learned in combat shows after it, with no other chan
     equal(aspectButton(state, "monkey").attributes.macrotext1, "/use !Aspect of the Monkey")
 end)
 
--- John, 2026-11-27: button bars horizontal or vertical are a Toolkit feature
+-- Dyre, 2026-11-27: button bars horizontal or vertical are a Toolkit feature
 -- (2.18.0); DBR's own Vertical moves onto it, its saved choice once.
 test("Aspect bar layout: DBR 1.14's Vertical moves once to the toolkit's orientation; the Layout row", function()
     local moved = hunterFixture({known = {[HAWK] = true, [MONKEY] = true, [CHEETAH] = true},
@@ -6217,7 +6217,7 @@ test("Aspect bar: one Opacity row with Toolkit 2.19.0's in and out of combat sli
     end
 end)
 
--- The Aspect reminder (John, 1.8.0) -------------------------------------------------
+-- The Aspect reminder (Dyre, 1.8.0) -------------------------------------------------
 local function aspectUp(state, name)
     state.units.player.buffs = name and {[name] = true} or {}
     state.update("UNIT_AURA", "player")
@@ -6403,7 +6403,7 @@ test("Aspect reminder in combat: its own click hides it; an aspect bar click hid
     equal(icon.shown, false, "its own click hides it")
     state.tick()
     state.tick()
-    equal(icon.shown, false, "and it stays hidden (John, 2026-11-14: it came back, dimmed, until combat ended)")
+    equal(icon.shown, false, "and it stays hidden (Dyre, 2026-11-14: it came back, dimmed, until combat ended)")
     leaveCombat(state)
     equal(indicator(icon), true, "still no aspect after combat: shown again")
     local hawk, pack, cheetah = aspectButton(state, "hawk"), aspectButton(state, "pack"), aspectButton(state, "cheetah")
@@ -6756,7 +6756,7 @@ test("proc cues: without engine 2, Proc Chimes as before, and the proc cue setti
 end)
 
 local failed = 0
--- Winter's Chill chimes removed (1.13.3; John, 2026-11-22: "Remove it now"): it moves to
+-- Winter's Chill chimes removed (1.13.3; Dyre, 2026-11-22: "Remove it now"): it moves to
 -- Dyre's Debuff Tracker, which can import the saved table DBR keeps for it.
 
 test("Winter's Chill (removed): no section, no combat log, no target probe; the saved table stays", function()
@@ -6962,7 +6962,7 @@ test("profile: a part copied while DBR was not loaded here is written at login, 
     equal(state.env.DyresToolkitDB.profiles[PROFILE_KEY].pending[ADDON], nil)
 end)
 
--- Show only when needed (John, 2026-11-17; per buff 2026-11-18) ----------------------------------------------
+-- Show only when needed (Dyre, 2026-11-17; per buff 2026-11-18) ----------------------------------------------
 
 local function enterCombat(state)
     state.combat = true
@@ -6987,7 +6987,7 @@ end
 test("only when needed: on for a short buff, off for a long one by default, Visibility 0; off shows it in full",
     function()
     local state = fixture({known = {[INTELLECT] = true}, db = neededOn({"arcaneIntellect"})})
-    equal(fixture({}).dbr.db.needed.arcaneIntellect, false, "a long buff: off by default (John, 2026-11-19, 1a)")
+    equal(fixture({}).dbr.db.needed.arcaneIntellect, false, "a long buff: off by default (Dyre, 2026-11-19, 1a)")
     equal(fixture({}).dbr.db.needed.mageArmor, false)
     equal(fixture({class = "WARRIOR"}).dbr.db.needed.battleShout, true, "a short buff: on by default")
     equal(state.row("DBR_NEEDED_ARCANEINTELLECT").setting.default, false, "the checkbox's default too")
@@ -7225,7 +7225,7 @@ test("only when needed: in the toolkit profile; a copy turns a buff's switch off
     equal(copy.icon("arcaneIntellect").shown, true, "off: shown, live")
 end)
 
--- Settings sections (Dyre's Toolkit 2.17.0; John, 2026-11-26: a class AddOn
+-- Settings sections (Dyre's Toolkit 2.17.0; Dyre, 2026-11-26: a class AddOn
 -- "should surface every setting in the wrapped addon's settings, and just
 -- pass-through the setting"). Only with a toolkit that has sections; the copy
 -- in tests/toolkit (CI) may not, so there these say so and pass.
@@ -7344,7 +7344,7 @@ sectionTest("sections: proc cues on a host need sections 2; the toolkit's rows g
     equal(state.dbr.db.procCues.arc.nightfall, false, "the host's switch is DBR's")
 end)
 
--- Fit and finish (John, 2026-11-27): "when the top-level is off, the settings
+-- Fit and finish (Dyre, 2026-11-27): "when the top-level is off, the settings
 -- that are controlling a disabled feature should be disabled too", and "the
 -- top-level disable for each section should be on the top-level MTF panel".
 local function active(row)
@@ -7481,7 +7481,7 @@ partTest("procs master (engine 2): named on a top page, \"Enable\" under DBR's h
     equal(hostPart(mage, "MageToolsForever", "procs", "master", {"nightfall"}), nil)
 end)
 
--- John (2026-11-27): "extend the same logic/checks to WTF and make sure it
+-- Dyre (2026-11-27): "extend the same logic/checks to WTF and make sure it
 -- works the same here for delegated settings". Both hosts, as each passes
 -- its sections: MTF (Mage) all of the class, WTF (Warlock) Demon Armor and
 -- Nightfall.
@@ -7570,7 +7570,7 @@ partTest("watch: rows without their switch on the page re-check live as it chang
 end)
 
 
-test("tooltips: one plain sentence each (John, 2026-11-27), a short second one at most", function()
+test("tooltips: one plain sentence each (Dyre, 2026-11-27), a short second one at most", function()
     local classes = {"MAGE", "WARLOCK", "DRUID", "PRIEST", "PALADIN", "WARRIOR", "ROGUE", "HUNTER", "SHAMAN"}
     for _, class in ipairs(classes) do
         local state = fixture({class = class, known = {[INTELLECT] = true}, newerSounds = SOUNDS})
@@ -7584,7 +7584,7 @@ test("tooltips: one plain sentence each (John, 2026-11-27), a short second one a
                         local _, sentences = text:gsub("[%.%?!]\"?%s", "")
                         equal(sentences <= 1, true, class .. ": at most two sentences: " .. text)
                         equal(#text <= 160, true, class .. ": short: " .. text)
-                        for _, word in ipairs({"Toolkit 2", "engine", "claim", "/dbr", "author", "John"}) do
+                        for _, word in ipairs({"Toolkit 2", "engine", "claim", "/dbr", "author"}) do
                             equal(text:find(word, 1, true), nil, class .. ": no \"" .. word .. "\": " .. text)
                         end
                     end
@@ -7620,7 +7620,7 @@ test("Pet taunt with Dyre's Threat and Combat Tools: it warns, DBR stays quiet, 
 end)
 
 
--- John, 2026-11-27, layout mode: an empty "Warning messages" outline (DBR's)
+-- Dyre, 2026-11-27, layout mode: an empty "Warning messages" outline (DBR's)
 -- beside Dyre's Threat and Combat Tools' one. DBR's box, outline and all,
 -- hides while it can give no warning.
 test("Warning box: hidden while DBR can give no warning (another AddOn owns pet taunt, or the switch is off)", function()
@@ -7727,7 +7727,7 @@ partTest("procs: every Warlock proc is listed, greyed until learned, on a host a
         "Decimation still greyed")
 end)
 
--- One name per section (John, 2026-11-27: "let's use the same name
+-- One name per section (Dyre, 2026-11-27: "let's use the same name
 -- consistently everywhere"), and WTF with no filters shows all of a Warlock's.
 partTest("names: Reminders, Chimes, Procs on DBR's page, as section titles, and on a host's top page", function()
     local state = fixture({class = "WARLOCK", newerSounds = SOUNDS})
@@ -7794,7 +7794,7 @@ partTest("buttons: the icons' Reset size greys its label with the rows (Toolkit'
     equal(found, true, "the Reset size button")
 end)
 
--- John, 2026-11-27 (WTF's Chimes page, a level 21 Warlock): unlearned chimes
+-- Dyre, 2026-11-27 (WTF's Chimes page, a level 21 Warlock): unlearned chimes
 -- kept gold names and live-looking checkboxes. Listed and greyed, never hidden.
 partTest("chimes: a spell you have not learned is listed and greyed (DBR, WTF, MTF); any rank counts; saved choices stay", function()
     name("Shadowburn", 17877)

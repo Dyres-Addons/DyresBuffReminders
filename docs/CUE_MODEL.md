@@ -1,6 +1,6 @@
 # The cue model
 
-John, 2026-11-20: "I'm just trying to generalize what we do so there are
+Dyre, 2026-11-20: "I'm just trying to generalize what we do so there are
 patterns we can use as we expand to more classes and abilities." DBR is the
 home of every buff and proc cue, arcs and sounds alike: "a better fit for
 all buffs/procs (procs are really short-term triggered buffs) chimes and

@@ -29,7 +29,7 @@ end
 -- Blizzard re-checks a row's greying only when its direct parent's setting
 -- changes (Blizzard_SettingControls.lua, SettingsListElementMixin:Init and
 -- OnParentSettingValueChanged), so a grandchild stayed bright with Enable off
--- (John, 2026-11-27: "This one only disables some"). Each row's predicate
+-- (Dyre, 2026-11-27: "This one only disables some"). Each row's predicate
 -- checks its whole chain; and when a switch changes, every row under it that
 -- has rows of its own is notified too, so theirs re-check, down the tree.
 local parentRows, childRows = {}, {}
@@ -79,7 +79,7 @@ end
 -- A section's Enable: "Enable" under its heading; on a host's top page (part
 -- "master") the three sit together, so each names its feature (Toolkit lead,
 -- 2026-11-27). Its tooltip is the same one sentence: the host's sub-page sits
--- right under it (John, 2026-11-27: "MTF - fix this one").
+-- right under it (Dyre, 2026-11-27: "MTF - fix this one").
 local function MasterLabel(name, tooltip)
     if Part() == "master" then
         return name, tooltip
@@ -231,7 +231,7 @@ end
 -- spell; Blizzard's control greys the sound while the switch is off). With an
 -- older Dyre's Sounds or client, the sound sits on its own row under the
 -- switch. The settings and their saved keys are the same either way.
--- A spell you have not learned is listed with its rows greyed (John,
+-- A spell you have not learned is listed with its rows greyed (Dyre,
 -- 2026-11-27); its saved choices stay.
 local function GreyUntilKnown(row, chime)
     if type(row) == "table" and type(row.AddModifyPredicate) == "function" then
@@ -365,7 +365,7 @@ local SAO_TOOLTIP = "You also use SpellActivationOverlay, so only the sounds pla
 -- the host keeps its link to this page.
 local HOST_PROC_ROWS = 2
 
--- The engine's master switch (Toolkit 2.17.0's AddProcMasterSetting; John,
+-- The engine's master switch (Toolkit 2.17.0's AddProcMasterSetting; Dyre,
 -- 2026-11-27: "Add the Procs master switch"): every arc and sound gives way
 -- while it is off, each proc's own switches keep their values.
 local PROC_MASTER_TOOLTIP = "Shows an arc and plays a chime when a proc makes an important spell or ability ready."
@@ -715,7 +715,7 @@ local function AddReminderSizes()
     if #buffs > 0 then
         AddBuffSizes(buffs)
     end
-    -- The Aspect reminder has its own size (John: "resizable (scale from 50% -
+    -- The Aspect reminder has its own size (Dyre: "resizable (scale from 50% -
     -- 200%, default 100%)").
     local aspectWidget = DBR.AspectReminderWidget()
     if aspectWidget then
@@ -735,7 +735,7 @@ local function AddReminderSizes()
     end
 end
 
--- The Aspect reminder's mode (John, 1.8.0), in place of its switch:
+-- The Aspect reminder's mode (Dyre, 1.8.0), in place of its switch:
 -- Normal, Speed-Running, or Disabled. Without the dropdown API, a switch
 -- (on: Normal).
 local ASPECT_MODE_TOOLTIP = "When the Aspect reminder shows: Normal (no aspect up, or Cheetah or Pack in combat), "
@@ -966,7 +966,7 @@ local function AddSharedLead(master, Enabled)
     Nest(leadSlider, master, Enabled, {"DBR_ENABLED"})
 end
 
--- "Visibility when not needed" (John, 2026-11-18): one slider for every buff
+-- "Visibility when not needed" (Dyre, 2026-11-18): one slider for every buff
 -- whose "Show only when needed" is on; 0 hides it.
 local function AddNotNeededAlpha(master, Enabled)
     local setting = Register("DBR_FAINT", Settings.VarType.Number,
@@ -984,7 +984,7 @@ local function AddNotNeededAlpha(master, Enabled)
     Nest(slider, master, Enabled, {"DBR_ENABLED"})
 end
 
--- "Missing buff" (John, 2026-11-20): the glow or the red border while a buff
+-- "Missing buff" (Dyre, 2026-11-20): the glow or the red border while a buff
 -- is gone; running out stays yellow.
 local function AddMissingStyle(master, Enabled)
     local setting = Register("DBR_MISSING_STYLE", Settings.VarType.String,
@@ -1010,7 +1010,7 @@ end
 
 -- A buff switch's tooltip: what it shows, and for a tank buff whom it watches.
 local function BuffTooltip(reminder)
-    -- One plain sentence (John, 2026-11-27); README has the rest.
+    -- One plain sentence (Dyre, 2026-11-27); README has the rest.
     if reminder.tank then
         return "Show an icon while " .. reminder.label .. " is missing on you, or on your group's tank; click it to "
             .. "cast it."
@@ -1139,13 +1139,13 @@ local function AddRemindersSection(filter)
 end
 
 -- The sections other Dyre's AddOns can show on their own page (Dyre's Toolkit
--- 2.17.0; John, 2026-11-26: a class AddOn "should surface every setting in
+-- 2.17.0; Dyre, 2026-11-26: a class AddOn "should surface every setting in
 -- the wrapped addon's settings, and just pass-through the setting"). Each
 -- row reads and writes DBR's own settings, so a change on one page is the
 -- change on the other. Sizes, the aspect bar, consumables, and the cast and
 -- combo chimes stay on DBR's page only.
 local SECTIONS = {
-    -- One name per section (John, 2026-11-27: "let's use the same name
+    -- One name per section (Dyre, 2026-11-27: "let's use the same name
     -- consistently everywhere"): DBR's headings, the host's sub-page title
     -- (SettingsSectionTitle), and its top-page switch.
     {key = "reminders", title = "Reminders", build = AddRemindersSection},

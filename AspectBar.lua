@@ -1,6 +1,6 @@
 local addonName, DBR = ...
 
--- The aspect bar, for Hunters (John, 1.8.0: "I'm about to level my hunter,
+-- The aspect bar, for Hunters (Dyre, 1.8.0: "I'm about to level my hunter,
 -- so, can we add a Hunter aspect bar to DBR that one-click swaps aspects";
 -- a player asked first for DBR "as a stance bar for aspects"). One secure
 -- button per aspect you know, in DBR.ASPECT_BAR's order; a click casts
@@ -49,7 +49,7 @@ local bar = {buttons = {}, names = {}}
 
 function DBR.SanitizeAspectBar(saved, sanitizePosition)
     saved = type(saved) == "table" and saved or {}
-    -- On at first for Hunters (John, 2026-11-13: "make it on by default for
+    -- On at first for Hunters (Dyre, 2026-11-13: "make it on by default for
     -- hunters"); only a saved false turns it off. The toolkit clamps the sizes.
     -- The layout is the toolkit's `orientation` ("vertical", else nil:
     -- horizontal; Toolkit 2.18.0's button bars). DBR 1.8.0 to 1.14.0 saved

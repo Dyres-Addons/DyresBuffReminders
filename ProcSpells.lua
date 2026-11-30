@@ -12,14 +12,14 @@ local addonName, DBR = ...
 -- Forever ID that differs would correct itself. A safeguard only: no Classic
 -- ID checked in client has changed on Forever so far (Polymorph, Conjure
 -- Water and Food ranks 1-3); Seal of Fury is a new Forever spell, not a
--- changed one (John, 2026-11-16). None is confirmed in client yet (TESTING.md).
+-- changed one (Dyre, 2026-11-16). None is confirmed in client yet (TESTING.md).
 -- on is the default switch (author: Mage Clearcasting off, the game already
 -- plays a sound for it; Flurry off); sound is a Dyre's Sounds file sound.
 --
 -- reactive: not a buff but an ability that becomes usable for a moment
 -- (Overpower after a dodge, Revenge after a block, dodge, or parry; author:
 -- "Warrior is missing ... Overpower and Revenge procs"; Hunter Mongoose Bite
--- after a dodge, John, 2026-11-24: "Mongoose Bite is like Overpower/Revenge
+-- after a dodge, Dyre, 2026-11-24: "Mongoose Bite is like Overpower/Revenge
 -- ... We should add that to DBR"). Its Classic rank 1
 -- ID; asked for by name, so your highest rank counts. C_Spell.IsSpellUsable
 -- is readable in combat (found in client with /dbr probe), so DBR plays the
@@ -61,7 +61,7 @@ DBR.PROC_SOUNDS = {
     },
 }
 
--- Proc cues (1.13.0; John, 2026-11-20: DBR holds "all buffs/procs ...
+-- Proc cues (1.13.0; Dyre, 2026-11-20: DBR holds "all buffs/procs ...
 -- chimes and visuals", Dyre's Shields Up shields only; docs/CUE_MODEL.md,
 -- families Proc and Window). With Dyre's Toolkit's proc engine 2
 -- (PROC_ENGINE_VERSION, Toolkit 2.12.0) DBR passes this catalog to
@@ -88,7 +88,7 @@ DBR.PROC_SOUNDS = {
 -- 16164) Clearcastings, Overpower and Revenge (usable, rank 1 IDs), and
 -- Mongoose Bite (1.13.4, usable 1495, as Overpower: no talents, so the engine
 -- shows it once you know the spell itself). DBR's own
--- Proc Chimes before 1.13.0 (sound only by default, arcOn = false; John's
+-- Proc Chimes before 1.13.0 (sound only by default, arcOn = false; Dyre's
 -- defaults kept: Mage Clearcasting off, the game plays a sound for it; Flurry
 -- off; Nature's Grace on): Arcane Concentration (Classic ranks 11213,
 -- 12574-12577; TalentsForeverBook names 11213 on Forever), Nature's Grace
@@ -100,7 +100,7 @@ DBR.ARCANE_MISSILES_ENGLISH = "Arcane Missiles"
 DBR.MISSILE_BARRAGE_TOOLTIP = "\n\nA macro that catches it, also during a cast:\n"
 -- One art for every proc for now: white lightning the engine tints with each
 -- proc's color, made by scripts/make_arcane_arcs.py to the engine's geometry
--- (John's own art, from DSU 1.4). New texture files need a full client restart.
+-- (Dyre's own art, from DSU 1.4). New texture files need a full client restart.
 DBR.PROC_ART = {
     right = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ArcaneArc",
     left = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ArcaneArcLeft",

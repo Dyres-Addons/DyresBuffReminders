@@ -29,7 +29,7 @@ end
 
 -- The Dyre's AddOn that now plays a proc buff's sound itself, with its proc
 -- arcs, through Dyre's Toolkit's proc engine (Toolkit 2.11.0, Procs.lua;
--- John, 2026-11-18), else nil. Its RegisterProcs claims "proc:<key>" (the
+-- Dyre, 2026-11-18), else nil. Its RegisterProcs claims "proc:<key>" (the
 -- keys are these) at the class AddOn's priority, so DBR steps aside and a
 -- proc never sounds twice. A feature test, not a version test: a toolkit
 -- without PROC_KIND_PREFIX or KindOwner changes nothing. A reactive ability
@@ -347,7 +347,7 @@ function DBR.ImportProcs(classFile)
 end
 
 -- Proc cues (1.13.0) --------------------------------------------------------
--- John, 2026-11-20: DBR is the home of every proc cue, arcs and sounds
+-- Dyre, 2026-11-20: DBR is the home of every proc cue, arcs and sounds
 -- (docs/CUE_MODEL.md); Dyre's Shields Up keeps only the shield display. With
 -- Dyre's Toolkit's proc engine 2 (PROC_ENGINE_VERSION, Toolkit 2.12.0) DBR
 -- passes ProcSpells.lua's PROC_CUES to RegisterProcs at
@@ -359,7 +359,7 @@ end
 -- and db.procIDs (buff IDs read in client, a profile character key).
 
 DBR.PROC_ENGINE_MIN = 2
--- The AddOn whose overlays DBR's arcs step aside for (from DSU 1.4: John, "We'll
+-- The AddOn whose overlays DBR's arcs step aside for (from DSU 1.4: Dyre, "We'll
 -- plan to coexist"): with it loaded, the arcs stay off unless
 -- db.procsWithSAO; the sounds still play, as DBR's Proc Chimes did beside it.
 DBR.SAO_ADDON = "SpellActivationOverlay"

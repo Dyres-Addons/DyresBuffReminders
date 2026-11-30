@@ -7,7 +7,7 @@ local _, DBR = ...
 -- Spells that can chime, per class: Classic IDs, matched by name so every rank
 -- counts. cooldown is Forever's length in seconds (Wowhead's Forever database,
 -- https://www.wowhead.com/forever/spell=<ID>, every spell checked 2026-11-26;
--- John: Counterspell's 24 was wrong), used until DBR reads the real one; on
+-- Dyre: Counterspell's 24 was wrong), used until DBR reads the real one; on
 -- is the default switch; sound (optional) is its default sound, a Dyre's
 -- Sounds key (else DBR.DEFAULT_CHIME_SOUND). A spell with resets cancels the
 -- chimes of its class's spells in that group (Cold Snap resets the Frost spells, Preparation the Rogue's). Mage and Warlock

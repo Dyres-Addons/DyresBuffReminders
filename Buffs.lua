@@ -56,7 +56,7 @@ DBR.BUFFS = {
     },
     -- Any aspect counts as up (author); a click recasts the last combat aspect
     -- you cast (Hawk, Monkey, Viper, Wild, Beast), else Hawk, else Monkey.
-    -- combatAspect (John, 1.8.0): shown only when there is a problem (no
+    -- combatAspect (Dyre, 1.8.0): shown only when there is a problem (no
     -- aspect; in combat, Pack, or Cheetah unless speedOk in Speed-Running),
     -- with its own size (Reminders.lua). TBC's Hawk 27044, Viper 34074, and
     -- Wild 27045 count too.
@@ -133,7 +133,7 @@ DBR.BUFFS = {
 -- own switch under Reminders, on at first.
 -- Dyre's Toolkit 2.9.0 has the Pet Taunt warning too (DBR 1.5.0's, moved).
 -- It claims this Owners kind as "DyresToolkit"; while it owns it, DBR's copy
--- stays quiet (John, 2026-11-13: "Have DBR check to see if DT is installed,
+-- stays quiet (Dyre, 2026-11-13: "Have DBR check to see if DT is installed,
 -- and if so, supress it's pet taunt warning and depend on DT's").
 DBR.PET_TAUNT_KIND = "warn:petTaunt"
 DBR.WARNINGS = {

@@ -41,12 +41,12 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   in Dyre's Toolkit (author's rule, 2026-10-20): every DBR frame is a toolkit
   widget, and DBR never moves, scales, or saves a frame itself.
 
-### The cue model (John, 2026-11-20; design in docs/CUE_MODEL.md)
+### The cue model (Dyre, 2026-11-20; design in docs/CUE_MODEL.md)
 
-- DBR is the home of every buff and proc cue, arcs and sounds (John: "a
+- DBR is the home of every buff and proc cue, arcs and sounds (Dyre: "a
   better fit for all buffs/procs (procs are really short-term triggered
   buffs) chimes and visuals"); Dyre's Shields Up keeps only the absorb-shield
-  display. John: "Yes, write it into DBR's design doc and start".
+  display. Dyre: "Yes, write it into DBR's design doc and start".
 - Every entry is one trigger with a list of cues (arc, icon, sound, message),
   each with its own switch and default; settings rows come from the data,
   grouped by family. Families: Upkeep, Proc, Window, Ready, Counter, Alert,
@@ -115,7 +115,7 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   is gone; the Aspect reminder shows in combat with Cheetah or Pack up. Its
   sound at combat start stays (Dyre's Sounds, its own switch, default
   "talent"). Invisible frames must not take clicks (one exception: the
-  buff icons' Hidden look in combat, below; John, 2026-11-18).
+  buff icons' Hidden look in combat, below; Dyre, 2026-11-18).
   Warrior (author, 1.2.0): Battle Shout (others, so Group buffs; watched on
   you; 6673, 5242, 6192, 11549, 11550, 11551, 25289). Its own lead
   (Buffs.lua `lead`, author: "I usually don't let BS get below 1 min"):
@@ -147,7 +147,7 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   `ROLE_CHANGED_INFORM`, and roster changes in combat apply after it.
   A roster, role, or zone event (`GROUP_ROSTER_UPDATE`, `PLAYER_ROLES_ASSIGNED`,
   `ROLE_CHANGED_INFORM`, `PLAYER_ENTERING_WORLD`) is checked at once (0.2 s) and
-  again 2 s later (`RECHECK_DELAY`; John, 2026-11-25, as Dyre's Toolkit's pet taunt
+  again 2 s later (`RECHECK_DELAY`; Dyre, 2026-11-25, as Dyre's Toolkit's pet taunt
   fix: found in client there, the first check came before the group, role, or pet
   bar data was ready, and nothing fired again). One `C_Timer.After` with a token:
   a newer event makes the waiting check do nothing; in combat it does nothing.
@@ -217,7 +217,7 @@ spells that make a warning apply. Ask the author before changing
   The message box (widget "warnings") hides, frame and all, so the toolkit's
   outline (its child) goes too, while DBR can give no warning: the reminders
   off, or every class warning switched off or given by another AddOn
-  (`AnyWarningLive`; John, 2026-11-27, an empty "Warning messages" outline in
+  (`AnyWarningLive`; Dyre, 2026-11-27, an empty "Warning messages" outline in
   layout mode beside DCT's: "I can't tell what the top warning messages are
   from"). Checked at each refresh (an owner change, a setting), on lock and
   unlock, and when a message fades; never hidden while a message shows. A
@@ -269,7 +269,7 @@ spells that make a warning apply. Ask the author before changing
   target you cannot help; another unit, when it is your target; a secret
   answer counts as not). The Aspect reminder has its own red outline
   (1.8.0); the seal timer and ammo are unchanged.
-- Missing buff (built 1.13.1; John, 2026-11-20, from a player: "so the glow
+- Missing buff (built 1.13.1; Dyre, 2026-11-20, from a player: "so the glow
   shows instead of the red border for buffs missing"; Design A, "glow only for
   gone", then in client, "new effect looks good, ship it"): `db.missingStyle`,
   "glow" (default) or "border", a dropdown after "Visibility when not
@@ -288,8 +288,8 @@ spells that make a warning apply. Ask the author before changing
   the slot (`Raise` below it) it is the icon's size, so the slot covers it
   while the buff is up; elsewhere 1.4 times, as on the action bars. Without
   the atlas (`C_Texture.GetAtlasInfo`), the red border. Its look was checked in
-  client by John before 1.13.1.
-- Boss encounters (built 1.13.2; found in client by John, 2026-11-20: "for
+  client by Dyre before 1.13.1.
+- Boss encounters (built 1.13.2; found in client by Dyre, 2026-11-20: "for
   every 'named mob' fight, the buffs became visible, like they were off, even
   though they were up every time", Dire Maul; "build it"): out of combat
   during an encounter, `GetAuraDataBySpellName` returned nothing (not a
@@ -300,9 +300,9 @@ spells that make a warning apply. Ask the author before changing
   nothing, as in combat: ours stays under the slot, armed, and a buff that
   really drops shows through. `ADDON_RESTRICTION_STATE_CHANGED` (registered
   only where `C_RestrictedActions` exists) reads again at its end. Map is not
-  in the list: Deadmines has it and reads there worked (John's paste,
+  in the list: Deadmines has it and reads there worked (Dyre's paste,
   `Map true`, Frost Armor found). `/dbr debug` prints every restriction type
-  and `auraHidden`. Encounter as the restriction is inferred from John's
+  and `auraHidden`. Encounter as the restriction is inferred from Dyre's
   pattern, not yet seen in a debug line.
 - Druid forms (author-approved): buffs with `cancelForm` (Mark of the Wild,
   Thorns) click as a `macrotext` "/cancelform" then "/use [@unit] Name"
@@ -344,18 +344,18 @@ spells that make a warning apply. Ask the author before changing
   `db.faintPercent` / 100 (0, the default, to 80). Until 2026-11-17
   it was alpha 0 (author: "I can live with that", a click on the invisible
   icon cast it); 1.11.0 made it faint ("Yes, faint always"). Players asked
-  for the old look ("Previous version had it perfect"), and John, 2026-11-18,
+  for the old look ("Previous version had it perfect"), and Dyre, 2026-11-18,
   waived the "never alpha 0 on a clickable secure button" rule for it:
   "waive it; default Hidden, apply to all". In combat AddOn code cannot Hide
   a secure button or turn its mouse off, so the hidden icon still takes
   clicks and casts the buff (accepted). A drop in
   combat shows at the window time (author: accepted for Battle Shout). The
   seal timer is its own design, unchanged.
-- "Show only when needed", per buff (John, 2026-11-18: "A yes, per buff";
+- "Show only when needed", per buff (Dyre, 2026-11-18: "A yes, per buff";
   replaces 1.11.0's one opt-in switch `db.onlyNeeded`, which is dropped):
   `db.needed[key]`, default `DBR.NeededDefault`: on for a short buff
   (`combatWindow`, Battle Shout), off for a long one. 1.12.0 had every buff
-  on (John: "default all short and long term buffs to on"); John reversed
+  on (Dyre: "default all short and long term buffs to on"); Dyre reversed
   it for long buffs on 2026-11-19 ("1a") after Arcane Intellect dropped in a
   fight and showed only after it: on, our icon sits faint or hidden under
   the slot, so a drop in combat cannot show (the probe below found no
@@ -368,17 +368,17 @@ spells that make a warning apply. Ask the author before changing
   the shared percent lead), `StartWindows`, `OwnCast`, `EndWindows`;
   nothing is duplicated. Off: always in full. "Visibility when not needed"
   (`DBR_FAINT`, a slider under Enable; `db.faintPercent`, 0 to 80 in 5s,
-  default 0; John: "consistent alpha both in and out of combat"): while up
+  default 0; Dyre: "consistent alpha both in and out of combat"): while up
   outside its lead the icon and its slot are at that alpha, in and out of
   combat. Out of combat at 0 the icon has the combat-only driver (hidden,
-  no clicks); above 0 the shown driver and that alpha. 80 at most (John:
+  no clicks); above 0 the shown driver and that alpha. 80 at most (Dyre:
   100 would be the switch off). It replaced 1.11.0's "Faint look in
   combat" (15 or 25). 1.11.0 saved 15 for everyone, so a save without
   `db.faintHidden` moves 15 to 0 once (25 stays), then sets it; profiles go
   through the same repair. A group
   member lacking it before the fight (`icon.othersNeed`) keeps it in full:
   DBR times only the watched unit; a group-version cast in combat fades it.
-- "Show only in combat" (John, 2026-11-26: "an option to Battle Shout to only
+- "Show only in combat" (Dyre, 2026-11-26: "an option to Battle Shout to only
   show in combat, just beneath the only when needed"): `db.combatOnly[key]`,
   default off, for a short buff only (`DBR.CanShowOnlyInCombat`:
   `combatWindow`, Battle Shout), a checkbox (`DBR_COMBATONLY_<KEY>`) under its
@@ -488,9 +488,9 @@ spells that make a warning apply. Ask the author before changing
   when combat ends. Without the aura container, it stays off with one
   message.
 
-### The aspect bar (built 1.8.0; John, 2026-11-13)
+### The aspect bar (built 1.8.0; Dyre, 2026-11-13)
 
-- John: "I'm about to level my hunter, so, can we add a Hunter aspect bar to
+- Dyre: "I'm about to level my hunter, so, can we add a Hunter aspect bar to
   DBR that one-click swaps aspects"; a player on the MTF forum asked first
   for DBR "as a stance bar for aspects". AspectBar.lua; data
   `DBR.ASPECT_BAR[class]` (Hunter only, as `DBR.CONSUMABLES`: data, not a
@@ -499,7 +499,7 @@ spells that make a warning apply. Ask the author before changing
   Wild 27045 too); the click and the aura read by name.
 - One secure button per data entry (`DyresBuffRemindersAspect_<key>`), in the
   widget `DyresBuffRemindersAspectBar` (key `aspectBar`, store
-  `db.aspectBar`: `enabled`, default on (author decision, John,
+  `db.aspectBar`: `enabled`, default on (author decision, Dyre,
   2026-11-13: "make it on by default for hunters", replacing the first
   build's default off; only a saved false turns it off, and other classes
   get no bar, sample, or settings rows); `orientation`, "vertical" or nil
@@ -521,7 +521,7 @@ spells that make a warning apply. Ask the author before changing
   (TOPLEFT points) and sizes the bar; one anchor, because the toolkit keeps it
   when the settings page changes the layout, and the top-left corner keeps
   both the row's left edge and the column's top. Without it, DBR's own code
-  as above (John, 2026-11-27: button bars horizontal or vertical are a
+  as above (Dyre, 2026-11-27: button bars horizontal or vertical are a
   Toolkit feature). In combat, every event but UNIT_AURA and the end of
   combat marks the bar dirty (1.15.0 fix: an aspect learned in combat waited
   for the next event). Default place CENTER (0, 72): under My
@@ -534,8 +534,8 @@ spells that make a warning apply. Ask the author before changing
   the border. In combat the player's own UNIT_SPELLCAST_SUCCEEDED for an
   aspect name moves it; a secret spell ID changes nothing. A cancel in combat
   cannot be seen until combat ends.
-- The Aspect reminder (John's final design, 2026-11-13; it replaces the
-  "No aspect!" warning of a test build, which never shipped). John: "The
+- The Aspect reminder (Dyre's final design, 2026-11-13; it replaces the
+  "No aspect!" warning of a test build, which never shipped). Dyre: "The
   'Aspect Reminder' widget does 2 main things: 1) gives a visual indicator in
   or out of combat if you have no aspect at all up - Red Outline. If I enter
   combat without an aspect up, or with Cheeta or Pack up, it should similarly
@@ -560,7 +560,7 @@ spells that make a warning apply. Ask the author before changing
   then. It has NO visibility driver: the game's driver manager shows or
   hides a frame with one every 0.2 s, changed or not (pinned
   SecureStateDriver.lua:95-105, :119-129), so a secure Hide in combat held
-  at most 0.2 s (found in client, John, 2026-11-14: after a click in combat
+  at most 0.2 s (found in client, Dyre, 2026-11-14: after a click in combat
   it "faded, and then went away when combat ended"). Instead an attribute
   driver `state-dbrcombat` ("[combat] 1; 0"), set only on a change
   (:106-115), runs the icon's `_onstate-dbrcombat` (template
@@ -604,7 +604,7 @@ spells that make a warning apply. Ask the author before changing
   2.18.0 DBR's own "Vertical" (`DBR_ASPECT_BAR_VERTICAL`, the same
   `orientation`), then the toolkit's AddWidgetSettings
   ("Aspect bar: size", "Aspect bar: opacity", Reset size). With Toolkit 2.19.0
-  (`BAR_OPACITY_VERSION`; John, 2026-11-27) the Layout row also brings "Opacity
+  (`BAR_OPACITY_VERSION`; Dyre, 2026-11-27) the Layout row also brings "Opacity
   out of combat" (the same saved opacity) and "Opacity in combat", greyed with
   Enable, so AddWidgetSettings gets `skip = {"opacity"}` and the plain slider
   shows once; before it, or with DBR's own Vertical, the plain slider stays.
@@ -630,7 +630,7 @@ spells that make a warning apply. Ask the author before changing
   secret count keeps the last readable count ("?" before any); `/dbr debug`
   shows `countAPI=ok|secret|missing`.
 - No ammo equipped, or a count of 0: missing (count 0, red, pulsing), with
-  John's text (1.8.0): "You have ammunition in your inventory. Remember to
+  Dyre's text (1.8.0): "You have ammunition in your inventory. Remember to
   equip your ammo." when a bag holds that kind (Classic projectile
   subclasses Arrow 2, Bullet 3; the generated docs list none), else "You do
   not have ammunition in your inventory. Remember to equip your ammo." Found
@@ -711,19 +711,19 @@ spells that make a warning apply. Ask the author before changing
   reschedules; a newer cast replaces the schedule. `resets` cancels a group
   (Cold Snap the Frost spells, Preparation the Rogue's). A cast in combat is
   kept (`chimes.unread`) and read 0.1 s after PLAYER_REGEN_ENABLED
-  (`ReadAfterCombat`; John, 2026-11-26, after players said Counterspell
+  (`ReadAfterCombat`; Dyre, 2026-11-26, after players said Counterspell
   chimed 5-6 s early): a spell cast only in combat (Counterspell needs an
   enemy) never had an out-of-combat read and kept its built-in length. A
   cooldown that ended before combat did reads as none: nothing is learned.
   Counterspell's `cooldown` was 24 s, a data error (the Vanilla WoW Wiki
   says 24); it is 30 s in Classic and on Forever (both in-game tooltips,
-  John, 2026-11-26). After it, every chime spell was checked against
+  Dyre, 2026-11-26). After it, every chime spell was checked against
   Wowhead's Forever database (https://www.wowhead.com/forever/spell=<ID>,
-  John's source): ten lengths, Death Wish's ID (12328; 12292 is Sweeping
+  Dyre's source): ten lengths, Death Wish's ID (12328; 12292 is Sweeping
   Strikes there), and Lightning Mastery's name were fixed (CHANGELOG
   1.13.4).
 - A chime spell you have not learned is listed with its row greyed, the
-  label and the sound menu too (John, 2026-11-27, WTF's Chimes page: "listed
+  label and the sound menu too (Dyre, 2026-11-27, WTF's Chimes page: "listed
   and greyed, never hidden", as the procs). `DBR.ChimeKnown`: the entry's ID
   known, else a learned spellbook spell of its name (any rank; the spellbook
   may list only the highest), as a modify predicate the page checks as it
@@ -767,7 +767,7 @@ spells that make a warning apply. Ask the author before changing
   Druid Clearcasting 16870 (off, same reason) and Nature's Grace 16886 (on);
   Shaman Clearcasting 16246 (off); Warrior Flurry 12966-12970 (off).
   Reactive (author, 1.2.0): Warrior Overpower 7384 and Revenge 6572 (on),
-  and (1.13.4; John, 2026-11-24: "Mongoose Bite is like Overpower/Revenge,
+  and (1.13.4; Dyre, 2026-11-24: "Mongoose Bite is like Overpower/Revenge,
   it's only available after a dodge ... We should add that to DBR") Hunter
   Mongoose Bite 1495 (on, sound "talent"; not Counterattack, not asked for),
   not buffs: DBR plays their sound itself when `C_Spell.IsSpellUsable`
@@ -797,12 +797,12 @@ spells that make a warning apply. Ask the author before changing
   older WTF whose Nightfall is on while DBR's is on too, DBR warns once at
   login (naming only CurseForge to update) and keeps playing, as it treats
   older MTF and WTF chimes (author's rule, chosen for consistency).
-- Settings: a "Procs" section (named "Proc Chimes" from 1.4 to 1.13; John, 2026-11-27: one name per section everywhere) (switch "Enable", `DBR_PROCS_ENABLED`) after the chimes, for a class with
+- Settings: a "Procs" section (named "Proc Chimes" from 1.4 to 1.13; Dyre, 2026-11-27: one name per section everywhere) (switch "Enable", `DBR_PROCS_ENABLED`) after the chimes, for a class with
   procs: Enable, then one row per proc (switch and sound, aura filter),
   with the same two-row fallback as the chimes.
-- Steps aside for the toolkit's proc cues (1.12.0; John, 2026-11-18, one
+- Steps aside for the toolkit's proc cues (1.12.0; Dyre, 2026-11-18, one
   sound per proc): Dyre's Toolkit's proc engine (planned 2.11.0, its
-  Procs.lua) lets an AddOn show a proc with arcs and a sound. Since John's
+  Procs.lua) lets an AddOn show a proc with arcs and a sound. Since Dyre's
   2026-11-18 choice ("DSU is the right home for our 'spell activation
   overlays'"), that AddOn is Dyre's Shields Up (Nightfall, Decimation,
   Missile Barrage, Fingers of Frost); MTF and WTF register none. Its `RegisterProcs`
@@ -825,9 +825,9 @@ spells that make a warning apply. Ask the author before changing
   ../DyresToolkit/Procs.lua when present; `toolkitBefore211` has neither;
   `procClaims` and `claimProc` claim as `RegisterProcs` does.
 
-### Proc cues (built 1.13.0; John, 2026-11-20)
+### Proc cues (built 1.13.0; Dyre, 2026-11-20)
 
-John: DBR is "a better fit for all buffs/procs (procs are really short-term
+Dyre: DBR is "a better fit for all buffs/procs (procs are really short-term
 triggered buffs) chimes and visuals ... This lets DSU focus on managing just
 absorption shield rendering", and "I do not want users to have to go to DBR
 to change the chime sounds for Overpower and Revenge, when the visual arc
@@ -866,7 +866,7 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   gave something. A profile written at login or copied later marks it done
   (the profile wins). DSU's data is per character, so a character that never
   ran DSU gets the defaults.
-- SpellActivationOverlay (from DSU 1.4; John: "We'll plan to coexist"):
+- SpellActivationOverlay (from DSU 1.4; Dyre: "We'll plan to coexist"):
   loaded at login and `db.procsWithSAO` off, DBR still registers (the sounds
   play, as Proc Chimes did beside it) but gives the engine a store whose arc
   switches read off and drop writes; the arc rows are greyed; one chat line.
@@ -951,7 +951,7 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   sax1), which keeps Sax and those sounds. DBR 1.7.0's release follows
   Dyre's Sounds 1.4.0.
 
-### Winter's Chill stack chimes (removed 1.13.3; John, 2026-11-22: "Remove it now")
+### Winter's Chill stack chimes (removed 1.13.3; Dyre, 2026-11-22: "Remove it now")
 
 Built in 1.9.0 (Classic Era only, from the combat log). Winter's Chill is a
 debuff on mobs, so it moves to Dyre's Debuff Tracker (DDT). Removed: the
@@ -987,7 +987,7 @@ no `COMBAT_LOG_EVENT_UNFILTERED` at all now; every feature gates only on APIs.
   `GetShapeshiftFormInfo` entry that is active; its fourth value is the
   spell, as the pinned Blizzard_ActionBar/Shared/StanceBar.lua:70 reads it)
   changes to a new one, `CAST_CHIME_DELAY` (0.2 s, ProcSpells.lua; 0.75 s until
-  John, 2026-11-17: "reduce the delay by about 75%") later
+  Dyre, 2026-11-17: "reduce the delay by about 75%") later
   and only if that form is still active then (author: "add a .75 second
   delay ... and debounce it (powershifting)"): every change, leaving too,
   bumps a token that cancels the pending chime, so Cat, caster, Cat chimes
@@ -1025,7 +1025,7 @@ no `COMBAT_LOG_EVENT_UNFILTERED` at all now; every feature gates only on APIs.
   State is kept as text, "secret" for a secret value, so nothing secret is
   compared or printed. At most 20 lines per 10 seconds. It answers the
   phase 2 questions in the notes for the tracker design (reactive abilities).
-- The buff drop probe (John, 2026-11-19: "do 3, build the probe"; removed
+- The buff drop probe (Dyre, 2026-11-19: "do 3, build the probe"; removed
   the same day, "remove the probe code"): no signal tells AddOn code in
   combat which buff dropped. Found in client: `UNIT_AURA` "player" in combat
   gives `removedAuraInstanceIDs` and `isFullUpdate` as secret values, so the
@@ -1068,9 +1068,9 @@ no `COMBAT_LOG_EVENT_UNFILTERED` at all now; every feature gates only on APIs.
   (author: "that's a stupid thing to test for a shared resource"); refresh
   the copy when CI needs a newer toolkit.
 
-### Settings sections (built 1.14.0; John, 2026-11-26)
+### Settings sections (built 1.14.0; Dyre, 2026-11-26)
 
-Every label and tooltip is for players (John, 2026-11-27, of another
+Every label and tooltip is for players (Dyre, 2026-11-27, of another
 AddOn's tooltip that "sounds like an instruction to an agent/dev", then
 "every one of the tooltips seems to start with a good one sentence
 description, but then has nonsensical follow-on text"): ONE plain sentence
@@ -1080,7 +1080,7 @@ Sounds; why a row is greyed, shown only while it is). No how-to tips, combat tim
 owners, engines, or history (README has the details). A test checks every
 tooltip on DBR's page for each class: at most two sentences, 160 letters.
 
-John: class AddOns "should surface every setting in the wrapped addon's
+Dyre: class AddOns "should surface every setting in the wrapped addon's
 settings, and just pass-through the setting to the wrapped addon"; the same
 settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
 (../DyresToolkit AGENTS.md "Settings sections"); MTF and WTF are the hosts.
@@ -1113,7 +1113,7 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
   sections with `OwnSettingsContext` (or the same context by hand on an older
   toolkit) in the same order as before.
 - A host section has no heading (the host names it); DBR's page keeps its
-  headings. Every proc of the class is listed, on every page (John,
+  headings. Every proc of the class is listed, on every page (Dyre,
   2026-11-27: "I expect to see every setting available for warlocks, but
   only enabled if I have it. Not a generic banner"): Toolkit 2.17.0's
   `AddProcSettings` always shows its header, master, rows, and arc size rows,
@@ -1128,26 +1128,26 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
   build returns false. Get, set, and predicates read the live tables.
 - Sizes, the aspect bar, consumables, cast chimes, and combo point chimes are
   DBR's page only (no section).
-- Parts (Toolkit settings sections 3; John, 2026-11-27: "the top-level
+- Parts (Toolkit settings sections 3; Dyre, 2026-11-27: "the top-level
   disable for each section should be on the top-level MTF panel"):
   `ctx.part` "all" (DBR's page), "master" (only the section's Enable:
   `DBR_ENABLED`, `DBR_CHIMES_ENABLED`, `DBR_PROCS_ENABLED` (Proc Chimes), or
   with proc engine 2 the toolkit's master (`AddProcMasterSetting`,
-  `DYRE_DYRESBUFFREMINDERS_PROCS_ENABLED`, `procCues.enabled`; John,
+  `DYRE_DYRESBUFFREMINDERS_PROCS_ENABLED`, `procCues.enabled`; Dyre,
   2026-11-27: "Add the Procs master switch"; feature-tested, else false);
   there they sit together, each named as its section, "Reminders",
-  "Chimes", "Procs" (John, 2026-11-27: "let's use the same name consistently
+  "Chimes", "Procs" (Dyre, 2026-11-27: "let's use the same name consistently
   everywhere"; the registered titles, `SettingsSectionTitle`, and DBR's
   headings are the same words), with the same one-sentence
   tooltip as on DBR's page (no note: the host's sub-page sits right under
-  it; John, 2026-11-27); "Enable" on DBR's page. With engine 2 and part "all",
+  it; Dyre, 2026-11-27); "Enable" on DBR's page. With engine 2 and part "all",
   `AddProcSettings` draws the "Procs" heading (DBR's page only; `header =
   false` on a host), then the master (`opts.master = {label = "Enable"}`),
   then the rows; the toolkit greys its rows while the master is off and
   watches its variable), "rest" (all but the Enable; the rows that hang
   under it get its predicate as a modify predicate, as the parent is not on
   that page). Before 3, no part: "all".
-- Greying (John, 2026-11-27: "when the top-level is off, the settings that
+- Greying (Dyre, 2026-11-27: "when the top-level is off, the settings that
   are controlling a disabled feature should be disabled too"; "This one only
   disables some"): every row's predicate checks its whole chain (each switch
   above it and the section's Enable). Blizzard re-checks a row only when its
@@ -1163,15 +1163,15 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
   (`Watch`, Toolkit's `WatchSettings`, Blizzard's AddEvaluateStateCVar on any
   setting variable; `opts.watch` on the toolkit's rows), so it greys live,
   not only on a redraw. A greyed button keeps its gold label on Forever
-  (John, 2026-11-27: "the inconsistent label enable/disable"), so DBR's own
+  (Dyre, 2026-11-27: "the inconsistent label enable/disable"), so DBR's own
   button (the reminder icons' Reset size) goes through the toolkit's
   `GreyButtonLabel` (feature-tested); the toolkit's own buttons already do.
 
-### Dyre's Toolkit profile (built 1.10.0; John, 2026-11-17)
+### Dyre's Toolkit profile (built 1.10.0; Dyre, 2026-11-17)
 
-John: "start working on the global "all Dyre addons settings" syncing with
+Dyre: "start working on the global "all Dyre addons settings" syncing with
 DT's profile, so there is one place to go to persist your profile." The
-design is the toolkit's (../DyresToolkit/docs/PROFILES.md; John,
+design is the toolkit's (../DyresToolkit/docs/PROFILES.md; Dyre,
 2026-11-15): one profile per character, owned by the toolkit; DBR's live
 settings stay in DyresBuffRemindersDB; no DBR Profile section, no
 switching; no account table.
@@ -1242,7 +1242,7 @@ switching; no account table.
   client has
   `CreateSettingsListSectionHeaderInitializer`.
 
-### Welcome switch (built 1.13.3; John, 2026-11-23: "toggle off our welcome messages unless there is an error/problem", then "A: one Toolkit switch")
+### Welcome switch (built 1.13.3; Dyre, 2026-11-23: "toggle off our welcome messages unless there is an error/problem", then "A: one Toolkit switch")
 
 - Dyre's Toolkit 2.14.0's "Welcome messages at login" (`DyresToolkitDB.welcome`,
   account-wide): when `DyresToolkit.ShowWelcome` is a function and gives false,
@@ -1288,8 +1288,8 @@ switching; no account table.
   without its parent shows at the top level) and matches the CurseForge main
   category.
 - Runtime assets: only the proc arcs, Textures/ArcaneArc.tga and
-  ArcaneArcLeft.tga (1.13.0, moved from Dyre's Shields Up with the procs; John,
-  2026-11-20; John's own art, made by scripts/make_arcane_arcs.py). The
+  ArcaneArcLeft.tga (1.13.0, moved from Dyre's Shields Up with the procs; Dyre,
+  2026-11-20; Dyre's own art, made by scripts/make_arcane_arcs.py). The
   builder checks them as 32-bit square TGAs (MEDIA_FILES). Add no other
   without agreement.
 - Git origin: git@github.com:Dyres-Addons/DyresBuffReminders.git (public, as all

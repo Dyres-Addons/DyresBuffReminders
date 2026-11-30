@@ -72,7 +72,7 @@ local function Metadata(field)
     end
 end
 
--- Dyre's Toolkit 2.14.0's "Welcome messages at login" (John, 2026-11-23: "toggle off our
+-- Dyre's Toolkit 2.14.0's "Welcome messages at login" (Dyre, 2026-11-23: "toggle off our
 -- welcome messages unless there is an error/problem"; "A: one Toolkit switch"). Without
 -- ShowWelcome (an older toolkit, or none) the banner shows as before.
 local function WelcomeOff()
@@ -206,7 +206,7 @@ function DBR.SanitizeDB(db)
     return db
 end
 
--- The Dyre's Toolkit profile (Toolkit 2.10.0, docs/PROFILES.md there; John,
+-- The Dyre's Toolkit profile (Toolkit 2.10.0, docs/PROFILES.md there; Dyre,
 -- 2026-11-17: "one place to go to persist your profile"). DBR's live settings
 -- stay in DyresBuffRemindersDB; the toolkit keeps the copies, the UI, and the
 -- export line. These top-level keys stay with this character and are never

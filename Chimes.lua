@@ -88,7 +88,7 @@ local function SpellbookHas(name)
     return nil
 end
 
--- Whether you know a chime's spell, any rank (John, 2026-11-27: a chime you
+-- Whether you know a chime's spell, any rank (Dyre, 2026-11-27: a chime you
 -- have not learned is listed and greyed, never hidden). The settings ask each
 -- time they draw, so a spell learned later turns its row on.
 function DBR.ChimeKnown(chime)
@@ -463,7 +463,7 @@ local function OnCast(spellID)
 end
 
 -- Combat ends: each chime spell cast in it whose cooldown still runs is read
--- now (John, 2026-11-26, players: Counterspell chimed 5-6 s early). A spell
+-- now (Dyre, 2026-11-26, players: Counterspell chimed 5-6 s early). A spell
 -- cast only in combat (Counterspell needs an enemy) never had an
 -- out-of-combat read, so it kept Classic's length; now it learns the real
 -- one, and its chime moves to it. A cooldown already over is not read.

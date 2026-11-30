@@ -1,15 +1,15 @@
 """Draw DBR's proc arcs: Textures/ArcaneArc.tga (right of the caster) and its
 mirror Textures/ArcaneArcLeft.tga (left), 256 x 256, 32-bit, top-left origin.
 
-The art (John, 2026-11-18: "arcane energy bolts, kind of like blue/white
+The art (Dyre, 2026-11-18: "arcane energy bolts, kind of like blue/white
 lightning"): crackling lightning along a crescent, three long bolts, forks
 off the main one, a soft glow round each, and a faint haze along the whole
 crescent. It is white, so Dyre's Toolkit tints it with each proc's color
 (the StatusBar color). Our own art: nothing is copied from another AddOn.
-It was the Toolkit's until John, 2026-11-18: "each client of the 'toolkit
+It was the Toolkit's until Dyre, 2026-11-18: "each client of the 'toolkit
 platform' APIs could provide their own artwork"; then Mage Tools Forever's,
-until John, 2026-11-18: "DSU is the right home for our 'spell activation
-overlays'"; then Dyre's Buff Reminders' (1.13.0; John, 2026-11-20: DBR holds
+until Dyre, 2026-11-18: "DSU is the right home for our 'spell activation
+overlays'"; then Dyre's Buff Reminders' (1.13.0; Dyre, 2026-11-20: DBR holds
 "all buffs/procs ... chimes and visuals"). DBR passes it to the Toolkit's
 RegisterProcs as its art (ProcSpells.lua, PROC_ART).
 
