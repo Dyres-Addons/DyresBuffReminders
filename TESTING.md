@@ -324,6 +324,14 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       auraHidden=Encounter` and `missing=not checked during Encounter`; after
       it, `Encounter=false auraHidden=nil` and the reminders read again. A
       buff that drops during the fight still glows.
+- [ ] Battleground, unreleased (hiddenlol's report): join a battleground
+      without Demon Armor; `/dbr debug` says `auraHidden=PvPMatch` and
+      `missing=not checked during PvPMatch`. Out of combat, cast Demon Armor:
+      its red or glow goes at once. With a demon out, cast Demonic Sacrifice:
+      the demon bar does not show (with Demonic Pact it shows, the sacrificed
+      demon with the red ring); summon a demon: the bar is back when it dies.
+      `debug warlockPet` says `sacrificed=not checked during PvPMatch`. After
+      the match, the reminders read again. No "blocked action" or Lua error.
 - [ ] Show only when needed, 1.12.1 defaults: a 1.12.0 save shows the
       switch off under Arcane Intellect (and every long buff) and on under
       Battle Shout. Off: in a fight, right-click Arcane Intellect off; its
@@ -519,11 +527,66 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       ready, in and out of combat; a higher rank of Frost Nova chimes too;
       Text to Speech says "Blink ready"; the "Chime early" slider moves the
       chime; "Enable" under Chimes off silences them while the buff reminders keep working.
+- [ ] Ice Lance, unreleased (FlagsForEveryoneBeFairNow): a Mage who knows it
+      sees the Ice Lance chime row live (greyed before), `/dbr debug` shows
+      `icelance name=Ice Lance known=true` (confirms Wowhead's ID 400640),
+      and after a cast it chimes about 7.5 s later; `learned=` shows the
+      client's real length after an out-of-combat cast.
+- [ ] Spoken text, unreleased (FlagsForEveryoneBeFairNow): set Blink's sound
+      to Text to Speech; Chimes > Spoken text > Edit opens the window above
+      the settings; Blink's box is live, the others greyed. Type "Lance",
+      press Enter: Blink's chime says "Lance". Escape undoes an edit; an empty
+      box says "Blink ready" again. Play speaks the box's text (empty: "Blink
+      ready") in the voice picked on Dyre's Toolkit's page; with no voice it
+      is greyed. The window will not open in combat and
+      closes when combat starts; Escape closes it. A profile copy carries it.
 - [ ] Buff cast in combat, unreleased (Neoila): a Priest solo with Divine
       Spirit missing enters combat and clicks the glowing icon: the buff's
       own icon and time show at once, with no glow around it; it does not
       wait for the end of combat. In a group where someone else lacks it,
       the reminder stays until combat ends, as before.
+- [ ] Demonic Sacrifice, unreleased (hiddenlol): a Warlock with the talent
+      and a demon out sees the red Demonic Sacrifice icon; a click sacrifices
+      the demon and the icon goes at once, also in combat. With no demon out
+      it is hidden and the Pet icon shows. With the buff up, summon a demon:
+      without Demonic Pact the buff ends and the icon is back. With Soul Link
+      up and no Demonic Pact, no icon. Without the talent, the switch under
+      Reminders is greyed. `/dbr debug` shows `debug demonicSacrifice ...
+      sacrificed=false pact=false soulLinked=false` and `unknownIDs=none`.
+- [ ] Soul Link, unreleased: a Warlock with Soul Link and a demon out sees
+      the red Soul Link and Demonic Sacrifice icons. Drain mana below Soul
+      Link's cost: the Soul Link icon turns grey with no red or glow, also in
+      combat (with both "Missing buff" styles); with the mana back, it is red
+      again (this confirms `C_Spell.IsSpellUsable` reads in combat). Click it
+      in combat: both icons dim and turn grey at once, still seen (no Demonic
+      Pact). Let the demon die in combat and summon another: both show in full
+      again. Out of combat with Soul Link up: neither shows. `/dbr debug`:
+      `debug soulLink ... unknownIDs=none`.
+- [ ] Your own Demonic Sacrifice, unreleased (Lead review): with Demonic
+      Pact, in combat or a battleground, sacrifice, then summon another demon:
+      the Sacrifice icon stays dimmed and grey, not red. Summon the demon you
+      sacrificed: it is in full again. Without Pact, any summon brings it back
+      in full. Die: in full. After combat, out of a battleground, the read
+      decides.
+- [ ] Armor ranks, unreleased (Lead review): a Warlock with Demon Armor rank 2
+      or higher: a click on the red Demon Armor icon casts Demon Armor. A Mage
+      with Ice Armor rank 2 and Frost Armor rank 3, nothing cast yet: a click
+      casts Ice Armor.
+- [ ] Demon bar, unreleased: a Warlock with no demon out sees one button per
+      demon known (none for demons not learned); a click on the Voidwalker
+      summons it, and the bar goes; dismiss it: the bar is back with a gold
+      border on the Voidwalker. Let the demon die in combat: the bar shows;
+      summon the Imp from it: the gold border moves to the Imp at once. Learn
+      a demon: its button appears (after combat if learned in it). A Pet icon
+      moved before this update keeps its place as the bar. Layout Vertical: a
+      column. `/dbr unlock`: the bar moves with a drag and casts nothing. No
+      "blocked action" or Lua error with `/console scriptErrors 1`.
+- [ ] Demonic Pact, unreleased: with the talent, `/dbr debug` shows
+      `pact=true` on `debug warlockPet` (confirms ID 425464 and the talent
+      read). Sacrifice the Voidwalker out of combat: the demon bar shows, the
+      Voidwalker with a red ring; summon the Imp: Fel Stamina stays. Confirm
+      Forever's sacrifice buff IDs on the aura (18789-18792) and that
+      summoning the sacrificed demon cancels it.
 - [ ] Unlearned chimes, 1.15.1: a level 21 Warlock opens `/dbr` and WTF's
       Chimes page: Shadowburn, Conflagrate, Amplify Curse, Bane of Doom, and
       Inferno are listed with grey names, checkboxes, and sound menus; Death

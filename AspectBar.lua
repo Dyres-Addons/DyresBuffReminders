@@ -59,7 +59,8 @@ function DBR.SanitizeAspectBar(saved, sanitizePosition)
         orientation = "vertical"
     end
     return {enabled = saved.enabled ~= false, orientation = orientation == "vertical" and "vertical" or nil,
-        position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity}
+        position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity,
+        opacityIn = DBR.SanitizeBarOpacity(saved.opacityIn)}
 end
 
 -- Toolkit 2.18.0's button bars (a feature test): the toolkit lays the

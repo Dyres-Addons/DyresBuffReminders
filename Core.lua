@@ -154,6 +154,62 @@ local function CheckInstalledFiles()
     return true
 end
 
+-- A button bar's in-combat opacity (Dyre's Toolkit 2.19.0's "Opacity in
+-- combat", store.opacityIn), as the toolkit's OpacityNumber reads it: 0 to
+-- 100 in steps of 5, else nil (the toolkit then starts it at the bar's
+-- Opacity). Before this, the repair dropped it at every login (an MTF player
+-- on CurseForge, 2026-12-01; Dyre: "Yes, fix all four").
+function DBR.SanitizeBarOpacity(value)
+    if type(value) ~= "number" or value ~= value then
+        return nil
+    end
+    value = math.floor(value / 5 + 0.5) * 5
+    return math.max(0, math.min(100, value))
+end
+
+-- Whether a learned spellbook spell has this name (any rank: the spellbook may
+-- list only the highest rank, whose ID is not the entry's Classic ID). Spells
+-- not learned yet are skipped (their item type is not Spell). The current
+-- spellbook API, else the older tab API (Classic Era); nil without either. Chimes and the reminders' clicks use it.
+local OLD_BOOK = "spell"
+function DBR.SpellbookHas(name)
+    local book = C_SpellBook
+    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+    local learned = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
+    if bank and learned and type(book.GetNumSpellBookSkillLines) == "function"
+            and type(book.GetSpellBookSkillLineInfo) == "function" and type(book.GetSpellBookItemInfo) == "function" then
+        for line = 1, book.GetNumSpellBookSkillLines() do
+            local info = book.GetSpellBookSkillLineInfo(line)
+            if type(info) == "table" and type(info.itemIndexOffset) == "number"
+                    and type(info.numSpellBookItems) == "number" then
+                for index = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+                    local item = book.GetSpellBookItemInfo(index, bank)
+                    if type(item) == "table" and item.itemType == learned and item.name == name then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    if type(GetNumSpellTabs) == "function" and type(GetSpellTabInfo) == "function"
+            and type(GetSpellBookItemName) == "function" then
+        for tab = 1, GetNumSpellTabs() do
+            local _, _, offset, numSlots = GetSpellTabInfo(tab)
+            if type(offset) == "number" and type(numSlots) == "number" then
+                for slot = offset + 1, offset + numSlots do
+                    local kind = type(GetSpellBookItemInfo) == "function" and GetSpellBookItemInfo(slot, OLD_BOOK)
+                    if kind ~= "FUTURESPELL" and GetSpellBookItemName(slot, OLD_BOOK) == name then
+                        return true
+                    end
+                end
+            end
+        end
+        return false
+    end
+    return nil
+end
+
 local function SanitizePosition(position)
     if type(position) ~= "table" or type(position.point) ~= "string"
         or type(position.relativePoint) ~= "string"

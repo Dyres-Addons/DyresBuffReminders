@@ -71,8 +71,9 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   PallyPower exists).
 - Mage: Arcane Intellect (group, mana users; Arcane Brilliance 23028, Arcane
   Powder 17020), Armor (Frost, Ice, Mage, Molten (TBC); recasts the last
-  up, else Mage, Ice, Frost; author: "it should default to recasting
-  whatever was up last"). Dampen or Amplify Magic (author, 1.3.0: "add to DBR, off by
+  up, else Ice, Frost, Mage; author: "it should default to recasting
+  whatever was up last"; Dyre, 2026-11-30: "Mage Armor is notably weaker
+  than Ice/Frost", so Mage Armor comes last). Dampen or Amplify Magic (author, 1.3.0: "add to DBR, off by
   default"; left out in 1.2.0): one reminder, as MTF's, key `dampen` (the two
   cannot be on you together), every rank of both, `prefer` Dampen then
   Amplify, recasting the last one cast; on you only.
@@ -88,9 +89,114 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   Touch of Shadow 18791/35701, Fel Energy 18792; a secret read counts as
   sacrificed, no warning), and re-reads on `UNIT_PET`. Hunter click: macro
   `/use [@pet,dead] Revive Pet; Call Pet`, right-click Revive Pet; Warlock:
-  the last demon (`SingleSpell`), its click set after combat. A dismissed
+  the demon bar (below), not one icon. A dismissed
   Hunter pet looks like no pet: it shows (a reminder). No sound. The
   conditionals are C-side: confirm [nopet] and [@pet,dead] in client.
+  Demonic Pact (Dyre, 2026-11-29): with the talent, a sacrifice does not hide
+  the Warlock's demon bar (Forever's tooltip: summoning another demon keeps the
+  effect, resummoning the sacrificed one cancels it). `SacrificedDemons` maps
+  the buff's `spellId` to its demon (`DBR.SACRIFICE_DEMONS`, Buffs.lua);
+  unreadable, every demon whose buff has that name (Touch of Shadow: Succubus
+  18791 or TBC's Felguard 35701, Good-to-Go's TBC data). Pact is read with
+  `KnowsTalent` (IsPlayerSpell, then C_SpellBook.IsSpellKnown, then
+  IsSpellKnown, Dyre's Toolkit's Procs.lua order) on 425464 (TalentsForeverBook
+  Data.lua, beta build 1.60.1.70755, Demonology row 7, passive). A talent
+  decides an effect here, never a role.
+- Demon bar (Dyre, 2026-11-29; it replaced a right-click flyout planned the
+  same day): the Warlock Pet reminder (`warlockPet`, `demonBar`) is a bar of
+  secure summon buttons (`SecureActionButtonTemplate`, type1 "spell", spell1
+  the demon's name), one per demon you know, in Buffs.lua's order (Imp 688,
+  Voidwalker 697, Succubus 712, Felhunter 691, Felguard 30146).
+  EXCEPTION, do not "fix": demons not learned are NOT shown, against the
+  family rule "not yet learned is greyed, never hidden", for this bar only.
+  Dyre: "Can we just show the spells the warlock knows, instead of all of
+  them?" One demon known: one button, the old single icon.
+  Shown and hidden as the Pet reminder was: `PET_DRIVER` on the bar frame,
+  also in combat; hidden after a sacrifice without Pact, dead, on a taxi, or
+  switched off (`RefreshDemonBar`, from each out-of-combat refresh; a demon
+  learned in combat appears after it). Each button summons its own demon;
+  there is no "summon a different demon" choice (Dyre: "show it normal, and
+  just put a red highlight around the one that was sac'ed. Let the warlock
+  decide."). Marks, alpha only, so they change in combat: a gold border inside
+  the last demon you summoned (`db.last.warlockPet`, as the aspect bar marks
+  the active aspect; your own summon in combat moves it, `DemonCast`), and,
+  with Pact after a sacrifice, a red ring around the sacrificed demon, outside
+  the gold, so both show on one button. No "missing" glow or red border on
+  the buttons: red means sacrificed there. Unlocked: shown to move, no clicks,
+  no marks. A Dyre's Toolkit widget with the Pet reminder's own key
+  (`buff_warlockPet`) and store (`db.buffs.warlockPet`), so a place, size, and
+  opacity saved before carry over (the left edge stays as it grows), title
+  "Demon bar", not in the shared "Reminder icons" size rows. Row or column:
+  Toolkit 2.18.0's `LayoutButtons` and `AddBarLayoutSetting`
+  (`orientation` in the store, repaired on load); before it, DBR's own
+  "Vertical" (`DBR_DEMON_BAR_VERTICAL`). Settings: heading "Demon bar" after
+  the aspect bar's: Layout, its size and opacity, greyed while Reminders or
+  the Pet switch is off. Tooltips: the demon's name, "You summoned this demon
+  last." or "You sacrificed this demon; summoning it again ends Demonic
+  Sacrifice.", and "Click: Summon X." Code: Reminders.lua's "Demon bar"
+  section (it shares the Pet reminder's locals; no new runtime file).
+  `/dbr debug`: `debug demonBar known= last= sacrificed= armed= driver=`.
+- Demonic Sacrifice (hiddenlol on CurseForge, 2026-11-29: "if I have the
+  talent applied and have not got a buff from it, show the sacrifice current
+  pet button to click"; Dyre's decisions the same day): Buffs.lua
+  `demonicSacrifice`, `sacrificeCast`, spell 18788, on at first, its own switch
+  under Reminders, greyed until learned (`DBR.ReminderKnown`; with Soul Link,
+  the only buff switches greyed so far), tooltip Dyre's words, "Sacrifice a demon to gain more
+  power." (`tooltip`). No aura slot (`NoAura`: the buffs have other names).
+  Shown by the game, also in combat, with `DEMON_OUT_DRIVER` (`[mounted] hide;
+  [nopet] hide; [@pet,dead] hide; show`): with no demon out it cannot cast, so it hides and
+  the Pet reminder covers that (chosen over greying: a greyed icon you cannot
+  use is noise). Out of combat: hidden while a sacrifice buff is up
+  (`Sacrificed`; a secret read counts as up), and while Soul Link (buff 25228,
+  Good-to-Go's Camelot data) is up without Demonic Pact (`SoulLinked`): a Soul
+  Link build keeps its demon; Pact needs Soul Link, and a Pact build both
+  sacrifices and keeps a demon, so with Pact Soul Link does not hide it. A
+  Soul Link build may still see it until Soul Link is cast after each summon;
+  its own switch turns it off. Click: the spell, no target. Red, no sound.
+  Re-read on `UNIT_PET`, `UNIT_AURA`, and `SPELLS_CHANGED`. `/dbr debug`
+  shows `sacrificed=`, `pact=`, and `soulLinked=` (not read in combat).
+- Soul Link (Dyre, 2026-11-29): Buffs.lua `soulLink`, `linkCast`, spell 19028
+  (TalentsForeverBook Data.lua: Demonology row 5, `req = 10`, a point in
+  Demonic Sacrifice, as in Classic, so every Soul Link Warlock knows
+  Sacrifice), buff 25228 (`linkBuff`, Good-to-Go's Camelot data). On at first,
+  its own switch, greyed until learned. Shown with `DEMON_OUT_DRIVER` while
+  Soul Link is not up (`LinkUp`, out of combat; a secret read counts as up).
+  No demon: none, so none after a sacrifice until a new demon is out (only a
+  Pact player does that). Click: the spell, no target.
+  Dyre's reasoning, kept as he gave it: without Pact, a Warlock with a demon out
+  sees both Sacrifice and Soul Link; that is the moment they choose. Pick
+  Soul Link and the Sacrifice reminder goes; pick Sacrifice and the demon goes,
+  so the Soul Link reminder goes too. If they choose neither, both stay: that
+  is still their choice, and we keep offering it. With Pact the order is
+  sacrifice, summon another demon, link, and then no reminder shows.
+  Not enough mana (Dyre: "no glow maybe"): `Subdue`, at each refresh and on
+  `SPELL_UPDATE_USABLE` (in combat too), reads `C_Spell.IsSpellUsable` by name;
+  `noMana` true and not usable: the icon desaturated and `icon.glow` at alpha
+  0 (no red edge and no glow, as both are drawn on it), the same look in both
+  "Missing buff" styles; else in full. Texture and alpha only, so allowed in
+  combat. A secret or unknown answer shows it in full. Readable in combat:
+  DBR's reactive procs read it then (found in client with the probe), not
+  confirmed for Soul Link.
+  In combat or during a restriction (`LinkCast`): your own Soul Link cast
+  dims the Soul Link icon, and without Pact the Sacrifice icon, to 0.4 and
+  grey (`DimCast`; Lead review, 2026-12-01: it was alpha 0, and both are still
+  armed secure buttons that the demon-out driver shows, so a click on the
+  unseen Sacrifice icon sacrificed the demon you had just linked; the family
+  rule is never alpha 0 while a click acts). `Subdue` keeps a dimmed icon
+  grey. `UNIT_PET` (`DemonChanged`) sets both back in full (a new demon has
+  no link); the next real read (the refresh's Sacrifice and Soul Link branch)
+  clears the dim. Gap: a link that ends in combat while the demon stays out
+  (a dispel) is not seen until combat ends.
+  Your own Demonic Sacrifice (Lead review, 2026-12-01: with Pact, a demon
+  summoned after it brought the Sacrifice icon back in full, a prompt that
+  would replace the effect you have, for a whole battleground):
+  `OwnSacrificeCast` keeps `reminders.ownSacrifice` (session only: expiry,
+  the demon summoned last, Pact), and the Sacrifice icon stays dimmed after
+  `DemonChanged` until the next real read, the effect's length (Buffs.lua
+  `sacrificeLasts` 7200, 120 minutes on Forever (Dyre, 2026-12-01; not Classic's 30); one `C_Timer`), `PLAYER_DEAD`,
+  or a summon that ends the effect (`OwnSummon`: any demon without Pact, the
+  sacrificed demon with Pact; TESTING.md's Demonic Sacrifice check and the
+  demon bar's tooltip). Not confirmed in client.
 - Imports (author, 1.3.0): on DBR's first run on a character (no
   `db.spells` saved yet; an existing DBR setting wins), `ImportReminders`
   reads `MageToolsForeverDB.reminders` for a Mage (enabled, group →
@@ -129,7 +235,18 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   `ShouldSpellAuraBeSecret` true, `GetPlayerAuraBySpellID` returns
   nothing). Never touch the engine's slot frames outside initializeFrame.
   Warlock: Demon Armor
-  (Demon Skin counts; recasts the last used, else Demon Armor, Demon Skin).
+  (Demon Skin counts; a click always casts the best known, Demon Armor, else
+  Demon Skin, never the last used: Buffs.lua's `best`, so no cast or aura read
+  writes `db.last.demonArmor` and `SingleSpell` skips it; an old saved value
+  stays. Dyre, 2026-12-01: "once you get it, you never go back to Demon Skin";
+  "Yes, best known". WTF's imported `last.armor` is still copied, unused).
+  `prefer` entries count by name (`KnowsName`; Lead review, 2026-12-01):
+  Forever says only the trained rank's ID is known (Dyre's Toolkit 2.16.0's
+  Revenge fix; TESTING.md's rank table), so a rank 1 ID alone missed Demon
+  Armor rank 2 and Ice Armor rank 2. Any of the reminder's IDs with that name
+  that is known, else a learned spellbook entry of that name
+  (`DBR.SpellbookHas`, moved from Chimes.lua to Core.lua); the click casts the
+  name, which the client casts at your highest rank.
   Druid: Mark of the Wild (group, everyone; Gift of the Wild ranks with Wild
   Berries or Wild Thornroot), Thorns (author, a Druid player: on the tank). Thorns watches one unit and a
   click casts on it: the first group member in group order whose
@@ -304,6 +421,29 @@ spells that make a warning apply. Ask the author before changing
   `Map true`, Frost Armor found). `/dbr debug` prints every restriction type
   and `auraHidden`. Encounter as the restriction is inferred from Dyre's
   pattern, not yet seen in a debug line.
+  PvPMatch seen (hiddenlol on CurseForge, 2026-12-01, a battleground paste:
+  `PvPMatch=true auraHidden=PvPMatch`, `combat=false`): the restriction lasts
+  the whole match, so a reminder missing at its start stayed after the cast,
+  and after a Demonic Sacrifice the demon bar stayed. Dyre, 2026-12-01: "Use
+  own casts". While a restriction is on, also out of combat, the OnEvent
+  handler runs the in-combat cast path (`UNIT_SPELLCAST_SUCCEEDED` stays
+  readable): `AspectCast`, `OwnCast` (any rank or `prefer` partner, as the
+  `casts` table; its timer from the last read's length, else `duration`),
+  `LinkCast`, `DemonCast`, and `SacrificeCast`; `UNIT_PET` runs `DemonChanged`
+  and `DemonOut`. No second copy of that path. Out of combat no window opens
+  (`InCombat()` guards `ScheduleWindow` in `OwnCast`). `SacrificeCast` stands
+  in for `Sacrificed`: without Pact the demon bar's driver goes to hidden
+  (`demonBar.castSacrifice`, the driver before kept in `driverBefore`) until
+  `UNIT_PET` with a demon out (`DemonOut`); with Pact, the red ring goes on the
+  demon you summoned last (`demonBar.last`; the cast names no demon). Drivers
+  change only when `InCombatLockdown()` is false; in combat they wait for
+  `PLAYER_REGEN_ENABLED` (`ApplyCastSacrifice`). The next real read
+  (`RefreshDemonBar`) clears both. At the restriction's end the read decides,
+  as before. A timer that runs out with the slot empty turns the glow back on
+  (`ScheduleWarn`, `emptySlot`), in combat too. `/dbr debug`: the pet,
+  Sacrifice, and Soul Link lines say "not checked during <restriction>". Gap,
+  as in combat: a buff dispelled during the match shows only at its end; one
+  missing since before the match has no known length, so no timer.
 - Druid forms (author-approved): buffs with `cancelForm` (Mark of the Wild,
   Thorns) click as a `macrotext` "/cancelform" then "/use [@unit] Name"
   while any form is active (`GetShapeshiftFormInfo`, refreshed on
@@ -608,8 +748,15 @@ spells that make a warning apply. Ask the author before changing
   out of combat" (the same saved opacity) and "Opacity in combat", greyed with
   Enable, so AddWidgetSettings gets `skip = {"opacity"}` and the plain slider
   shows once; before it, or with DBR's own Vertical, the plain slider stays.
-  Every other widget keeps its Opacity slider. Independent of the
-  reminders' Enable (as the Consumables). Each button is wrapped for the
+  Every other widget keeps its Opacity slider. "Opacity in combat" saves as
+  the store's `opacityIn`; the repair (`SanitizeAspectBar`, and the demon
+  bar's `db.buffs.warlockPet`) keeps it through `DBR.SanitizeBarOpacity`, 0 to
+  100 in steps of 5 as the toolkit's OpacityNumber, else nil (the toolkit then
+  starts it at the bar's Opacity). Both bars have an Opacity size, so
+  `opacityOut` is never used. Before, the repair rebuilt the store from a
+  fixed list and dropped it at every login (an MTF player on CurseForge,
+  2026-12-01: "resetting or not saving"; Dyre: "Yes, fix all four").
+  Independent of the reminders' Enable (as the Consumables). Each button is wrapped for the
   Aspect reminder (above). `/dbr debug`: `debug aspectBar`.
 
 ### Consumables: ammo (built, 1.1.0; author-approved, Part B's first item)
@@ -728,7 +875,37 @@ spells that make a warning apply. Ask the author before changing
   known, else a learned spellbook spell of its name (any rank; the spellbook
   may list only the highest), as a modify predicate the page checks as it
   draws, on DBR's page and on MTF's and WTF's. Saved values are untouched.
-- Saved in `db.chimes` (enabled, lead, spells, sounds, learned), separate
+- Ice Lance (FlagsForEveryoneBeFairNow on CurseForge, MTF comments,
+  2026-12-01: no spoken alert when it is ready; Dyre: "Let's fix both"):
+  400640, 8 s, Wowhead's Forever database (spell=400640; TBC's 30455 is not
+  there), off at first as Fire Blast and Cone of Cold, in the Frost group
+  (Cold Snap resets it). Not checked in client (TESTING.md).
+- Spoken text (the same player: "a custom text block that we can type
+  whatever we want it to say ... 'Lance', or 'Ice Lance', 'Ice Proc'"; Dyre:
+  "Let's fix both"): `db.chimes.speech[key]`, part of the profile with the
+  other chime keys. `DBR.SanitizeChimeSpeech`: control characters to spaces,
+  trimmed, at most `CHIME_SPEECH_MAX` (100) bytes with a cut UTF-8 letter
+  dropped whole, empty to nil; `SetChimeSpeech` saves nothing for the
+  default's own words. `DBR.ChimeSpeech` is the text, else "<Spell> ready";
+  `Play` passes it to Dyre's Sounds for the chime and its fallback.
+  `DBR.ChimeSpeaks`: the chime's sound has `voice` in Dyre's Sounds
+  (`library.Find`), else its key is "voice". UI: Blizzard's vertical layout
+  has no text field, so the Chimes section has a button row "Spoken text"
+  ("Edit", greyed with Chimes off) that opens a small window
+  (`DyresBuffRemindersSpokenText`, Options.lua): one row per chime spell of
+  your class, its edit box greyed (never hidden) while its sound is not Text
+  to Speech; Enter or focus loss keeps an edit, Escape undoes (as MTF's
+  Announce page). Beside each box a "Play" button (Dyre, 2026-12-01: "Yes,
+  add it"; tooltip "Plays what the voice will say.") speaks the box's text as
+  it is now, else "<Spell> ready", with `DyresSounds.Play("voice", text)`
+  (`DBR.PreviewSpeech`), in the voice chosen on Dyre's Toolkit's page
+  (Toolkit 2.22.0 `SpeechVoice`, read by Dyre's Sounds 1.8.0; no voice code
+  in DBR). Greyed with its box, or when Dyre's Sounds is missing or cannot
+  speak (`DBR.CanSpeak`: `Playable("voice")`). Not opened in combat (a chat line), closed at
+  PLAYER_REGEN_DISABLED, Escape closes it (UISpecialFrames). Chimes only:
+  cast chimes and proc sounds keep their own words (the proc cues belong to
+  the toolkit's engine), not a small step. No voice choice of DBR's own.
+- Saved in `db.chimes` (enabled, lead, spells, sounds, learned, speech), separate
   from the reminders: their own switch (author: "its own on/off switch"), and
   the chime lead is not the reminders' `db.lead`.
 - Sounds come only from Dyre's Sounds (contract 1: `RequireContract`,

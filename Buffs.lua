@@ -9,7 +9,8 @@ local _, DBR = ...
 -- cast yourself, lowest first. A click casts spells[1]'s name, which the
 -- client casts at your highest rank, unless prefer is given: then a click
 -- recasts the one you used last, else the first of prefer you know (for buffs
--- with several spells, such as a Mage's armors). group: the buff also goes on
+-- with several spells, such as a Mage's armors); with best, always the first
+-- of prefer you know, never the last one (Demon Armor). group: the buff also goes on
 -- your party or raid (a setting, on by default); mana means only members who
 -- use mana count. group.spells are the group-wide versions, best last, each
 -- with its reagent; they count as the buff, and a click casts the best one
@@ -37,9 +38,40 @@ local _, DBR = ...
 -- own [nopet] and [@pet,dead], so no reads), hidden while mounted, and, for a
 -- Warlock, after a Demonic Sacrifice (sacrifice: its buffs). revive: the
 -- Hunter's Revive Pet, for a dead pet.
+-- pact: the Demonic Pact talent (a Warlock's Pet reminder): with it, a
+-- Demonic Sacrifice no longer hides the Pet reminder, and the sacrificed demon
+-- is marked red. demonBar: the Pet reminder is a bar of summon buttons, one
+-- per demon you know (Reminders.lua's demon bar).
+-- sacrificeCast (hiddenlol on CurseForge, 2026-11-29): not an aura; shown,
+-- also in combat, while a demon is out (the game's own [nopet] and
+-- [@pet,dead]) and none of the sacrifice buffs is on you; a click casts the
+-- spell. soulLink: its buff, which hides it unless you know pact.
+-- sacrificeLasts: how long the sacrifice buffs last (120 minutes on
+-- Forever, Dyre, 2026-12-01), for your own sacrifice while auras cannot be read.
+-- linkCast (Dyre, 2026-11-29): Soul Link, not an aura; shown, also in
+-- combat, while a demon is out and its buff (linkBuff) is not on you; a click
+-- casts it. Subdued (grey, no red) while you lack the mana for it.
+-- tooltip: the switch's tooltip, instead of the usual one.
 -- tankOnly: shown only solo, or as your group's designated tank (the Tank
 -- role, or a raid's main tank), or with the player's "Always show" switch.
 -- knownBy: the spells that make it apply, instead of spells.
+-- Demonic Sacrifice's buffs, each with the Summon spell of the demon it came
+-- from (Good-to-Go's Camelot and TBC Buff-Duty-Spells data): Burning Wish
+-- (Imp), Fel Stamina (Voidwalker), Touch of Shadow (Succubus; 35701, TBC's
+-- Felguard), Fel Energy (Felhunter).
+DBR.SACRIFICE_DEMONS = {[18789] = 688, [18790] = 697, [18791] = 712, [18792] = 691, [35701] = 30146}
+local SACRIFICE_BUFFS = {18789, 18790, 18791, 18792, 35701}
+-- Demonic Pact, a Forever Demonology talent (TalentsForeverBook Data.lua,
+-- beta build 1.60.1.70755: spell 425464, passive): "Your Demonic Sacrifice
+-- effect is no longer cancelled by summoning a different Demon pet.
+-- Resummoning the sacrificed pet will still cancel the effect." (Dyre's
+-- in-game tooltip, 2026-11-29).
+local DEMONIC_PACT = 425464
+-- Soul Link: spell 19028 (TalentsForeverBook Data.lua, Demonology row 5; it
+-- needs a point in Demonic Sacrifice, req = 10, as in Classic), buff 25228
+-- (Good-to-Go's Camelot data).
+local SOUL_LINK, SOUL_LINK_BUFF = 19028, 25228
+
 DBR.BUFFS = {
     MAGE = {
         {key = "arcaneIntellect", label = "Arcane Intellect", on = true,
@@ -47,12 +79,19 @@ DBR.BUFFS = {
             group = {mana = true, spells = {{spell = 23028, reagent = 17020}}}},
         {key = "mageArmor", label = "Armor (Frost, Ice, or Mage Armor)", on = true,
             spells = {168, 7300, 7301, 7302, 7320, 10219, 10220, 6117, 22782, 22783, 27124, 27125, 30482},
-            prefer = {6117, 7302, 168}},
+            -- Ice, then Frost, then Mage Armor (Dyre, 2026-11-30: "Mage Armor is
+            -- notably weaker than Ice/Frost"), so a Mage new to DBR gets the stronger one.
+            prefer = {7302, 168, 6117}, recasts = "armor"},
         -- Off at first (author, 1.3.0: "add to DBR, off by default"). One
         -- reminder, as MTF's: the two cannot be on you together, so either
         -- counts; a click recasts the one you cast last, else Dampen.
+        -- recasts: the tooltip says a click recasts the armor or spell you
+        -- used last (an MTF player on CurseForge, 2026-12-01; Dyre: "let's
+        -- add a clear tooltip"). Not on Demon Armor (Dyre: "once you get it,
+        -- you never go back to Demon Skin").
         {key = "dampen", label = "Dampen or Amplify Magic", on = false,
-            spells = {604, 8450, 8451, 10173, 10174, 1008, 8455, 10169, 10170}, prefer = {604, 1008}},
+            spells = {604, 8450, 8451, 10173, 10174, 1008, 8455, 10169, 10170}, prefer = {604, 1008},
+            recasts = "spell"},
     },
     -- Any aspect counts as up (author); a click recasts the last combat aspect
     -- you cast (Hawk, Monkey, Viper, Wild, Beast), else Hawk, else Monkey.
@@ -83,14 +122,37 @@ DBR.BUFFS = {
     WARLOCK = {
         -- Demon Skin counts as Demon Armor before you learn it.
         {key = "demonArmor", label = "Demon Armor", on = true,
-            spells = {687, 696, 706, 1086, 11733, 11734, 11735}, prefer = {706, 687}},
+            spells = {687, 696, 706, 1086, 11733, 11734, 11735}, prefer = {706, 687},
+            -- best: a click always casts the best known, never the last one
+            -- (Dyre, 2026-12-01: "once you get it, you never go back to Demon
+            -- Skin"; "Yes, best known").
+            best = true},
         -- Summon Imp, Voidwalker, Succubus, Felhunter, Felguard (TBC); a click
-        -- summons the last one you summoned, else the Imp. Demonic Sacrifice:
-        -- Burning Wish (Imp), Fel Stamina (Voidwalker), Touch of Shadow
-        -- (Succubus; 35701, TBC's Felguard), Fel Energy (Felhunter).
-        {key = "warlockPet", label = "Pet (your demon)", on = true, pet = "warlock",
+        -- demonBar (Dyre, 2026-11-29): a bar of one summon button per demon
+        -- you know, the last one you summoned with a gold border. After a
+        -- Demonic Sacrifice no pet is wanted, unless you know Demonic Pact:
+        -- then the bar shows and the sacrificed demon has a red highlight
+        -- (summoning it again cancels the effect; Dyre: "Let the warlock
+        -- decide").
+        {key = "warlockPet", label = "Pet (your demon)", on = true, pet = "warlock", demonBar = true,
             spells = {688, 697, 712, 691, 30146}, prefer = {688, 697, 712, 691, 30146},
-            sacrifice = {18789, 18790, 18791, 18792, 35701}},
+            sacrifice = SACRIFICE_BUFFS, pact = DEMONIC_PACT},
+        -- Demonic Sacrifice (hiddenlol on CurseForge, 2026-11-29: "if I have
+        -- the talent applied and have not got a buff from it, show the
+        -- sacrifice current pet button to click"). Tooltip: Dyre's words.
+        -- Soul Link (its buff 25228, Good-to-Go's Camelot data) keeps a demon
+        -- out, so it hides this reminder, unless you know Demonic Pact, which
+        -- wants both.
+        {key = "demonicSacrifice", label = "Demonic Sacrifice", on = true, sacrificeCast = true,
+            spells = {18788}, sacrifice = SACRIFICE_BUFFS, soulLink = SOUL_LINK_BUFF, pact = DEMONIC_PACT,
+            sacrificeLasts = 7200, tooltip = "Sacrifice a demon to gain more power."},
+        -- Soul Link (Dyre, 2026-11-29). Without Demonic Pact, a demon out
+        -- shows both this and Demonic Sacrifice: that is the moment you
+        -- choose. Link, and the Sacrifice reminder goes; sacrifice, and the
+        -- demon goes, so this goes too. Choose neither, and both stay.
+        {key = "soulLink", label = "Soul Link", on = true, linkCast = true,
+            spells = {SOUL_LINK}, linkBuff = SOUL_LINK_BUFF, pact = DEMONIC_PACT,
+            tooltip = "Show an icon while your demon is out and Soul Link is not up; click it to cast it."},
 
     },
     DRUID = {

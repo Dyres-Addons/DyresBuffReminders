@@ -45,48 +45,7 @@ function DBR.ClassChimes(classFile)
     return DBR.CHIME_SPELLS[classFile] or {}
 end
 
--- Whether a learned spellbook spell has this name (any rank: the spellbook may
--- list only the highest rank, whose ID is not the entry's Classic ID). Spells
--- not learned yet are skipped (their item type is not Spell). The current
--- spellbook API, else the older tab API (Classic Era); nil without either.
-local OLD_BOOK = "spell"
-local function SpellbookHas(name)
-    local book = C_SpellBook
-    local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
-    local learned = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
-    if bank and learned and type(book.GetNumSpellBookSkillLines) == "function"
-            and type(book.GetSpellBookSkillLineInfo) == "function" and type(book.GetSpellBookItemInfo) == "function" then
-        for line = 1, book.GetNumSpellBookSkillLines() do
-            local info = book.GetSpellBookSkillLineInfo(line)
-            if type(info) == "table" and type(info.itemIndexOffset) == "number"
-                    and type(info.numSpellBookItems) == "number" then
-                for index = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
-                    local item = book.GetSpellBookItemInfo(index, bank)
-                    if type(item) == "table" and item.itemType == learned and item.name == name then
-                        return true
-                    end
-                end
-            end
-        end
-        return false
-    end
-    if type(GetNumSpellTabs) == "function" and type(GetSpellTabInfo) == "function"
-            and type(GetSpellBookItemName) == "function" then
-        for tab = 1, GetNumSpellTabs() do
-            local _, _, offset, numSlots = GetSpellTabInfo(tab)
-            if type(offset) == "number" and type(numSlots) == "number" then
-                for slot = offset + 1, offset + numSlots do
-                    local kind = type(GetSpellBookItemInfo) == "function" and GetSpellBookItemInfo(slot, OLD_BOOK)
-                    if kind ~= "FUTURESPELL" and GetSpellBookItemName(slot, OLD_BOOK) == name then
-                        return true
-                    end
-                end
-            end
-        end
-        return false
-    end
-    return nil
-end
+local SpellbookHas = DBR.SpellbookHas
 
 -- Whether you know a chime's spell, any rank (Dyre, 2026-11-27: a chime you
 -- have not learned is listed and greyed, never hidden). The settings ask each
@@ -200,6 +159,82 @@ function DBR.SanitizeChimeSound(key, default)
     return library.Resolve(key) or default
 end
 
+-- What a Text to Speech chime says, per chime spell (FlagsForEveryoneBeFairNow
+-- on CurseForge, 2026-12-01: "a custom text block that we can type whatever we
+-- want it to say"; Dyre: "Let's fix both"): trimmed, one line, at most
+-- CHIME_SPEECH_MAX bytes (never half a letter), else nil, which says
+-- "<Spell> ready".
+DBR.CHIME_SPEECH_MAX = 100
+
+function DBR.SanitizeChimeSpeech(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+    text = (text:gsub("%c+", " "))
+    if #text > DBR.CHIME_SPEECH_MAX then
+        text = text:sub(1, DBR.CHIME_SPEECH_MAX)
+        -- A letter of several bytes cut in two is dropped whole.
+        local lead = text:find("[\192-\255][\128-\191]*$")
+        if lead then
+            local byte = text:byte(lead)
+            local size = byte >= 240 and 4 or byte >= 224 and 3 or 2
+            if #text - lead + 1 < size then
+                text = text:sub(1, lead - 1)
+            end
+        end
+    end
+    text = text:match("^%s*(.-)%s*$")
+    return text ~= "" and text or nil
+end
+
+-- The words a chime's Text to Speech says.
+function DBR.ChimeSpeech(chime)
+    local speech = DBR.db and DBR.db.chimes.speech[chime.key]
+    return speech or (chime.label .. " ready")
+end
+
+-- Keeps typed text; the default's own words, or nothing, save nothing.
+function DBR.SetChimeSpeech(chime, text)
+    local speech = DBR.SanitizeChimeSpeech(text)
+    if speech == chime.label .. " ready" then
+        speech = nil
+    end
+    DBR.db.chimes.speech[chime.key] = speech
+end
+
+-- Whether a chime's sound is Text to Speech (Dyre's Sounds' voice sounds).
+function DBR.ChimeSpeaks(chime)
+    local library = DBR.SoundLibrary()
+    local key = DBR.db.chimes.sounds[chime.key]
+    if not library or type(key) ~= "string" then
+        return false
+    end
+    if type(library.Find) == "function" then
+        local sound = library.Find(key)
+        return type(sound) == "table" and sound.voice == true
+    end
+    return library.Resolve(key) == "voice"
+end
+
+-- Whether Dyre's Sounds can speak now (a voice is there). Speech is not
+-- secure, so this works in combat too.
+function DBR.CanSpeak()
+    local library = DBR.SoundLibrary()
+    if not library then
+        return false
+    end
+    return type(library.Playable) ~= "function" or library.Playable("voice") == true
+end
+
+-- Speaks a row's text as the chime would (Dyre, 2026-12-01: "Yes, add it"),
+-- in the voice chosen on Dyre's Toolkit's page (Dyre's Sounds reads it).
+function DBR.PreviewSpeech(chime, text)
+    local library = DBR.SoundLibrary()
+    if library then
+        library.Play("voice", DBR.SanitizeChimeSpeech(text) or (chime.label .. " ready"))
+    end
+end
+
 -- The chime settings, repaired; Core calls this from SanitizeDB. Every class's
 -- spells are kept, so the table does not depend on when the class is known.
 function DBR.SanitizeChimes(saved)
@@ -207,8 +242,9 @@ function DBR.SanitizeChimes(saved)
     local spells = type(saved.spells) == "table" and saved.spells or {}
     local sounds = type(saved.sounds) == "table" and saved.sounds or {}
     local learned = type(saved.learned) == "table" and saved.learned or {}
+    local speech = type(saved.speech) == "table" and saved.speech or {}
     local clean = {enabled = saved.enabled ~= false, lead = DBR.SanitizeChimeLead(saved.lead),
-        spells = {}, sounds = {}, learned = {}}
+        spells = {}, sounds = {}, learned = {}, speech = {}}
     for _, classFile in ipairs(DBR.CHIME_CLASS_ORDER) do
         for _, chime in ipairs(DBR.ClassChimes(classFile)) do
             if type(spells[chime.key]) == "boolean" then
@@ -217,6 +253,7 @@ function DBR.SanitizeChimes(saved)
                 clean.spells[chime.key] = chime.on
             end
             clean.sounds[chime.key] = DBR.SanitizeChimeSound(sounds[chime.key], chime.sound)
+            clean.speech[chime.key] = DBR.SanitizeChimeSpeech(speech[chime.key])
             local seconds = learned[chime.key]
             if type(seconds) == "number" and seconds >= DBR.CHIME_LEARNED_MIN and seconds <= DBR.CHIME_LEARNED_MAX then
                 clean.learned[chime.key] = seconds
@@ -340,18 +377,19 @@ local function Log(text)
     chimes.log[LOG_SIZE + 1] = nil
 end
 
--- A chime's own sound through Dyre's Sounds; Text to Speech says
--- "<Spell> ready". A sound the client cannot play (no voice installed) falls
+-- A chime's own sound through Dyre's Sounds; Text to Speech says the
+-- player's words, else "<Spell> ready" (DBR.ChimeSpeech). A sound the client cannot play (no voice installed) falls
 -- back to the default. Without the library nothing plays.
 local function Play(chime)
     local library = DBR.SoundLibrary()
     if not library then
         return false
     end
-    if library.Play(DBR.db.chimes.sounds[chime.key], chime.label .. " ready") then
+    local speech = DBR.ChimeSpeech(chime)
+    if library.Play(DBR.db.chimes.sounds[chime.key], speech) then
         return true
     end
-    return library.Play(DBR.DEFAULT_CHIME_SOUND, chime.label .. " ready")
+    return library.Play(DBR.DEFAULT_CHIME_SOUND, speech)
 end
 
 local function FindChime(key)
@@ -526,10 +564,10 @@ function DBR.ReportChimesDebug(classFile)
         -- The client returns no value for an unknown spell; tostring needs one.
         local name = readable and C_Spell.GetSpellName(chime.spell)
         local duration = readable and ReadCooldown(chime.spell)
-        Report(string.format("%s name=%s known=%s on=%s sound=%s classic=%s learned=%s readNow=%s secrecy=%s "
-            .. "readyIn=%s", chime.key, DBR.Describe(name), DBR.Describe(known),
+        Report(string.format("%s name=%s known=%s on=%s sound=%s speech=%s classic=%s learned=%s readNow=%s "
+            .. "secrecy=%s readyIn=%s", chime.key, DBR.Describe(name), DBR.Describe(known),
             tostring(settings and settings.spells[chime.key]), tostring(settings and settings.sounds[chime.key]),
-            tostring(chime.cooldown), tostring(settings and settings.learned[chime.key]), tostring(duration),
+            tostring(settings and settings.speech[chime.key]), tostring(chime.cooldown), tostring(settings and settings.learned[chime.key]), tostring(duration),
             secrecy and DBR.Describe(C_Secrets.GetSpellCooldownSecrecy(chime.spell)) or "n/a",
             chimes.readyAt[chime.key] and string.format("%.1fs", chimes.readyAt[chime.key] - now) or "-"))
     end

@@ -32,6 +32,11 @@ DBR.CHIME_SPELLS = {
         {key = "frostward", spell = 6143, label = "Frost Ward", cooldown = 30, on = false, group = "frost"},
         {key = "coneofcold", spell = 120, label = "Cone of Cold", cooldown = 10, on = false, group = "frost"},
         {key = "fireblast", spell = 2136, label = "Fire Blast", cooldown = 8, on = false},
+        -- Forever's Ice Lance has an 8 s cooldown (Wowhead's Forever database,
+        -- spell=400640, read 2026-12-01; TBC's 30455 is not there). Off at first,
+        -- as the other short ones. FlagsForEveryoneBeFairNow on CurseForge (MTF
+        -- comments); Dyre: "Let's fix both". Not checked in client (TESTING.md).
+        {key = "icelance", spell = 400640, label = "Ice Lance", cooldown = 8, on = false, group = "frost"},
         {key = "presenceofmind", spell = 12043, label = "Presence of Mind", cooldown = 180, on = false},
         {key = "arcanepower", spell = 12042, label = "Arcane Power", cooldown = 180, on = false},
         {key = "combustion", spell = 11129, label = "Combustion", cooldown = 180, on = false},

@@ -78,7 +78,7 @@ your own below.
 | Class | Buffs |
 |---|---|
 | Mage | **Arcane Intellect** (also for group members who use mana), **Armor** (Frost, Ice, or Mage Armor), **Dampen or Amplify Magic** (off at first; either counts, a click recasts the last one) |
-| Warlock | In a group where you aren't the tank, a message on screen while the Voidwalker's Torment or Suffering is on autocast (with Dyre's Threat and Combat Tools installed, it gives this warning instead, and DBR stays quiet); **Demon Armor** (Demon Skin counts before you learn it); **Pet (your demon)**: red while you have no demon, also in combat, and a click summons the last demon you summoned, else the Imp (not after a Demonic Sacrifice, nor while mounted) |
+| Warlock | In a group where you aren't the tank, a message on screen while the Voidwalker's Torment or Suffering is on autocast (with Dyre's Threat and Combat Tools installed, it gives this warning instead, and DBR stays quiet); **Demon Armor** (Demon Skin counts before you learn it; a click casts the best one you know); **Pet (your demon)**: a demon bar while you have no demon, also in combat, with a button for each demon you know; the last one you summoned has a gold border, and it can be a row or a column (not while mounted, and not after a Demonic Sacrifice unless you have Demonic Pact: then the demon you sacrificed has a red highlight); **Demonic Sacrifice** (greyed out until you learn the talent): red while your demon is out and none of its effects is on you, also in combat, and a click sacrifices your demon (not while Soul Link is up, unless you have Demonic Pact); **Soul Link** (greyed out until you learn the talent): red while your demon is out and Soul Link isn't up, grey while you lack the mana, and a click casts it |
 | Warrior | **Battle Shout** (it reaches your party; watched on you). Shown only when needed (its own switch): missing, or in its last 60 seconds (its own **Remind before it runs out**, 5-120 s), out of combat and in it (in combat timed from your own casts); it needs rage, which runs out soon after a fight |
 | Hunter | In a group where you aren't the tank, a message on screen while your pet's Growl is on autocast (with Dyre's Threat and Combat Tools installed, it gives this warning instead, and DBR stays quiet). **Aspect**: a red outline only when there is a problem (no aspect up; in a fight, Cheetah or Pack up), in Normal, Speed-Running, or Disabled mode; a click recasts the last combat aspect you cast (Hawk, Monkey, Viper, Wild, or Beast), never Cheetah or Pack, else Hawk, else Monkey; **Pet**: red while you have no pet or it is dead, also in combat (not while mounted); a click calls it, or revives it when it is dead, and a right-click revives it |
 | Druid | **Mark of the Wild** (also for your group), **Thorns** (on your group's tank, else on you) |
@@ -110,7 +110,7 @@ group switch, and your last armor) once; icon places start fresh.
   and your own recast resets it (a single-target cast counts when it went on
   you: no friendly target, or yourself targeted). Battle Shout keeps its own
   time in seconds.
-- Your armor icon recasts the one you used last, else your best.
+- A Mage's armor icon recasts the one you used last, and its tooltip says so: cast a different armor to change it. Until you cast one, it casts Ice Armor, then Frost Armor, then Mage Armor. A Warlock's always casts the best armor you know.
 - **Hunters: the Aspect reminder.** It shows only when there is a
   problem, with a red outline and your last combat aspect (else Hawk, else
   Monkey): no aspect up, in or out of combat, or a fight with Aspect of the
@@ -147,6 +147,11 @@ group switch, and your last armor) once; icon places start fresh.
 - The game does not let AddOns read buffs in combat, so your group's buffs
   are checked again after a fight. The icons hide on a flight path, and come
   back when you land.
+- In a battleground, and during a boss encounter, the game hides your buffs
+  from AddOns also out of combat. DBR then works as it does in a fight: a buff
+  you cast clears its reminder, and everything is checked again when the
+  match or encounter ends. A buff dispelled from you there shows when the
+  match or encounter ends.
 
 ## Aspect bar (Hunters)
 
@@ -234,7 +239,7 @@ every class's buffs. With an older Toolkit, nothing changes.
 
 A sound just before your chosen spells are ready again, so you can act the
 moment they are, also in combat. Every class has a list (a Mage's Blink,
-Frost Nova, and Counterspell; a Warlock's Death Coil; a Druid's Barkskin; and
+Frost Nova, Counterspell, and Ice Lance (off at first); a Warlock's Death Coil; a Druid's Barkskin; and
 so on).
 
 - **Every rank counts.** A spell is matched by its name. Blizzard's Cooldown
@@ -242,7 +247,13 @@ so on).
   not.
 - Each spell has its own switch and its own sound, side by side on one row
   (with an older Dyre's Sounds, the sound sits under the switch); choosing a
-  sound plays it. Text to Speech says "Blink ready".
+  sound plays it. Text to Speech says "Blink ready", or your own words:
+  **Spoken text** under **Chimes** opens a small window with a box for each
+  spell (greyed while its sound isn't Text to Speech). Type what the voice
+  says, such as "Lance", and press Enter; leave it empty for "Blink ready".
+  **Play** beside each box speaks it, so you hear it first. The voice is the
+  one you pick on Dyre's Toolkit's page (Toolkit 2.22 and Dyre's Sounds 1.8 or
+  later; before them, the game's Text to Speech voice).
   **Chime early** moves every chime 0-3 seconds before the cooldown ends
   (default half a second). **Enable** under **Chimes** turns them all off.
 - The game hides cooldowns from AddOns in combat, so DBR times each one from

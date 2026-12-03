@@ -156,6 +156,7 @@ name("Fire Ward", 543)
 name("Frost Ward", 6143)
 name("Cone of Cold", 120)
 name("Fire Blast", 2136)
+name("Ice Lance", 400640)
 name("Presence of Mind", 12043)
 name("Arcane Power", 12042)
 name("Combustion", 11129)
@@ -194,6 +195,9 @@ name("Burning Wish", 18789)
 name("Fel Stamina", 18790)
 name("Touch of Shadow", 18791, 35701)
 name("Fel Energy", 18792)
+name("Demonic Sacrifice", 18788)
+name("Soul Link", 19028, 25228)
+name("Demonic Pact", 425464)
 name("Feral Charge", 16979)
 name("Enrage", 5229)
 name("Demoralizing Roar", 99, 1735)
@@ -252,6 +256,11 @@ local function fakeSounds(state, contract)
     end
     function library.List() return {} end
     function library.Groups() return {} end
+    -- Text to Speech can speak only with a voice (state.voice).
+    function library.Playable(key)
+        key = library.Resolve(key)
+        return key ~= nil and (key ~= "voice" or state.voice == true)
+    end
     function library.Play(key, speech)
         key = library.Resolve(key)
         if not key or (key == "voice" and not state.voice) then
@@ -362,7 +371,7 @@ local function fixture(options)
     env.Enum = {StatusBarTimerDirection = {ElapsedTime = 0, RemainingTime = 1},
         SpellBookSpellBank = {Player = 0}, SpellBookItemType = {None = 0, Spell = 1, FutureSpell = 2},
         UnitAuraSoundTrigger = {Added = 0, ApplicationsIncreased = 1, Removed = 2},
-        AddOnRestrictionType = {Combat = 0, Encounter = 1, Chat = 5}, PowerType = {ComboPoints = 4}}
+        AddOnRestrictionType = {Combat = 0, Encounter = 1, PvPMatch = 3, Chat = 5}, PowerType = {ComboPoints = 4}}
     -- Combo points: state.comboPoints (or secret with state.comboSecret), state.comboMax;
     -- a Druid's form ID in state.formID (1 Cat Form).
     env.UnitPower = function(unit, power)
@@ -621,7 +630,7 @@ local function fixture(options)
         end
     end
     env.C_RestrictedActions = {IsAddOnRestrictionActive = function(kind)
-        return kind == 1 and state.encounter == true
+        return (kind == 1 and state.encounter == true) or (kind == 3 and state.pvp == true)
     end}
     -- The spell IDs with a registered aura sound, sorted.
     function state.soundIDs()
@@ -692,6 +701,10 @@ local function fixture(options)
                 -- The pet reminder: state.units.pet (dead or not), state.mounted.
                 local pet = state.units.pet
                 value = not state.mounted and (pet == nil or pet.dead == true)
+            elseif driver == "[mounted] hide; [nopet] hide; [@pet,dead] hide; show" then
+                -- The Demonic Sacrifice reminder: a living demon out, not mounted.
+                local pet = state.units.pet
+                value = not state.mounted and pet ~= nil and pet.dead ~= true
             else
                 equal(driver, "hide", "a known driver")
                 value = false
@@ -994,6 +1007,8 @@ local function fixture(options)
         function object:StartMoving() self.moving = true end
         function object:StopMovingOrSizing() self.moving = false end
         function object:SetText(text) self.text = text end
+        function object:GetText() return self.text end
+        function object:SetEnabled(value) self.enabled = value == true end
         function object:SetTextColor(...) self.textColor = {...} end
         function object:SetFont(file, size, flags) self.font = {file, size, flags} end
         function object:GetFont() return "Fonts\ARIALN.TTF", 14, "" end
@@ -1236,6 +1251,10 @@ local function fixture(options)
         return false
     end
     function state.icon(key) return env["DyresBuffRemindersIcon_" .. key] end
+    -- The Warlock's demon bar and its buttons (Imp 1, Voidwalker 2, Succubus 3,
+    -- Felhunter 4, Felguard 5).
+    function state.demonBar() return env.DyresBuffRemindersDemonBar end
+    function state.demon(index) return env["DyresBuffRemindersDemon" .. index] end
     -- A buff's widget (the holder the toolkit places).
     function state.widget(key) return env["DyresBuffRemindersBuff_" .. key] end
     -- The aura slot a buff's widget has (the engine shows it while the buff is up).
@@ -2045,16 +2064,16 @@ test("a reminder's picture is always the spell its click casts, as its tooltip s
     equal(aspect.texture.texture, 2000 + MONKEY, "a remembered cast changes the picture")
     local mage = fixture({known = {[FROST_ARMOR] = true, [ICE_ARMOR] = true, [6117] = true}})
     local armor = mage.icon("mageArmor")
-    equal(armor.texture.texture, 2000 + 6117, "nothing cast: your best, Mage Armor")
-    mage.cast(ICE_ARMOR)
+    equal(armor.texture.texture, 2000 + ICE_ARMOR, "nothing cast: Ice Armor, before Frost and Mage Armor")
+    mage.cast(6117)
     mage.wait(1)
-    equal(armor.attributes.spell1, "Ice Armor")
-    equal(armor.texture.texture, 2000 + ICE_ARMOR, "last Ice Armor: Ice Armor's picture")
+    equal(armor.attributes.spell1, "Mage Armor")
+    equal(armor.texture.texture, 2000 + 6117, "last Mage Armor: Mage Armor's picture")
     mage.slash("unlock")
-    equal(armor.texture.texture, 2000 + ICE_ARMOR, "the sample too")
+    equal(armor.texture.texture, 2000 + 6117, "the sample too")
     contains(tooltip(mage, armor), "Drag to move")
     mage.slash("lock")
-    contains(tooltip(mage, armor), "Click: Ice Armor on you.")
+    contains(tooltip(mage, armor), "Click: Mage Armor on you.")
 end)
 test("Hunter: without a combat aspect cast, Hawk, then Monkey; off or unknown takes no slot", function()
     local monkey = fixture({class = "HUNTER", known = {[MONKEY] = true, [CHEETAH] = true}, db = {aspectBar = {enabled = false}}})
@@ -2478,6 +2497,27 @@ test("Druid: /dbr debug prints each Rebirth rank's spell and seed by name, to co
 end)
 
 local DAMPEN, AMPLIFY = 604, 1008
+-- An MTF player on CurseForge (2026-12-01) asked how the armor icon picks its
+-- spell. Dyre: "It's a good suggestion, let's add a clear tooltip."
+test("a click that recasts the one you used last says so under Click; other reminders do not", function()
+    local ARMOR_LINE = "It recasts the armor you used last. Cast a different armor to change it."
+    local mage = fixture({known = {[INTELLECT] = true, [ICE_ARMOR] = true, [FROST_ARMOR] = true,
+        [DAMPEN] = true, [AMPLIFY] = true}, db = {spells = {dampen = true}}})
+    local text = tooltip(mage, mage.icon("mageArmor"))
+    contains(text, "Click: Ice Armor on you.|" .. ARMOR_LINE, "before any cast: the default, and what a cast changes")
+    contains(tooltip(mage, mage.icon("dampen")),
+        "It recasts the spell you used last. Cast a different spell to change it.")
+    equal(tooltip(mage, mage.icon("arcaneIntellect")):find("It recasts", 1, true), nil, "no prefer: no line")
+    local warlock = fixture({class = "WARLOCK", known = {[DEMON_SKIN] = true}})
+    -- Dyre: "Demon Armor makes less sense; once you get it, you never go back to Demon Skin."
+    local armor = tooltip(warlock, warlock.icon("demonArmor"))
+    contains(armor, "Click: Demon Skin on you.")
+    equal(armor:find("It recasts", 1, true), nil, "Demon Armor: no line")
+    local hunter, aspect = hunterFixture()
+    equal(aspect ~= nil, true)
+    equal(aspect.recasts, nil, "the Aspect reminder keeps its own text")
+    equal(tooltip(hunter, aspect):find("It recasts", 1, true), nil)
+end)
 test("Mage: Dampen or Amplify Magic, off at first; either counts; a click recasts the last one", function()
     local state = fixture({known = {[DAMPEN] = true, [AMPLIFY] = true}})
     local holder = state.widget("dampen")
@@ -2592,7 +2632,8 @@ test("first run: a Warlock's from Warlock Tools Forever; a Mage never reads WTF'
     equal(state.count("Copied your buff reminder settings from Warlock Tools Forever."), 1)
     db.enabled, db.spells.demonArmor = true, true
     state.update("PLAYER_ENTERING_WORLD")
-    equal(state.icon("demonArmor").attributes.spell1, "Demon Skin", "a click recasts the armor cast last, as WTF")
+    equal(state.icon("demonArmor").attributes.spell1, "Demon Armor",
+        "the imported last armor stays saved, but a Warlock's click is always the best known")
     local mage = fixture({globals = {WarlockToolsForeverDB = wtf}})
     equal(mage.dbr.db.enabled, true, "another class's AddOn is not read")
 end)
@@ -2684,37 +2725,114 @@ test("Hunter: a Pet reminder the game shows with no pet or a dead one, also in c
     equal(early.widget("hunterPet").shown, false, "switched off")
 end)
 
-test("Warlock: the Pet reminder summons your last demon, else the Imp; none after a Demonic Sacrifice", function()
+-- Dyre, 2026-11-29: "Can we just show the spells the warlock knows, instead
+-- of all of them?" (an exception to "greyed, never hidden", for this bar only).
+test("Warlock: the Pet reminder is a bar of the demons you know; the last one summoned has a gold border", function()
     local state = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true}})
-    local icon = state.icon("warlockPet")
-    equal(state.drivers[icon], PET_DRIVER)
-    equal(icon.attributes.type1, "spell")
-    equal(icon.attributes.spell1, "Summon Imp", "at first: the Imp")
-    equal(icon.attributes.unit1, nil)
-    contains(tooltip(state, icon), "Click: Summon Imp.")
+    local bar = state.demonBar()
+    equal(type(bar), "table", "a demon bar")
+    equal(state.icon("warlockPet"), nil, "no single icon any more")
+    equal(state.drivers[bar], PET_DRIVER, "shown as the Pet reminder was: no demon, or a dead one")
+    local imp, voidwalker, succubus = state.demon(1), state.demon(2), state.demon(3)
+    equal(imp.protected, true, "secure buttons")
+    equal(imp.shown, true)
+    equal(voidwalker.shown, true)
+    equal(succubus.shown, false, "a demon not learned is not shown (Dyre's exception)")
+    equal(state.demon(5).shown, false)
+    equal(imp.attributes.type1, "spell")
+    equal(imp.attributes.spell1, "Summon Imp", "each button summons its own demon")
+    equal(voidwalker.attributes.spell1, "Summon Voidwalker")
+    equal(succubus.attributes.type1, nil)
+    equal(imp.texture.texture, 2000 + SUMMON_IMP)
+    equal(imp.gold.alpha, 0, "nothing summoned yet: no gold border")
+    contains(tooltip(state, voidwalker), "Click: Summon Voidwalker.")
     state.combat = true
     state.cast(SUMMON_VOIDWALKER)
-    equal(icon.attributes.spell1, "Summon Imp", "in combat the click cannot change")
+    equal(voidwalker.gold.alpha, 1, "your summon moves the gold border, also in combat")
+    equal(imp.gold.alpha, 0)
     state.combat = false
     state.emit("PLAYER_REGEN_ENABLED")
     state.wait(1)
-    equal(icon.attributes.spell1, "Summon Voidwalker", "after combat: the last demon you summoned")
+    equal(voidwalker.gold.alpha, 1, "after combat: the last demon you summoned")
     equal(state.dbr.db.last.warlockPet, "Summon Voidwalker", "remembered per character")
+    contains(tooltip(state, voidwalker), "You summoned this demon last.")
+    state.units.pet = {}
+    state.applyDrivers()
+    equal(bar.shown, false, "a demon out: the game hides the bar")
+    state.units.pet = nil
+    state.applyDrivers()
     state.buff("player", "Fel Stamina", state.now + 1800)
     state.update("UNIT_AURA", "player")
-    equal(state.drivers[icon], "hide", "Demonic Sacrifice (Fel Stamina): no pet wanted")
+    equal(state.drivers[bar], "hide", "Demonic Sacrifice without Demonic Pact: no demon wanted")
     state.units.player.buffs["Fel Stamina"] = nil
     state.update("UNIT_AURA", "player")
-    equal(state.drivers[icon], PET_DRIVER, "the sacrifice ran out: the reminder is back")
+    equal(state.drivers[bar], PET_DRIVER, "the sacrifice ran out: the bar is back")
     state.buff("player", "Touch of Shadow", "secret")
     state.units.player.secretAuras = true
     state.update("UNIT_AURA", "player")
-    equal(state.drivers[icon], "hide", "a secret answer: DBR cannot tell, so no warning")
+    equal(state.drivers[bar], "hide", "a secret answer: DBR cannot tell, so no warning")
     state.units.player.secretAuras = nil
+    state.units.player.buffs = {}
+    state.known[712] = true
+    state.update("SPELLS_CHANGED")
+    equal(succubus.shown, true, "learned: its button appears")
+    equal(succubus.attributes.spell1, "Summon Succubus")
+    state.combat = true
+    state.known[691] = true
+    state.emit("SPELLS_CHANGED")
+    equal(state.demon(4).shown, false, "learned in combat: after combat")
+    state.combat = false
+    state.emit("PLAYER_REGEN_ENABLED")
+    equal(state.demon(4).shown, true)
+    state.slash("unlock")
+    equal(state.drivers[bar], "show", "unlocked: shown to move")
+    equal(imp.attributes.type1, nil, "dragging must not cast")
+    equal(voidwalker.gold.alpha, 0)
+    state.slash("lock")
+    state.settings.DBR_BUFF_WARLOCKPET:SetValue(false)
+    equal(state.drivers[bar], "hide", "switched off")
+    state.slash("debug")
+    contains(state.find("debug demonBar"), "known=Summon Imp,Summon Voidwalker,Summon Succubus,Summon Felhunter")
+
+    local one = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true}})
+    equal(one.demon(1).shown, true, "one demon known: one button, the old single icon")
+    equal(one.demon(2).shown, false)
     local none = fixture({class = "WARLOCK"})
-    equal(none.widget("warlockPet").shown, false, "no Summon spell yet: no reminder")
-    none.slash("debug")
-    contains(none.find("debug warlockPet"), "pet=")
+    equal(none.drivers[none.demonBar()], "hide", "no Summon spell yet: no bar")
+end)
+
+test("Warlock demon bar: the Pet reminder's place carries over, and it can be a row or a column", function()
+    local state = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true},
+        db = {buffs = {warlockPet = {position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 33, y = 44},
+            scale = 1.2}}}})
+    local saved = state.dbr.db.buffs.warlockPet
+    equal(saved.position.x, 33 + (2 * 40 + 4 - 40) / 2, "the Pet icon's place is the bar's; its left edge stays as it grows")
+    equal(state.demonBar().dyre ~= nil, true, "a Dyre's Toolkit widget")
+    local size = state.row("DYRE_DYRESBUFFREMINDERS_BUFF_WARLOCKPET_SCALE")
+    equal(size.setting.name, "Demon bar: size", "its own size")
+    local rowName = "DYRE_DYRESBUFFREMINDERS_BUFF_WARLOCKPET_ORIENTATION"
+    if type(state.toolkit.BAR_LAYOUT_VERSION) == "number" then
+        local row = state.row(rowName)
+        equal(row.setting.name, "Layout")
+        equal(state.demon(2).points[#state.demon(2).points][1] ~= nil, true)
+        state.settings[rowName]:SetValue("vertical")
+        equal(saved.orientation, "vertical", "saved in the widget's store")
+        equal(state.dbr.DemonBarVertical(), true)
+    else
+        io.write("# Demon bar Layout row: no BAR_LAYOUT_VERSION in ", TOOLKIT_DIR, "; DBR's own Vertical\n")
+        state.settings.DBR_DEMON_BAR_VERTICAL:SetValue(true)
+        equal(saved.orientation, "vertical")
+        equal(state.demonBar().dyre.contentHeight, 2 * 40 + 4, "a column")
+        state.settings.DBR_DEMON_BAR_VERTICAL:SetValue(false)
+        equal(state.demonBar().dyre.contentWidth, 2 * 40 + 4, "a row")
+    end
+    local kept = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true},
+        db = {buffs = {warlockPet = {orientation = "vertical"}}}})
+    equal(kept.dbr.db.buffs.warlockPet.orientation, "vertical", "kept on load")
+    local damaged = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true},
+        db = {buffs = {warlockPet = {orientation = 7}}}})
+    equal(damaged.dbr.db.buffs.warlockPet.orientation, nil, "a damaged value: a row")
+    equal(fixture({class = "MAGE", known = {[INTELLECT] = true}}).row(rowName), nil, "no section for a Mage")
 end)
 
 test("Mage on a client without the aura container (Era): every armor and Arcane Intellect rank counts as up", function()
@@ -2740,15 +2858,15 @@ end)
 test("the armor up on you is what a click recasts, also one cast before DBR saw it; else your best", function()
     local state = fixture({known = {[FROST_ARMOR] = true, [6117] = true}})
     local icon = state.icon("mageArmor")
-    equal(icon.attributes.spell1, "Mage Armor", "nothing remembered: the best known")
-    state.buff("player", "Frost Armor", state.now + 1500)
+    equal(icon.attributes.spell1, "Frost Armor", "nothing remembered: Frost Armor before Mage Armor")
+    state.buff("player", "Mage Armor", state.now + 1500)
     state.update("UNIT_AURA", "player")
-    equal(visible(icon), false, "Frost Armor counts as up")
-    equal(state.dbr.db.last.mageArmor, "Frost Armor", "seen up: remembered, with no cast")
-    state.units.player.buffs["Frost Armor"] = nil
+    equal(visible(icon), false, "Mage Armor counts as up")
+    equal(state.dbr.db.last.mageArmor, "Mage Armor", "seen up: remembered, with no cast")
+    state.units.player.buffs["Mage Armor"] = nil
     state.update("UNIT_AURA", "player")
-    equal(icon.attributes.spell1, "Frost Armor", "it dropped: a click recasts Frost Armor, not Mage Armor")
-    equal(icon.texture.texture, 2000 + FROST_ARMOR, "and the icon shows it")
+    equal(icon.attributes.spell1, "Mage Armor", "it dropped: a click recasts Mage Armor, not Frost Armor")
+    equal(icon.texture.texture, 2000 + 6117, "and the icon shows it")
     local tbc = fixture({known = {[30482] = true}})
     tbc.buff("player", "Molten Armor", tbc.now + 1500)
     tbc.update("UNIT_AURA", "player")
@@ -2758,7 +2876,31 @@ test("the armor up on you is what a click recasts, also one cast before DBR saw 
     lock.update("UNIT_AURA", "player")
     lock.units.player.buffs["Demon Skin"] = nil
     lock.update("UNIT_AURA", "player")
-    equal(lock.icon("demonArmor").attributes.spell1, "Demon Skin", "a Warlock's the same: the one up last")
+    equal(lock.icon("demonArmor").attributes.spell1, "Demon Armor", "a Warlock's is the best known, not the one up last")
+    equal(lock.dbr.db.last.demonArmor, nil, "and not remembered")
+end)
+
+-- Dyre, 2026-12-01: "once you get it, you never go back to Demon Skin"; "Yes, best known".
+test("Warlock: the Demon Armor icon always casts the best armor known, never the last one", function()
+    local state = fixture({class = "WARLOCK", known = {[DEMON_SKIN] = true},
+        db = {last = {demonArmor = "Demon Skin"}}})
+    local armor = state.icon("demonArmor")
+    equal(armor.attributes.spell1, "Demon Skin", "only Demon Skin known: Demon Skin")
+    equal(armor.texture.texture, 2000 + DEMON_SKIN)
+    state.cast(DEMON_SKIN)
+    state.buff("player", "Demon Skin", state.now + 1800)
+    state.update("UNIT_AURA", "player")
+    state.units.player.buffs["Demon Skin"] = nil
+    state.update("UNIT_AURA", "player")
+    state.known[DEMON_ARMOR] = true
+    state.update("SPELLS_CHANGED")
+    equal(armor.attributes.spell1, "Demon Armor", "Demon Armor learned: a click casts it, though Demon Skin was cast and up last")
+    equal(armor.texture.texture, 2000 + DEMON_ARMOR, "and the icon shows it")
+    equal(state.dbr.db.last.demonArmor, "Demon Skin", "an old saved value is left alone")
+    local mage = fixture({known = {[ICE_ARMOR] = true, [FROST_ARMOR] = true}})
+    mage.cast(FROST_ARMOR)
+    mage.update("UNIT_AURA", "player")
+    equal(mage.icon("mageArmor").attributes.spell1, "Frost Armor", "a Mage's armor still recasts the last one")
 end)
 
 -- On Classic Era: what the player sees of a reminder, its slot drawn by AuraEngine.lua from aura reads.
@@ -3983,6 +4125,49 @@ test("Boss encounter: no C_RestrictedActions (Classic Era) is never restricted",
     contains(state.find("debug restrictions"), "none (no C_RestrictedActions)")
 end)
 
+-- hiddenlol on CurseForge (2026-12-01): in a battleground the game hides auras
+-- also out of combat (PvPMatch), so a Demon Armor cast there kept its
+-- reminder until the match ended. Dyre: "Use own casts".
+test("Battleground: a missing buff you cast during the restriction clears; the read decides when it ends", function()
+    local state = fixture({glowArt = true, class = "WARLOCK", known = {[DEMON_SKIN] = true},
+        db = {needed = {demonArmor = false}}})
+    local armor = state.icon("demonArmor")
+    equal(armor.alert.shown, true, "missing when the match starts: it glows")
+    equal(armor.emptySlot, true, "only you lack it: under the empty slot")
+    state.pvp = true
+    state.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 2)
+    equal(state.dbr.AuraRestriction(), "PvPMatch")
+    equal(state.combat, false, "out of combat")
+    state.buff("player", "Demon Skin")
+    state.cast(DEMON_SKIN)
+    equal(armor.glow.alpha, 0, "your cast (the Demon Skin rank too): the red and the glow go, as in combat")
+    state.update("UNIT_AURA", "player")
+    equal(armor.glow.alpha, 0, "no read while it is hidden")
+    state.clear()
+    state.slash("debug")
+    contains(state.find("debug demonArmor"), "missing=not checked during PvPMatch")
+    contains(state.find("debug restrictions"), "auraHidden=PvPMatch")
+    state.pvp = false
+    state.update("ADDON_RESTRICTION_STATE_CHANGED", 3, 0)
+    equal(#armor.missing, 0, "the match ended: read again, up")
+    equal(armor.glow.alpha, 1, "armed under the slot for the moment it drops")
+end)
+
+test("Battleground: a cast starts the buff's timer, out of combat with no combat window; red again when it runs out", function()
+    local state = fixture({class = "WARRIOR", known = {[BATTLE_SHOUT] = true}})
+    local shout = state.icon("battleShout")
+    equal(shout.emptySlot, true, "only you lack it")
+    state.pvp = true
+    state.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 2)
+    state.cast(BATTLE_SHOUT)
+    equal(shout.glow.alpha, 0, "your cast: the red goes")
+    equal(shout.alpha, 1, "no combat window out of combat")
+    state.wait(118)
+    equal(shout.glow.alpha, 0, "up by its time (Buffs.lua's 120 seconds)")
+    state.wait(3)
+    equal(shout.glow.alpha, 1, "its time ran out: red again under the empty slot")
+end)
+
 test("1.1.0's lead in seconds is repaired to the 10% default", function()
     local old = fixture({db = {lead = 30}}).dbr.db
     equal(old.leadPercent, 10)
@@ -4117,7 +4302,7 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
     local wanted = {arcaneIntellect = "group", mageArmor = "my", demonArmor = "my",
         markOfTheWild = "group", thorns = "group", righteousFury = "my", fortitude = "group", innerFire = "my",
         divineSpirit = "group", shadowProtection = "group", aspect = "my", battleShout = "group", dampen = "my",
-        hunterPet = "my", warlockPet = "my"}
+        hunterPet = "my", warlockPet = "my", demonicSacrifice = "my", soulLink = "my"}
     local count = 0
     for _, list in pairs(state.dbr.BUFFS) do
         for _, reminder in ipairs(list) do
@@ -4125,7 +4310,7 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
             count = count + 1
         end
     end
-    equal(count, 15, "every reminder is listed here")
+    equal(count, 17, "every reminder is listed here")
 end)
 test("always shown: the slot draws a buff that is up, in and out of combat; ours under it, armed", function()
     local state = fixture({known = {[INTELLECT] = true}, db = {needed = {arcaneIntellect = false}}})
@@ -5109,7 +5294,7 @@ test("the settings page: a Chimes section with its own switch, lead, and spells"
     equal(blink.data.cbLabel, "Blink")
     equal(blink.data.dropDownLabel, "Sound")
     contains(blink.data.cbTooltip, "just before Blink is ready again")
-    contains(blink.data.dropDownTooltip, "Blink ready")
+    contains(blink.data.dropDownTooltip, "Text to Speech says what you set under Spoken text")
     equal(type(blink.data.dropdownOptions), "function", "Dyre's Sounds' choices")
     equal(blink.checkboxMenu, true, "Dyre's Sounds' nested menu on the row")
     equal(blink.parentInitializer, switch)
@@ -5127,7 +5312,7 @@ test("the settings page: a Chimes section with its own switch, lead, and spells"
             count = count + 1
         end
     end
-    equal(count, 15, "one row for every Mage spell")
+    equal(count, 16, "one row for every Mage spell")
     -- Dyre's Sounds 0.1.1 (no SetupCheckboxMenu), or a client without the row:
     -- the switch, then the sound under it, as before.
     for _, older in ipairs({{soundsWithoutCheckboxMenu = true}, {noCheckboxDropdown = true}}) do
@@ -5237,7 +5422,7 @@ test("the chime spell lists: unique keys, Classic IDs, defaults, and reset group
             end
         end
     end
-    equal(#dbr.CHIME_SPELLS.MAGE, 15, "MTF's list")
+    equal(#dbr.CHIME_SPELLS.MAGE, 16, "MTF's list and Ice Lance")
     equal(#dbr.CHIME_SPELLS.WARLOCK, 10, "WTF's list")
 end)
 test("/dbr debug lists the chimes: library, spells, and recent events", function()
@@ -5248,7 +5433,7 @@ test("/dbr debug lists the chimes: library, spells, and recent events", function
     state.slash("debug")
     contains(state.find("debug chimes enabled="), "enabled=true lead=0.5 sounds=installed dccLoaded=false "
         .. "otherChimes=none")
-    contains(state.find("debug chimes blink "), "name=Blink known=true on=true sound=talent classic=15 learned=15")
+    contains(state.find("debug chimes blink "), "name=Blink known=true on=true sound=talent speech=nil classic=15 learned=15")
     contains(state.find("debug chimes manashield "), "classic=nil")
     contains(state.find("debug chimes lastCast="), "blink")
     contains(state.find("debug chimes log "), "scheduled blink")
@@ -6217,6 +6402,36 @@ test("Aspect bar: one Opacity row with Toolkit 2.19.0's in and out of combat sli
     end
 end)
 
+-- An MTF player on CurseForge (2026-12-01): the in-combat opacity sliders
+-- "seem to be resetting or not saving". Dyre: "Yes, fix all four".
+test("the aspect bar's and demon bar's Opacity in combat survive a reload and show in combat", function()
+    local all = {[HAWK] = true, [MONKEY] = true, [CHEETAH] = true, [PACK] = true}
+    local state = hunterFixture({known = all, db = {aspectBar = {enabled = true, opacity = 70, opacityIn = 30}}})
+    equal(state.dbr.db.aspectBar.opacityIn, 30, "kept by the repair at load")
+    local lock = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true},
+        db = {buffs = {warlockPet = {opacityIn = 20}}}})
+    equal(lock.dbr.db.buffs.warlockPet.opacityIn, 20, "the demon bar's too")
+    equal(lock.dbr.db.buffs.demonArmor.opacityIn, nil, "only the bars keep one")
+    for _, case in ipairs({{250, 100}, {-5, 0}, {33, 35}, {"x", nil}, {0 / 0, nil}}) do
+        equal(state.dbr.SanitizeBarOpacity(case[1]), case[2], "repaired as the toolkit reads it: " .. tostring(case[1]))
+    end
+    local bad = hunterFixture({known = all, db = {aspectBar = {opacityIn = 250}}})
+    equal(bad.dbr.db.aspectBar.opacityIn, 100, "clamped at load")
+    if not (barLayout(state) and type(state.toolkit.BAR_OPACITY_VERSION) == "number") then
+        io.write("# Bar opacity: no BAR_OPACITY_VERSION in ", TOOLKIT_DIR, "; saved values only\n")
+        return
+    end
+    local bar = aspectBar(state)
+    equal(bar.alpha, 0.7, "out of combat: its Opacity")
+    enterCombat(state)
+    equal(bar.alpha, 0.3, "in combat: the saved in-combat opacity")
+    leaveCombat(state)
+    equal(bar.alpha, 0.7)
+    local demons = lock.demonBar()
+    enterCombat(lock)
+    equal(demons.alpha, 0.2, "the demon bar in combat")
+end)
+
 -- The Aspect reminder (Dyre, 1.8.0) -------------------------------------------------
 local function aspectUp(state, name)
     state.units.player.buffs = name and {[name] = true} or {}
@@ -6811,7 +7026,7 @@ local function druidPart()
         spells = {arcaneIntellect = false, markOfTheWild = false},
         buffs = {arcaneIntellect = {scale = 150, opacity = 60,
             position = {point = "CENTER", relativePoint = "CENTER", x = 40, y = -30}}},
-        chimes = {enabled = false, lead = 1, learned = {blink = 7}},
+        chimes = {enabled = false, lead = 1, learned = {blink = 7}, speech = {blink = "Lance"}},
         procs = {enabled = false, learned = {mageclearcasting = 5}},
         consumables = {enabled = false}, combo = {noteSet = "sax"}, futureKey = {a = 1}}
 end
@@ -6888,6 +7103,7 @@ test("profile: a copy from a Druid changes DBR live, with no reload, and keeps t
     equal(db.leadPercent, 5)
     equal(db.chimes.enabled, false)
     equal(db.chimes.lead, 1)
+    equal(db.chimes.speech.blink, "Lance", "the spoken text is in the profile")
     equal(db.combo.noteSet, "sax")
     equal(db.futureKey, nil, "a newer version's key is dropped")
     equal(db.buffs.arcaneIntellect == store, true, "the widget's store is the same table")
@@ -6912,6 +7128,7 @@ test("profile: a copy from a Druid changes DBR live, with no reload, and keeps t
     equal(ok, true)
     equal(#reload, 0)
     equal(db.leadPercent, 10)
+    equal(db.chimes.speech.blink, nil, "the Defaults: the spell's name and ready")
     equal(store.scale, 100)
     equal(holder:GetScale(), 1)
     equal(playerSounds(state), 0, "Clearcasting is off by default")
@@ -7834,6 +8051,491 @@ test("chimes: with an older Dyre's Sounds, an unlearned chime's switch and sound
     end
     state.known[BLINK] = true
     equal(active(switch), true, "learned")
+end)
+
+local DEMONIC_SACRIFICE, DEMONIC_PACT, SUMMON_SUCCUBUS = 18788, 425464, 712
+local SACRIFICE_DRIVER = "[mounted] hide; [nopet] hide; [@pet,dead] hide; show"
+-- hiddenlol on CurseForge, 2026-11-29; Dyre's decisions the same day.
+test("Warlock: Demonic Sacrifice shows while a demon is out and none of its buffs is up; a click casts it", function()
+    local state = fixture({class = "WARLOCK",
+        known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true, [DEMONIC_SACRIFICE] = true}})
+    local icon = state.icon("demonicSacrifice")
+    equal(state.dbr.db.spells.demonicSacrifice, true, "on at first")
+    equal(state.row("DBR_BUFF_DEMONICSACRIFICE").tooltip, "Sacrifice a demon to gain more power.", "Dyre's words")
+    equal(active(state.row("DBR_BUFF_DEMONICSACRIFICE")), true, "learned: live")
+    equal(state.drivers[icon], SACRIFICE_DRIVER, "the game decides: a living demon out, not mounted")
+    equal(state.widget("demonicSacrifice").slot, nil, "no aura slot: its buffs have other names")
+    equal(icon.glow.backdropBorder[2], 0.2, "red")
+    equal(icon.attributes.type1, "spell")
+    equal(icon.attributes.spell1, "Demonic Sacrifice")
+    equal(icon.attributes.unit1, nil)
+    contains(tooltip(state, icon), "Click: Demonic Sacrifice.")
+    equal(icon.shown, false, "no demon out: nothing to sacrifice (the Pet reminder shows)")
+    equal(state.demonBar().shown, true)
+    state.units.pet = {}
+    state.applyDrivers()
+    state.emit("UNIT_PET", "player")
+    equal(icon.shown, true, "a demon out: shown")
+    equal(state.demonBar().shown, false)
+    state.mounted = true
+    state.applyDrivers()
+    equal(icon.shown, false, "mounted: hidden")
+    state.mounted = nil
+    state.combat = true
+    state.applyDrivers()
+    equal(icon.shown, true, "in combat too")
+    state.units.pet = nil
+    state.applyDrivers()
+    equal(icon.shown, false, "sacrificed in combat: the demon is gone, so the game hides it")
+    state.combat = false
+    state.emit("PLAYER_REGEN_ENABLED")
+    state.buff("player", "Fel Energy", {spellId = 18792, expires = state.now + 1800, duration = 1800})
+    state.units.pet = {}
+    state.update("UNIT_PET", "player")
+    equal(state.drivers[icon], "hide", "a sacrifice buff is up: no reminder")
+    equal(state.drivers[state.demonBar()], "hide", "and no Pet reminder without Demonic Pact")
+    state.units.player.buffs["Fel Energy"] = nil
+    state.update("UNIT_AURA", "player")
+    equal(state.drivers[icon], SACRIFICE_DRIVER, "the buff ended: back")
+    state.buff("player", "Soul Link")
+    state.update("UNIT_AURA", "player")
+    equal(state.drivers[icon], "hide", "Soul Link up without Demonic Pact: you keep your demon")
+    state.slash("debug")
+    contains(state.find("debug demonicSacrifice"), "sacrificed=false pact=false soulLinked=true")
+    state.known[DEMONIC_PACT] = true
+    state.update("SPELLS_CHANGED")
+    equal(state.drivers[icon], SACRIFICE_DRIVER, "Soul Link and Demonic Pact: a Pact build sacrifices too")
+    state.units.player.secretAuras = true
+    state.update("UNIT_AURA", "player")
+    equal(state.drivers[icon], "hide", "a secret answer: DBR cannot tell, so no warning")
+    state.units.player.secretAuras = nil
+    state.settings.DBR_BUFF_DEMONICSACRIFICE:SetValue(false)
+    equal(state.widget("demonicSacrifice").shown, false, "switched off")
+
+    local untalented = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true}})
+    untalented.units.pet = {}
+    untalented.update("UNIT_PET", "player")
+    equal(untalented.widget("demonicSacrifice").shown, false, "no talent: no reminder")
+    local row = untalented.row("DBR_BUFF_DEMONICSACRIFICE")
+    equal(type(row), "table", "listed")
+    equal(active(row), false, "greyed until learned")
+    equal(untalented.dbr.db.spells.demonicSacrifice, true, "its saved choice stays")
+    equal(active(untalented.row("DBR_BUFF_WARLOCKPET")), true, "other switches as before")
+end)
+
+-- Dyre, 2026-11-29: "show it normal, and just put a red highlight around the
+-- one that was sac'ed. Let the warlock decide."
+test("Warlock with Demonic Pact: the demon bar shows after a sacrifice, the sacrificed demon in red", function()
+    local state = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true,
+        [SUMMON_SUCCUBUS] = true, [DEMONIC_SACRIFICE] = true, [DEMONIC_PACT] = true}})
+    local bar = state.demonBar()
+    local imp, voidwalker, succubus = state.demon(1), state.demon(2), state.demon(3)
+    local function sacrifice(buff, spellId)
+        state.units.player.buffs = {}
+        state.buff("player", buff, spellId and {spellId = spellId, expires = state.now + 1800, duration = 1800})
+        state.update("UNIT_AURA", "player")
+    end
+    state.dbr.db.last.warlockPet = "Summon Voidwalker"
+    sacrifice("Fel Stamina", 18790)
+    equal(state.drivers[bar], PET_DRIVER, "a demon is wanted after the sacrifice")
+    equal(voidwalker.red.alpha, 1, "the sacrificed Voidwalker: red")
+    equal(voidwalker.gold.alpha, 1, "and still the last one summoned: gold inside the red")
+    equal(imp.red.alpha, 0)
+    equal(voidwalker.attributes.spell1, "Summon Voidwalker", "normal and clickable: the Warlock decides")
+    equal(voidwalker.texture.desaturated, nil, "not greyed")
+    equal(imp.attributes.spell1, "Summon Imp")
+    contains(tooltip(state, voidwalker), "You sacrificed this demon; summoning it again ends Demonic Sacrifice.")
+    equal(state.drivers[state.icon("demonicSacrifice")], "hide", "the buff is up: no Sacrifice reminder")
+    sacrifice("Touch of Shadow", nil)
+    equal(succubus.red.alpha, 1, "no spell ID: every demon whose buff has that name")
+    equal(voidwalker.red.alpha, 0)
+    sacrifice("Touch of Shadow", 35701)
+    equal(succubus.red.alpha, 0, "35701 is the Felguard's")
+    state.units.player.buffs = {}
+    state.update("UNIT_AURA", "player")
+    equal(voidwalker.red.alpha, 0, "no sacrifice: no red")
+    state.slash("debug")
+    contains(state.find("debug warlockPet"), "pact=true")
+    contains(state.find("debug demonBar"), "last=Summon Voidwalker")
+end)
+
+local SOUL_LINK = 19028
+-- Dyre, 2026-11-29: with a demon out and no Demonic Pact, both Sacrifice and
+-- Soul Link show; that is the moment the Warlock chooses.
+test("Warlock: Soul Link shows while a demon is out and it is not up; grey without the mana; a click casts it", function()
+    local state = fixture({class = "WARLOCK",
+        known = {[SUMMON_IMP] = true, [DEMONIC_SACRIFICE] = true, [SOUL_LINK] = true}})
+    local link, sacrifice = state.icon("soulLink"), state.icon("demonicSacrifice")
+    equal(state.dbr.db.spells.soulLink, true, "on at first")
+    equal(state.row("DBR_BUFF_SOULLINK").tooltip,
+        "Show an icon while your demon is out and Soul Link is not up; click it to cast it.")
+    equal(active(state.row("DBR_BUFF_SOULLINK")), true, "learned: live")
+    equal(state.drivers[link], SACRIFICE_DRIVER, "the game decides: a living demon out, not mounted")
+    equal(state.widget("soulLink").slot, nil, "no aura slot")
+    equal(link.attributes.type1, "spell")
+    equal(link.attributes.spell1, "Soul Link")
+    equal(link.attributes.unit1, nil)
+    contains(tooltip(state, link), "Click: Soul Link.")
+    equal(link.shown, false, "no demon: none")
+    state.units.pet = {}
+    state.update("UNIT_PET", "player")
+    state.applyDrivers()
+    equal(link.shown, true, "a demon out: Soul Link")
+    equal(sacrifice.shown, true, "and Demonic Sacrifice: you choose")
+    equal(link.glow.backdropBorder[2], 0.2, "red")
+    equal(link.texture.desaturated, false)
+
+    -- Not enough mana: grey, no red or glow; enough again: in full.
+    state.usable = {["Soul Link"] = {false, true}}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(link.texture.desaturated, true, "no mana: grey")
+    equal(link.glow.alpha, 0, "no mana: no red edge or glow")
+    state.usable["Soul Link"] = {true, false}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(link.texture.desaturated, false, "mana again: in full")
+    equal(link.glow.alpha, 1)
+    state.combat = true
+    state.usable["Soul Link"] = {false, true}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(link.texture.desaturated, true, "also in combat")
+    state.usable["Soul Link"] = "secret"
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(link.texture.desaturated, false, "a secret answer: in full")
+    equal(link.glow.alpha, 1)
+    state.usable = nil
+
+    -- Linked in combat: Soul Link and, without Pact, Sacrifice dim (Lead
+    -- review, 2026-12-01: never alpha 0 while a click still acts).
+    state.cast(SOUL_LINK)
+    equal(link.alpha, 0.4, "your Soul Link in combat: its reminder dims, still seen")
+    equal(link.texture.desaturated, true, "and grey")
+    equal(sacrifice.alpha, 0.4, "and Demonic Sacrifice: you chose the link")
+    equal(sacrifice.texture.desaturated, true)
+    state.usable = {["Soul Link"] = {true, false}}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(link.texture.desaturated, true, "mana again: still grey while dimmed by your cast")
+    state.usable = nil
+    state.emit("UNIT_PET", "player")
+    equal(link.alpha, 1, "a new demon in combat has no link: back")
+    equal(link.texture.desaturated, false)
+    equal(sacrifice.alpha, 1)
+    equal(sacrifice.texture.desaturated, false)
+    state.combat = false
+    state.emit("PLAYER_REGEN_ENABLED")
+    state.applyDrivers()
+
+    state.buff("player", "Soul Link")
+    state.update("UNIT_AURA", "player")
+    state.applyDrivers()
+    equal(state.drivers[link], "hide", "Soul Link up: none")
+    equal(state.drivers[sacrifice], "hide", "and no Sacrifice without Demonic Pact")
+    state.units.player.buffs["Soul Link"] = nil
+    state.buff("player", "Fel Energy", {spellId = 18792, expires = state.now + 1800, duration = 1800})
+    state.units.pet = nil
+    state.update("UNIT_PET", "player")
+    state.applyDrivers()
+    equal(link.shown, false, "sacrificed: the demon is gone, so no Soul Link")
+    equal(sacrifice.shown, false)
+    state.units.player.secretAuras = true
+    state.units.pet = {}
+    state.update("UNIT_AURA", "player")
+    state.applyDrivers()
+    equal(state.drivers[link], "hide", "a secret answer: DBR cannot tell, so no warning")
+    state.units.player.secretAuras = nil
+    state.settings.DBR_BUFF_SOULLINK:SetValue(false)
+    equal(state.widget("soulLink").shown, false, "switched off")
+
+    -- Demonic Pact: sacrifice, summon another demon, link, then nothing.
+    local pact = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true,
+        [DEMONIC_SACRIFICE] = true, [SOUL_LINK] = true, [DEMONIC_PACT] = true}})
+    pact.units.pet = {}
+    pact.buff("player", "Fel Stamina", {spellId = 18790, expires = pact.now + 1800, duration = 1800})
+    pact.update("UNIT_PET", "player")
+    pact.applyDrivers()
+    equal(pact.drivers[pact.icon("demonicSacrifice")], "hide", "sacrificed")
+    equal(pact.icon("soulLink").shown, true, "another demon out: link it")
+    pact.combat = true
+    pact.cast(SOUL_LINK)
+    equal(pact.icon("soulLink").alpha, 0.4)
+    equal(pact.icon("demonicSacrifice").alpha, 1, "with Pact, the link does not hide Sacrifice")
+    pact.combat = false
+    pact.emit("PLAYER_REGEN_ENABLED")
+    pact.applyDrivers()
+    pact.buff("player", "Soul Link")
+    pact.update("UNIT_AURA", "player")
+    pact.applyDrivers()
+    equal(pact.drivers[pact.icon("soulLink")], "hide", "linked")
+    equal(pact.drivers[pact.icon("demonicSacrifice")], "hide", "still sacrificed: no reminder shows")
+    equal(pact.drivers[pact.demonBar()], PET_DRIVER, "a demon is out, so the game hides the demon bar")
+    equal(pact.demonBar().shown, false)
+
+    local untalented = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true}})
+    equal(untalented.widget("soulLink").shown, false, "no talent: no reminder")
+    equal(active(untalented.row("DBR_BUFF_SOULLINK")), false, "greyed until learned")
+end)
+
+-- hiddenlol on CurseForge (2026-12-01): after a Demonic Sacrifice in a
+-- battleground the demon bar stayed, as the read that hides it never ran.
+test("Battleground: your Demonic Sacrifice hides the demon bar until a demon is out; with Pact, a red ring", function()
+    local state = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true,
+        [DEMONIC_SACRIFICE] = true}})
+    local bar = state.demonBar()
+    state.units.pet = {}
+    state.update("UNIT_PET", "player")
+    state.applyDrivers()
+    equal(state.drivers[bar], PET_DRIVER)
+    state.pvp = true
+    state.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 2)
+    state.cast(DEMONIC_SACRIFICE)
+    state.units.pet = nil
+    state.emit("UNIT_PET", "player")
+    state.applyDrivers()
+    equal(state.drivers[bar], "hide", "sacrificed, no Demonic Pact: no demon wanted, as the read would say")
+    equal(bar.shown, false)
+    state.clear()
+    state.slash("debug")
+    contains(state.find("debug warlockPet"), "sacrificed=not checked during PvPMatch")
+    contains(state.find("debug demonicSacrifice"), "sacrificed=not checked during PvPMatch")
+    equal(state.find("debug demonicSacrifice"):find("soulLinked", 1, true), nil, "no hidden read")
+    state.units.pet = {}
+    state.emit("UNIT_PET", "player")
+    state.applyDrivers()
+    equal(state.drivers[bar], PET_DRIVER, "a demon out again: the Pet reminder's driver is back")
+    equal(bar.shown, false, "and the game hides the bar while the demon lives")
+    -- In combat: the driver waits for its end.
+    state.combat = true
+    state.cast(DEMONIC_SACRIFICE)
+    state.units.pet = nil
+    state.emit("UNIT_PET", "player")
+    equal(state.drivers[bar], PET_DRIVER, "no secure change in combat")
+    state.combat = false
+    state.emit("PLAYER_REGEN_ENABLED")
+    state.applyDrivers()
+    equal(state.drivers[bar], "hide", "after combat, still in the match")
+    state.pvp = false
+    state.update("ADDON_RESTRICTION_STATE_CHANGED", 3, 0)
+    equal(state.drivers[bar], PET_DRIVER, "the match ended: the read decides (no sacrifice buff in the mock)")
+
+    local pact = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true,
+        [DEMONIC_SACRIFICE] = true, [DEMONIC_PACT] = true}})
+    pact.dbr.db.last.warlockPet = "Summon Voidwalker"
+    pact.units.pet = {}
+    pact.update("UNIT_PET", "player")
+    pact.pvp = true
+    pact.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 2)
+    pact.cast(DEMONIC_SACRIFICE)
+    pact.units.pet = nil
+    pact.emit("UNIT_PET", "player")
+    pact.applyDrivers()
+    equal(pact.drivers[pact.demonBar()], PET_DRIVER, "with Demonic Pact a demon is wanted")
+    equal(pact.demonBar().shown, true)
+    equal(pact.demon(2).red.alpha, 1, "the Voidwalker you summoned last: the red ring")
+    equal(pact.demon(1).red.alpha, 0)
+end)
+
+-- Lead review (2026-12-01): with Demonic Pact, a demon summoned after your own
+-- sacrifice brought the Sacrifice icon back in full, a prompt that would
+-- replace the effect you have.
+test("Warlock: after your own Demonic Sacrifice, a new demon keeps the Sacrifice icon dimmed until a read, its 120 minutes, or death", function()
+    local state = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true,
+        [DEMONIC_SACRIFICE] = true, [DEMONIC_PACT] = true}})
+    local sacrifice = state.icon("demonicSacrifice")
+    state.units.pet = {}
+    state.update("UNIT_PET", "player")
+    state.pvp = true
+    state.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 2)
+    state.cast(DEMONIC_SACRIFICE)
+    state.units.pet = nil
+    state.emit("UNIT_PET", "player")
+    state.units.pet = {}
+    state.emit("UNIT_PET", "player")
+    equal(sacrifice.alpha, 0.4, "a new demon: Sacrifice stays dimmed, seen, as its effect is up")
+    equal(sacrifice.texture.desaturated, true)
+    state.wait(7199)
+    state.emit("UNIT_PET", "player")
+    equal(sacrifice.alpha, 0.4, "not yet 120 minutes")
+    state.wait(2)
+    equal(sacrifice.alpha, 1, "its 120 minutes ended: in full")
+    equal(sacrifice.texture.desaturated, false)
+
+    state.cast(DEMONIC_SACRIFICE)
+    equal(sacrifice.alpha, 0.4)
+    state.emit("PLAYER_DEAD")
+    equal(sacrifice.alpha, 1, "you died: the effect is gone")
+    state.wait(7200)
+    equal(sacrifice.alpha, 1, "the old timer changes nothing")
+
+    -- In combat out of a match: the read after combat decides.
+    state.pvp = false
+    state.update("ADDON_RESTRICTION_STATE_CHANGED", 3, 0)
+    state.combat = true
+    state.cast(DEMONIC_SACRIFICE)
+    state.emit("UNIT_PET", "player")
+    equal(sacrifice.alpha, 0.4, "in combat too")
+    state.combat = false
+    state.update("PLAYER_REGEN_ENABLED")
+    equal(sacrifice.alpha, 1, "the read after combat: in full (no sacrifice buff in the mock)")
+    equal(sacrifice.texture.desaturated, false)
+    state.wait(7200)
+    equal(sacrifice.alpha, 1)
+
+    -- A summon that ends the effect: with Pact, the demon you sacrificed.
+    state.dbr.db.last.warlockPet = nil
+    state.combat = true
+    state.cast(SUMMON_VOIDWALKER)
+    state.cast(DEMONIC_SACRIFICE)
+    state.cast(SUMMON_IMP)
+    state.emit("UNIT_PET", "player")
+    equal(sacrifice.alpha, 0.4, "with Pact, another demon: the effect stays")
+    state.cast(SUMMON_VOIDWALKER)
+    state.emit("UNIT_PET", "player")
+    equal(sacrifice.alpha, 1, "the demon you sacrificed again: the effect ends, so the icon is in full")
+    state.combat = false
+    state.update("PLAYER_REGEN_ENABLED")
+
+    -- Without Pact any summon ends it.
+    local plain = fixture({class = "WARLOCK", known = {[SUMMON_IMP] = true, [SUMMON_VOIDWALKER] = true,
+        [DEMONIC_SACRIFICE] = true}})
+    local icon = plain.icon("demonicSacrifice")
+    plain.units.pet = {}
+    plain.update("UNIT_PET", "player")
+    plain.combat = true
+    plain.cast(DEMONIC_SACRIFICE)
+    equal(icon.alpha, 0.4)
+    plain.cast(SUMMON_IMP)
+    plain.emit("UNIT_PET", "player")
+    equal(icon.alpha, 1, "no Pact: a summon ends the effect")
+end)
+
+-- Lead review (2026-12-01): Forever says only the trained rank's ID is known
+-- (Dyre's Toolkit 2.16.0's Revenge fix), so a click must not need rank 1.
+test("armor clicks count any known rank: Demon Armor and Ice Armor with only higher ranks known", function()
+    local lock = fixture({class = "WARLOCK", known = {[11735] = true, [696] = true}})
+    equal(lock.icon("demonArmor").attributes.spell1, "Demon Armor", "Demon Armor rank 5 and Demon Skin rank 2")
+    local skin = fixture({class = "WARLOCK", known = {[696] = true}})
+    equal(skin.icon("demonArmor").attributes.spell1, "Demon Skin", "Demon Skin rank 2 only")
+    local mage = fixture({known = {[10220] = true, [7301] = true, [22783] = true}})
+    equal(mage.icon("mageArmor").attributes.spell1, "Ice Armor", "Ice Armor before Frost and Mage Armor")
+    local frost = fixture({known = {[7301] = true, [22783] = true}})
+    equal(frost.icon("mageArmor").attributes.spell1, "Frost Armor", "Frost Armor before Mage Armor")
+    local book = fixture({known = {[22783] = true}, spellbook = {{spellID = 990010, name = "Ice Armor"}}})
+    equal(book.icon("mageArmor").attributes.spell1, "Ice Armor", "an Ice Armor rank found by name in the spellbook")
+    local later = fixture({known = {[22783] = true}, spellbook = {{spellID = 990010, name = "Ice Armor", itemType = 2}}})
+    equal(later.icon("mageArmor").attributes.spell1, "Mage Armor", "not learned yet: not counted")
+end)
+
+-- FlagsForEveryoneBeFairNow on CurseForge (MTF comments, 2026-12-01). Dyre: "Let's fix both".
+local ICE_LANCE = 400640
+test("chimes: Ice Lance is a Mage chime, off at first and greyed until learned; it chimes 8 s after a cast", function()
+    local state = fixture()
+    local row = state.row("DBR_CHIME_ICELANCE")
+    equal(type(row), "table", "listed")
+    equal(active(row), false, "not learned: greyed")
+    equal(state.chimes().spells.icelance, false, "off at first, as the other short ones")
+    state.known[ICE_LANCE] = true
+    equal(active(row), true, "learned: live")
+    state.chimes().spells.icelance = true
+    state.cast(ICE_LANCE)
+    local played = #state.played
+    state.advance(7)
+    equal(#state.played, played, "not yet")
+    state.advance(1)
+    equal(state.played[#state.played].speech, "Ice Lance ready", "half a second early, Wowhead's 8 s")
+end)
+
+local function spokenButton(state)
+    for _, row in ipairs(state.page().initializers) do
+        if row.kind == "button" and row.label == "Spoken text" then return row end
+    end
+end
+test("chimes: Text to Speech says your own words for each chime; empty goes back to the spell's name and ready", function()
+    local state = fixture({known = {[INTELLECT] = true, [BLINK] = true},
+        db = {chimes = {sounds = {blink = "voice"}}}})
+    state.voice = true
+    local chimes = state.chimes()
+    equal(chimes.speech.blink, nil)
+    state.dbr.PreviewChime("blink")
+    equal(state.played[#state.played].speech, "Blink ready", "the default")
+    local button = spokenButton(state)
+    equal(type(button), "table", "a Spoken text row on the Chimes section")
+    equal(button.buttonText, "Edit")
+    equal(button.tooltip, "Choose what Text to Speech says for each chime.")
+    button.click()
+    local panel = state.env.DyresBuffRemindersSpokenText
+    equal(panel.shown, true)
+    local blink, nova = panel.rows[1], panel.rows[2]
+    equal(blink.chime.key, "blink")
+    equal(blink.edit.text, "Blink ready")
+    equal(blink.edit.enabled, true, "its sound is Text to Speech: live")
+    equal(nova.edit.enabled, false, "Frost Nova's is not: greyed, still listed")
+    equal(#panel.rows, #state.dbr.ClassChimes("MAGE"), "every chime spell of your class")
+    blink.edit.scripts.OnEnter(blink.edit)
+    equal(state.tooltip[2], "What the voice says when this chime plays.")
+    blink.edit.text = "  Lance\nnow  "
+    blink.edit.scripts.OnEnterPressed(blink.edit)
+    equal(chimes.speech.blink, "Lance now", "trimmed, one line")
+    equal(blink.edit.text, "Lance now")
+    state.dbr.PreviewChime("blink")
+    equal(state.played[#state.played].speech, "Lance now", "your words, spoken")
+    state.cast(BLINK)
+    state.advance(15)
+    equal(state.played[#state.played].speech, "Lance now", "also when the chime plays")
+    blink.edit.text = "oops"
+    blink.edit.scripts.OnEscapePressed(blink.edit)
+    equal(blink.edit.text, "Lance now", "Escape undoes")
+    equal(chimes.speech.blink, "Lance now")
+    blink.edit.text = "   "
+    blink.edit.scripts.OnEditFocusLost(blink.edit)
+    equal(chimes.speech.blink, nil, "empty: the default again")
+    equal(blink.edit.text, "Blink ready")
+    blink.edit.text = "Blink ready"
+    blink.edit.scripts.OnEnterPressed(blink.edit)
+    equal(chimes.speech.blink, nil, "the default's own words save nothing")
+    -- Play speaks the box's text through Text to Speech, as the chime would.
+    equal(blink.play.enabled, true, "live with a voice")
+    equal(nova.play.enabled, false, "greyed with its box")
+    blink.play.scripts.OnEnter(blink.play)
+    equal(state.tooltip[1], "Plays what the voice will say.")
+    blink.edit.text = "Ice Proc"
+    blink.edit.scripts.OnEnterPressed(blink.edit)
+    blink.play.scripts.OnClick(blink.play)
+    equal(state.played[#state.played].key, "voice")
+    equal(state.played[#state.played].speech, "Ice Proc", "the custom text")
+    blink.edit.text = ""
+    blink.play.scripts.OnClick(blink.play)
+    equal(state.played[#state.played].speech, "Blink ready", "an empty row: the default")
+    blink.edit.scripts.OnEditFocusLost(blink.edit)
+    panel:Hide()
+    state.voice = false
+    button.click()
+    equal(blink.play.enabled, false, "no voice: greyed")
+    equal(blink.edit.enabled, true, "the text can still be typed")
+    state.voice = true
+    button.click()
+    -- A sound chosen while it is open: the row follows.
+    state.settings.DBR_CHIME_FROSTNOVA_SOUND:SetValue("voice")
+    equal(nova.edit.enabled, true)
+    -- Combat closes it, and it does not open in combat.
+    state.combat = true
+    state.emit("PLAYER_REGEN_DISABLED")
+    equal(panel.shown, false, "combat closes it")
+    button.click()
+    equal(panel.shown, false, "never opened in combat")
+    equal(state.find("You can change the spoken text after combat.") ~= nil, true)
+end)
+
+test("chimes: the spoken text is repaired: one line, trimmed, at most 100 bytes, never half a letter", function()
+    local dbr = fixture().dbr
+    equal(dbr.SanitizeChimeSpeech(7), nil)
+    equal(dbr.SanitizeChimeSpeech("   "), nil)
+    equal(dbr.SanitizeChimeSpeech(" a\r\nb\tc "), "a b c")
+    equal(#dbr.SanitizeChimeSpeech(string.rep("x", 150)), 100)
+    equal(dbr.SanitizeChimeSpeech(string.rep("x", 99) .. "\195\169"), string.rep("x", 99), "a cut letter goes whole")
+    equal(dbr.SanitizeChimeSpeech(string.rep("x", 98) .. "\195\169"), string.rep("x", 98) .. "\195\169")
+    local db = fixture({db = {chimes = {speech = {blink = " Lance \n", frostnova = 5, gone = "x"}}}}).dbr.db
+    equal(db.chimes.speech.blink, "Lance", "kept at load, repaired")
+    equal(db.chimes.speech.frostnova, nil)
+    equal(db.chimes.speech.gone, nil, "only chime spells")
 end)
 
 for index, entry in ipairs(tests) do

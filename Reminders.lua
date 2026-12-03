@@ -93,6 +93,10 @@ local COMBAT_ONLY_DRIVER = "[combat] show; hide"
 -- A pet reminder: the game decides, also in combat (no reads, so nothing
 -- secret): shown with no pet or a dead one, hidden while mounted.
 local PET_DRIVER = "[mounted] hide; [nopet] show; [@pet,dead] show; hide"
+-- The Demonic Sacrifice and Soul Link reminders: the other way round, shown
+-- only while a living demon is out (they have nothing to act on otherwise;
+-- the Pet reminder covers that).
+local DEMON_OUT_DRIVER = "[mounted] hide; [nopet] hide; [@pet,dead] hide; show"
 -- The aura slot sits above the icon, so a buff that is up covers it.
 local SLOT_LEVELS_ABOVE = 5
 -- Unlocked, a buff that is on shows this solid, so the missing ones stand out.
@@ -157,10 +161,16 @@ function DBR.SanitizeFaint(value)
     return math.max(DBR.FAINT_MIN, math.min(DBR.FAINT_MAX, value))
 end
 
+-- Whether a reminder has no aura of its own for the slot to draw: a pet,
+-- Demonic Sacrifice (its buffs have other names), or Soul Link.
+local function NoAura(reminder)
+    return reminder.pet ~= nil or reminder.sacrificeCast == true or reminder.linkCast == true
+end
+
 -- Whether a buff can be shown only when needed: one with an aura slot (not
--- a pet, not the Aspect reminder).
+-- a pet or Demonic Sacrifice, not the Aspect reminder).
 function DBR.CanShowOnlyWhenNeeded(reminder)
-    return not reminder.pet and not reminder.combatAspect
+    return not NoAura(reminder) and not reminder.combatAspect
 end
 
 -- Its default: on for a short buff only (above).
@@ -372,6 +382,12 @@ function DBR.SanitizeReminders(db, sanitizePosition)
             else
                 db.buffs[key] = {position = sanitizePosition(widget.position), scale = widget.scale,
                     opacity = widget.opacity}
+                if reminder.demonBar then
+                    -- The toolkit's button bar layout ("vertical", else a row).
+                    db.buffs[key].orientation = widget.orientation == "vertical" and "vertical" or nil
+                    -- Its "Opacity in combat" (the toolkit's button bars).
+                    db.buffs[key].opacityIn = DBR.SanitizeBarOpacity(widget.opacityIn)
+                end
             end
             if type(spells[key]) == "boolean" then
                 db.spells[key] = spells[key]
@@ -422,6 +438,45 @@ local function Known(reminder)
         end
     end
     return false
+end
+
+-- Whether you know a spell of this name, any rank: Forever says only the
+-- trained rank's ID is known (Dyre's Toolkit 2.16.0's Revenge fix), so a
+-- rank 1 ID alone is not enough. Any of the reminder's IDs with that name,
+-- else a learned spellbook entry by name (Core.lua's SpellbookHas).
+local function KnowsName(reminder, name)
+    if type(name) ~= "string" or DBR.IsSecret(name) then
+        return false
+    end
+    for _, id in ipairs(reminder.spells) do
+        if Knows(id) and C_Spell.GetSpellName(id) == name then
+            return true
+        end
+    end
+    return DBR.SpellbookHas(name) == true
+end
+
+-- Whether you have a talent (Demonic Pact): IsPlayerSpell, else
+-- C_SpellBook.IsSpellKnown, else IsSpellKnown (Dyre's Toolkit's Procs.lua
+-- KnowsTalent order). A talent only says whether an effect applies, never a
+-- role.
+local function KnowsTalent(id)
+    if not id then
+        return false
+    end
+    if type(IsPlayerSpell) == "function" and IsPlayerSpell(id) == true then
+        return true
+    end
+    if Knows(id) then
+        return true
+    end
+    return type(IsSpellKnown) == "function" and IsSpellKnown(id) == true
+end
+
+-- Whether a reminder can do anything yet (its spell is learned): its switch
+-- is greyed until then.
+function DBR.ReminderKnown(reminder)
+    return Known(reminder)
 end
 
 local function BestTexture(reminder)
@@ -662,14 +717,15 @@ local function Carries(item)
 end
 
 -- The spell a click casts on you or one member: for buffs with several
--- spells, the last one you cast, else your best known; else the buff's name,
--- which the client casts at your highest rank.
+-- spells, the last one you cast, else your best known (always the best known
+-- with Buffs.lua's best); else the buff's name, which the client casts at
+-- your highest rank.
 local function SingleSpell(reminder)
     if not reminder.prefer then
         return Known(reminder) and C_Spell.GetSpellName(reminder.spells[1]) or nil
     end
     -- Only a spell that may be remembered: never a forgotten one (Cheetah).
-    local last = DBR.db.last[reminder.key]
+    local last = not reminder.best and DBR.db.last[reminder.key] or nil
     if last and reminders.spellNames[last] == reminder.key then
         for _, id in ipairs(reminder.spells) do
             if Knows(id) and C_Spell.GetSpellName(id) == last then
@@ -677,9 +733,11 @@ local function SingleSpell(reminder)
             end
         end
     end
+    -- By name: the client casts a name at your highest rank.
     for _, id in ipairs(reminder.prefer) do
-        if Knows(id) then
-            return C_Spell.GetSpellName(id)
+        local name = C_Spell.GetSpellName(id)
+        if KnowsName(reminder, name) then
+            return name
         end
     end
 end
@@ -841,7 +899,8 @@ end
 
 -- A pet reminder's click. A Hunter's calls the pet, or revives it when it is
 -- dead ("/use", author's rule, with [@pet,dead]); a right-click always
--- revives. A Warlock's summons the last demon summoned, else the Imp.
+-- revives. A Warlock's summons the last demon summoned, else the Imp (the
+-- demon bar replaces it; kept for a pet reminder without one).
 local function PetAction(reminder)
     if reminder.pet == "hunter" then
         local call = C_Spell.GetSpellName(reminder.spells[1])
@@ -859,19 +918,104 @@ local function PetAction(reminder)
     end
 end
 
--- A Warlock's Demonic Sacrifice is on: no pet is wanted. A secret answer
--- counts as on: DBR cannot tell, so no warning. Out of combat only.
-local function Sacrificed(reminder)
+-- A Warlock's Demonic Sacrifice is on: the Summon spells of the demon it came
+-- from, as a set ({} when DBR cannot tell which), or nil when none is on. A
+-- secret answer counts as on: DBR cannot tell, so no warning. The buff's
+-- spell ID names the demon; unreadable, every demon whose buff has that name
+-- (Touch of Shadow: the Succubus or the Felguard). Out of combat only.
+local function SacrificedDemons(reminder)
     for _, id in ipairs(reminder.sacrifice or {}) do
         local name = C_Spell.GetSpellName(id)
         if name then
             local aura = C_UnitAuras.GetAuraDataBySpellName("player", name, "HELPFUL")
-            if DBR.IsSecret(aura) or aura ~= nil then
-                return true
+            if DBR.IsSecret(aura) then
+                return {}
+            end
+            if aura ~= nil then
+                local demons = {}
+                local spellId = aura.spellId
+                local demon = not DBR.IsSecret(spellId) and DBR.SACRIFICE_DEMONS[spellId] or nil
+                if demon then
+                    demons[demon] = true
+                else
+                    for buff, summon in pairs(DBR.SACRIFICE_DEMONS) do
+                        if C_Spell.GetSpellName(buff) == name then
+                            demons[summon] = true
+                        end
+                    end
+                end
+                return demons
             end
         end
     end
-    return false
+    return nil
+end
+
+local function Sacrificed(reminder)
+    return SacrificedDemons(reminder) ~= nil
+end
+
+-- Soul Link is up and you lack Demonic Pact: you keep your demon, so no
+-- Demonic Sacrifice reminder. A secret answer counts as up (no warning when
+-- DBR cannot tell). Out of combat only.
+local function SoulLinked(reminder)
+    if not reminder.soulLink or KnowsTalent(reminder.pact) then
+        return false
+    end
+    local name = C_Spell.GetSpellName(reminder.soulLink)
+    if not name then
+        return false
+    end
+    local aura = C_UnitAuras.GetAuraDataBySpellName("player", name, "HELPFUL")
+    return DBR.IsSecret(aura) or aura ~= nil
+end
+
+-- Soul Link is up on you (linkBuff). A secret answer counts as up (no
+-- warning when DBR cannot tell). Out of combat only.
+local function LinkUp(reminder)
+    local name = C_Spell.GetSpellName(reminder.linkBuff)
+    if not name then
+        return false
+    end
+    local aura = C_UnitAuras.GetAuraDataBySpellName("player", name, "HELPFUL")
+    return DBR.IsSecret(aura) or aura ~= nil
+end
+
+-- A Soul Link or Demonic Sacrifice icon done by your own cast, while auras
+-- cannot be read: dimmed to 0.4 and grey, never alpha 0, as it still takes
+-- clicks while a demon is out (Lead review, 2026-12-01: a click on an unseen
+-- Sacrifice icon would sacrifice the demon you just linked). Alpha and
+-- texture only, also in combat; the next real read sets it in full again.
+local function DimCast(icon, dimmed)
+    icon.castDimmed = dimmed or nil
+    icon:SetAlpha(dimmed and DIM_ALPHA or 1)
+    icon.texture:SetDesaturated(dimmed or icon.subdued == true)
+end
+
+-- Soul Link without the mana for it (Dyre, 2026-11-29: "no glow maybe"):
+-- grey (desaturated) and no red edge or glow, the same in both "Missing buff"
+-- styles; usable again, in full. C_Spell.IsSpellUsable by name, on
+-- SPELL_UPDATE_USABLE, also in combat (texture and alpha changes only; DBR's
+-- Procs.lua found it readable then in client). A secret or unknown answer
+-- shows it in full.
+local function Subdue()
+    for _, reminder in ipairs(reminders.list) do
+        local icon = reminders.icons[reminder.key]
+        if reminder.linkCast and icon then
+            local subdued = false
+            local name = C_Spell.GetSpellName(reminder.spells[1])
+            if icon.wanted and DBR.db.locked and name and type(C_Spell.IsSpellUsable) == "function" then
+                local usable, noMana = C_Spell.IsSpellUsable(name)
+                subdued = not DBR.IsSecret(usable) and not DBR.IsSecret(noMana) and usable ~= true
+                    and noMana == true
+            end
+            icon.subdued = subdued or nil
+            icon.texture:SetDesaturated(subdued or icon.castDimmed == true)
+            if icon.border then
+                icon.glow:SetAlpha(subdued and 0 or 1)
+            end
+        end
+    end
 end
 
 -- Display ----------------------------------------------------------------------
@@ -1025,7 +1169,9 @@ local function ScheduleWarn(reminder, expires, duration)
         if reminders.warns[key] == token then
             SetWarn(key, false)
             local icon = reminders.icons[key]
-            if icon.redAtEnd then
+            -- Ran out with the slot empty: ours under it is red again (its
+            -- glow went at your cast, OwnCast).
+            if icon.redAtEnd or icon.emptySlot then
                 icon.glow:SetAlpha(1)
             end
         end
@@ -1366,6 +1512,272 @@ local function RefreshAspectReminder(reminder, icon, countable, canCheck, unlock
     RefreshBarRoles(reminder, icon, countable and canCheck and not unlocked)
 end
 
+-- Demon bar ----------------------------------------------------------------------
+
+-- The Warlock Pet reminder as a bar (Dyre, 2026-11-29): one secure summon
+-- button per demon you know, in Buffs.lua's order. Demons you have not
+-- learned are NOT shown: Dyre's exception to the family's "greyed, never
+-- hidden" rule, for this bar only ("Can we just show the spells the warlock
+-- knows, instead of all of them?"). One demon known: one button, the old
+-- single icon. Each button summons its own demon. The last demon you
+-- summoned has a gold border (as the aspect bar's active aspect). With
+-- Demonic Pact after a sacrifice, the sacrificed demon has a red highlight
+-- around it and stays as it is, clickable (Dyre: "show it normal, and just
+-- put a red highlight around the one that was sac'ed. Let the warlock
+-- decide."). The bar shows and hides as the Pet reminder did: PET_DRIVER,
+-- also in combat; hidden after a sacrifice without Pact, dead, on a taxi, or
+-- switched off. Buttons are made at setup and armed, placed, shown, and
+-- hidden out of combat only (SPELLS_CHANGED and every refresh; a demon
+-- learned in combat shows after it). The marks are alpha only, so your own
+-- summon moves the gold border in combat too. A Dyre's Toolkit widget with
+-- the Pet reminder's own key and store (its place, size, and opacity carry
+-- over), laid out in a row or a column with Toolkit 2.18.0's button bars.
+local DEMON_GAP = 4
+local DEMON_BORDER = 3
+local demonBar = {buttons = {}}
+
+local function DemonBarLayout()
+    local toolkit = DBR.toolkit
+    return type(toolkit) == "table" and type(toolkit.BAR_LAYOUT_VERSION) == "number"
+        and toolkit.BAR_LAYOUT_VERSION >= 1 and demonBar.frame ~= nil
+        and type(demonBar.frame.LayoutButtons) == "function"
+end
+DBR.DemonBarUsesToolkitLayout = DemonBarLayout
+
+function DBR.DemonBarVertical()
+    if DemonBarLayout() then
+        return demonBar.frame:GetOrientation() == "vertical"
+    end
+    return demonBar.store ~= nil and demonBar.store.orientation == "vertical"
+end
+
+-- The bar's widget, for the settings page; nil for other classes.
+function DBR.DemonBarWidget()
+    return demonBar.frame
+end
+
+local function ShowDemonMarks()
+    for _, button in ipairs(demonBar.buttons) do
+        local armed = demonBar.armed and button.name ~= nil
+        button.gold:SetAlpha(armed and demonBar.last == button.name and 1 or 0)
+        button.red:SetAlpha(armed and demonBar.sacrificed and demonBar.sacrificed[button.spellID] and 1 or 0)
+    end
+end
+
+-- Your own summon, readable in combat too: the gold border moves to it.
+local function DemonCast(name)
+    for _, button in ipairs(demonBar.buttons) do
+        if button.name and button.name == name then
+            demonBar.last = name
+            ShowDemonMarks()
+            return
+        end
+    end
+end
+
+-- While auras cannot be read (a restriction, also out of combat), your own
+-- Demonic Sacrifice stands in for the read Sacrificed would do: without
+-- Demonic Pact the bar hides until a demon is out again (DemonOut); with it,
+-- the demon you summoned last gets the red ring. Out of combat only for the
+-- driver; in combat it waits for PLAYER_REGEN_ENABLED (ApplyCastSacrifice).
+-- The next real read (RefreshDemonBar) decides again.
+local function ApplyCastSacrifice()
+    if not demonBar.frame or InCombatLockdown() then
+        return
+    end
+    if demonBar.castSacrifice then
+        demonBar.driverBefore = demonBar.driverBefore or demonBar.frame.driver
+        SetDriver(demonBar.frame, HIDDEN_DRIVER)
+    elseif demonBar.driverBefore then
+        SetDriver(demonBar.frame, demonBar.driverBefore)
+        demonBar.driverBefore = nil
+    end
+end
+
+local function SacrificeCast(name)
+    if not demonBar.armed then
+        return
+    end
+    for _, reminder in ipairs(reminders.list) do
+        if reminder.sacrificeCast and C_Spell.GetSpellName(reminder.spells[1]) == name then
+            if KnowsTalent(demonBar.reminder.pact) then
+                demonBar.sacrificed = {}
+                for _, button in ipairs(demonBar.buttons) do
+                    if button.name and button.name == demonBar.last then
+                        demonBar.sacrificed[button.spellID] = true
+                    end
+                end
+                ShowDemonMarks()
+            else
+                demonBar.castSacrifice = true
+                ApplyCastSacrifice()
+            end
+            return
+        end
+    end
+end
+
+-- A demon is out again: the bar's driver from before the sacrifice.
+local function DemonOut()
+    local out = UnitExists("pet")
+    if demonBar.castSacrifice and not DBR.IsSecret(out) and out == true then
+        demonBar.castSacrifice = nil
+        ApplyCastSacrifice()
+    end
+end
+
+local function ShowDemonTooltip(button)
+    GameTooltip:SetOwner(button, "ANCHOR_TOP")
+    local name = button.name or C_Spell.GetSpellName(button.spellID) or "Demon"
+    GameTooltip:SetText(name, GOLD[1], GOLD[2], GOLD[3])
+    if not DBR.db.locked then
+        GameTooltip:AddLine("Drag to move the demon bar.", 1, 1, 1, true)
+    elseif demonBar.armed and button.name then
+        if button.red:GetAlpha() > 0 then
+            GameTooltip:AddLine("You sacrificed this demon; summoning it again ends Demonic Sacrifice.", 1, 1, 1,
+                true)
+        elseif button.gold:GetAlpha() > 0 then
+            GameTooltip:AddLine("You summoned this demon last.", 1, 1, 1, true)
+        end
+        GameTooltip:AddLine("Click: " .. button.name .. ".", 0.7, 0.7, 0.7, true)
+    end
+    GameTooltip:Show()
+end
+
+local function DemonMark(button, color, inset)
+    local mark = CreateFrame("Frame", nil, button, "BackdropTemplate")
+    mark:SetPoint("TOPLEFT", button, "TOPLEFT", -inset, inset)
+    mark:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", inset, -inset)
+    mark:SetBackdrop({edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = DEMON_BORDER})
+    mark:SetBackdropBorderColor(color[1], color[2], color[3])
+    mark:EnableMouse(false)
+    mark:SetAlpha(0)
+    return mark
+end
+
+-- Out of combat only.
+local function CreateDemonBar(reminder, point)
+    demonBar.reminder = reminder
+    demonBar.store = DBR.db.buffs[reminder.key]
+    demonBar.frame = CreateFrame("Frame", "DyresBuffRemindersDemonBar", UIParent)
+    for index, id in ipairs(reminder.spells) do
+        local button = CreateFrame("Button", "DyresBuffRemindersDemon" .. index, demonBar.frame,
+            "SecureActionButtonTemplate")
+        button.spellID = id
+        button:SetSize(ICON_SIZE, ICON_SIZE)
+        button:RegisterForClicks("AnyUp", "AnyDown")
+        button:SetAttribute("useOnKeyDown", false)
+        button.texture = button:CreateTexture(nil, "ARTWORK")
+        button.texture:SetAllPoints()
+        button.texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        -- Gold inside the button; red around it, so both show on one demon.
+        button.gold = DemonMark(button, GOLD, 0)
+        button.red = DemonMark(button, RED, DEMON_BORDER)
+        button:SetScript("OnEnter", ShowDemonTooltip)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        button:Hide()
+        demonBar.buttons[index] = button
+    end
+    -- After the secure buttons exist, so the toolkit treats it as protected.
+    DBR.toolkit.CreateWidget({
+        addon = addonName, key = "buff_" .. reminder.key, title = "Demon bar", frame = demonBar.frame,
+        store = demonBar.store, width = ICON_SIZE, height = ICON_SIZE, point = point, sizes = DBR.WIDGET_SIZES,
+    })
+    for _, button in ipairs(demonBar.buttons) do
+        demonBar.frame:AddDragHandle(button)
+    end
+end
+
+-- Out of combat: which demons show, their clicks, the marks, and the driver.
+local function RefreshDemonBar(reminder, countable, canCheck, unlocked)
+    if not demonBar.frame then
+        return
+    end
+    local shown = {}
+    for _, button in ipairs(demonBar.buttons) do
+        local name = Knows(button.spellID) and C_Spell.GetSpellName(button.spellID) or nil
+        button.name = name
+        if name then
+            button.texture:SetTexture(C_Spell.GetSpellTexture(button.spellID))
+            shown[#shown + 1] = button
+        end
+        button:Hide()
+        button:SetAttribute("type1", nil)
+        button:SetAttribute("spell1", nil)
+    end
+    local driver = HIDDEN_DRIVER
+    demonBar.armed, demonBar.sacrificed = false, nil
+    demonBar.castSacrifice, demonBar.driverBefore = nil, nil
+    if unlocked then
+        -- Dragging must not cast.
+        driver = countable and SHOWN_DRIVER or HIDDEN_DRIVER
+    elseif countable and canCheck then
+        local sacrificed = SacrificedDemons(reminder)
+        if not sacrificed or KnowsTalent(reminder.pact) then
+            driver = PET_DRIVER
+            demonBar.armed, demonBar.sacrificed = true, sacrificed
+        end
+    end
+    local layout = DemonBarLayout()
+    local vertical = DBR.DemonBarVertical()
+    for index, button in ipairs(shown) do
+        if not layout then
+            local offset = (index - 1) * (ICON_SIZE + DEMON_GAP)
+            button:ClearAllPoints()
+            if vertical then
+                button:SetPoint("TOP", demonBar.frame, "TOP", 0, -offset)
+            else
+                button:SetPoint("LEFT", demonBar.frame, "LEFT", offset, 0)
+            end
+        end
+        if demonBar.armed then
+            button:SetAttribute("type1", "spell")
+            button:SetAttribute("spell1", button.name)
+        end
+        button:Show()
+    end
+    if layout then
+        demonBar.frame:LayoutButtons(shown, {size = ICON_SIZE, gap = DEMON_GAP, anchor = "TOPLEFT"})
+    else
+        local length = math.max(#shown, 1) * ICON_SIZE + math.max(#shown - 1, 0) * DEMON_GAP
+        if vertical then
+            demonBar.frame:SetContentSize(ICON_SIZE, length, "TOP")
+        else
+            demonBar.frame:SetContentSize(length, ICON_SIZE, "LEFT")
+        end
+    end
+    -- The last demon you summoned, if it is one you know.
+    local last = DBR.db.last[reminder.key]
+    demonBar.last = nil
+    for _, button in ipairs(shown) do
+        if button.name == last then
+            demonBar.last = last
+        end
+    end
+    ShowDemonMarks()
+    SetDriver(demonBar.frame, driver)
+end
+
+local function ReportDemonBarDebug()
+    if not demonBar.frame then
+        return
+    end
+    local known, red = {}, {}
+    for _, button in ipairs(demonBar.buttons) do
+        if button.name then
+            known[#known + 1] = button.name
+        end
+        if button.red:GetAlpha() > 0 then
+            red[#red + 1] = tostring(button.name)
+        end
+    end
+    DBR.Report(string.format("debug demonBar known=%s last=%s sacrificed=%s armed=%s driver=%s vertical=%s",
+        #known > 0 and table.concat(known, ",") or "none", tostring(demonBar.last),
+        #red > 0 and table.concat(red, ",") or "none", tostring(demonBar.armed),
+        tostring(demonBar.frame.driver), tostring(DBR.DemonBarVertical())))
+end
+
 function DBR.RefreshReminders()
     reminders.scheduled = false
     if not reminders.ready then
@@ -1373,7 +1785,9 @@ function DBR.RefreshReminders()
     end
     -- Secure icons change only out of combat. While a restriction hides
     -- auras, a read says "missing" for a buff that is up, so everything stays
-    -- as in combat (ours under the slot, armed) until it ends.
+    -- as in combat (ours under the slot, armed) until it ends, and your own
+    -- casts count as they do in combat (the OnEvent handler; Dyre,
+    -- 2026-12-01: "Use own casts").
     if InCombatLockdown() or DBR.AuraRestriction() then
         reminders.dirty = true
         return
@@ -1386,150 +1800,186 @@ function DBR.RefreshReminders()
     -- pinned UnitDocumentation.lua:2570). Unlocked, the samples still show.
     local canCheck = db.enabled and UnitIsDeadOrGhost("player") ~= true and not OnTaxi()
     for _, reminder in ipairs(reminders.list) do
-        local icon = reminders.icons[reminder.key]
-        local countable = Countable(reminder)
-        icon.countable = countable
-        icon.missing, icon.soon, icon.othersNeed = nil, nil, nil
-        icon.watching = reminder.tank and UnitLabel(Watched(reminder)) or nil
-        icon.texture:SetAlpha(1)
-        icon.timeLeft:Hide()
-        local holder = reminders.widgets[reminder.key]
-        holder:SetShown(countable)
-        local windowed = Windowed(reminder)
-        local combatOnly = CombatOnly(reminder)
-        reminders.combatOnly[reminder.key] = combatOnly or nil
-        SetSlotAlpha(holder, SlotAlpha(reminder))
-        -- Up and not needed, out of combat: "Visibility when not needed";
-        -- at 0 hidden (no clicks), else shown at that alpha.
-        local faint = windowed and FaintAlpha() or 1
-        local upDriver = faint > 0 and not combatOnly and SHOWN_DRIVER or COMBAT_ONLY_DRIVER
-        -- Missing or running out: shown, or only in combat.
-        local neededDriver = combatOnly and COMBAT_ONLY_DRIVER or SHOWN_DRIVER
-        if not reminder.combatAspect then
-            icon:SetAlpha(1)
-        end
-        if reminder.combatAspect then
-            RefreshAspectReminder(reminder, icon, countable, canCheck, unlocked)
-        elseif unlocked then
-            -- Dragging must not cast. A buff that is on shows dimmed, still.
-            ApplyClick(icon, reminder, nil)
-            local missing = countable and canCheck and #Missing(reminder) > 0
-            ShowIcon(icon, countable, nil)
-            SetBorder(icon, missing and RED or nil)
-            StopWarn(reminder.key)
-            icon.texture:SetAlpha((missing or not canCheck) and 1 or DIM_ALPHA)
-            SetDriver(icon, countable and SHOWN_DRIVER or HIDDEN_DRIVER)
-            Raise(icon, holder, true)
-        elseif reminder.pet and countable and canCheck then
-            if Sacrificed(reminder) then
+        if reminder.demonBar then
+            RefreshDemonBar(reminder, Countable(reminder), canCheck, unlocked)
+        else
+            local icon = reminders.icons[reminder.key]
+            local countable = Countable(reminder)
+            icon.countable = countable
+            icon.missing, icon.soon, icon.othersNeed = nil, nil, nil
+            icon.watching = reminder.tank and UnitLabel(Watched(reminder)) or nil
+            icon.texture:SetAlpha(1)
+            icon.timeLeft:Hide()
+            local holder = reminders.widgets[reminder.key]
+            holder:SetShown(countable)
+            local windowed = Windowed(reminder)
+            local combatOnly = CombatOnly(reminder)
+            reminders.combatOnly[reminder.key] = combatOnly or nil
+            SetSlotAlpha(holder, SlotAlpha(reminder))
+            -- Up and not needed, out of combat: "Visibility when not needed";
+            -- at 0 hidden (no clicks), else shown at that alpha.
+            local faint = windowed and FaintAlpha() or 1
+            local upDriver = faint > 0 and not combatOnly and SHOWN_DRIVER or COMBAT_ONLY_DRIVER
+            -- Missing or running out: shown, or only in combat.
+            local neededDriver = combatOnly and COMBAT_ONLY_DRIVER or SHOWN_DRIVER
+            if not reminder.combatAspect then
+                icon:SetAlpha(1)
+            end
+            if reminder.combatAspect then
+                RefreshAspectReminder(reminder, icon, countable, canCheck, unlocked)
+            elseif unlocked then
+                -- Dragging must not cast. A buff that is on shows dimmed, still.
+                ApplyClick(icon, reminder, nil)
+                local missing = countable and canCheck and #Missing(reminder) > 0
+                ShowIcon(icon, countable, nil)
+                SetBorder(icon, missing and RED or nil)
+                StopWarn(reminder.key)
+                icon.texture:SetAlpha((missing or not canCheck) and 1 or DIM_ALPHA)
+                SetDriver(icon, countable and SHOWN_DRIVER or HIDDEN_DRIVER)
+                Raise(icon, holder, true)
+            elseif reminder.pet and countable and canCheck then
+                if Sacrificed(reminder) then
+                    ApplyClick(icon, reminder, nil)
+                    ShowIcon(icon, false)
+                    SetDriver(icon, HIDDEN_DRIVER)
+                    SetBorder(icon, nil)
+                else
+                    -- Red while there is no pet: the game shows and hides it.
+                    ApplyClick(icon, reminder, PetAction(reminder))
+                    ShowIcon(icon, true, nil)
+                    SetBorder(icon, RED)
+                    SetDriver(icon, PET_DRIVER)
+                end
+                StopWarn(reminder.key)
+            elseif (reminder.sacrificeCast or reminder.linkCast) and countable and canCheck then
+                -- A real read: your own cast no longer stands in.
+                if reminder.sacrificeCast then
+                    reminders.ownSacrifice = nil
+                end
+                icon.linkDimmed = nil
+                DimCast(icon, false)
+                local done
+                if reminder.sacrificeCast then
+                    done = Sacrificed(reminder) or SoulLinked(reminder)
+                else
+                    done = LinkUp(reminder)
+                end
+                if done then
+                    ApplyClick(icon, reminder, nil)
+                    ShowIcon(icon, false)
+                    SetDriver(icon, HIDDEN_DRIVER)
+                    SetBorder(icon, nil)
+                else
+                    -- Red while a demon is out: the game shows and hides it,
+                    -- also in combat. A sacrifice takes the demon, so the game
+                    -- hides both at once.
+                    local spell = SingleSpell(reminder)
+                    ApplyClick(icon, reminder, spell and {cast = spell, spell = spell, noTarget = true} or nil)
+                    ShowIcon(icon, true, nil)
+                    SetBorder(icon, RED)
+                    SetDriver(icon, DEMON_OUT_DRIVER)
+                end
+                StopWarn(reminder.key)
+            elseif countable and canCheck then
+                local missing = Missing(reminder)
+                icon.missing, icon.soon = MissingNames(missing, false), MissingNames(missing, true)
+                if #missing > 0 then
+                    -- Someone lacks it, or yours runs out: ours, above the slot;
+                    -- red while anyone lacks it, else yellow and flashing. Only
+                    -- you lack it: ours under the slot, which is empty, so it
+                    -- shows; cast in combat, the slot draws the buff over it at
+                    -- once (Neoila, 2026-11-28: Divine Spirit stayed until
+                    -- combat ended, as our icon cannot move down in combat).
+                    ApplyClick(icon, reminder, ClickAction(reminder, missing))
+                    ShowIcon(icon, true, #missing)
+                    ShowTimeLeft(icon, missing)
+                    SetDriver(icon, neededDriver)
+                    local onlyYou = true
+                    for _, entry in ipairs(missing) do
+                        if entry.unit ~= "player" or entry.soon then
+                            onlyYou = false
+                        end
+                    end
+                    Raise(icon, holder, not onlyYou, onlyYou)
+                    local lacking = #icon.missing > 0
+                    local timed = reminders.timed[reminder.key]
+                    -- Someone but the unit DBR times needs it: in combat, DBR
+                    -- cannot time theirs, so it stays in full.
+                    for _, entry in ipairs(missing) do
+                        if entry.unit ~= timed then
+                            icon.othersNeed = true
+                        end
+                    end
+                    if not lacking and timed ~= "player" then
+                        RedAtEnd(icon)
+                    else
+                        SetBorder(icon, lacking and RED or nil)
+                    end
+                    local seen = reminders.seen[reminder.key]
+                    if lacking then
+                        StopWarn(reminder.key)
+                    elseif seen and missing[1].unit == reminders.timed[reminder.key] then
+                        ScheduleWarn(reminder, seen.expires, seen.duration)
+                    else
+                        -- Only a group member's runs out: until the next refresh.
+                        StopWarn(reminder.key)
+                        SetWarn(reminder.key, true)
+                    end
+                elseif reminders.timed[reminder.key] ~= "player" then
+                    -- Up on the tank (Thorns): the slot draws only your own
+                    -- buffs, so ours shows it, above the slot, with the tank's
+                    -- time left (a cooldown, set now, runs on in combat); a click
+                    -- recasts it on them. Red from its known end.
+                    local seen = reminders.seen[reminder.key]
+                    local timed = reminders.timed[reminder.key]
+                    ApplyClick(icon, reminder, TankAction(reminder, timed))
+                    ShowIcon(icon, true, nil)
+                    ShowTimeLeft(icon, {{soon = true, expires = seen and seen.expires,
+                        duration = seen and seen.duration}})
+                    -- Only when needed: faint or hidden out of combat while up on them.
+                    SetDriver(icon, upDriver)
+                    icon:SetAlpha(faint)
+                    Raise(icon, holder, true)
+                    RedAtEnd(icon)
+                    if seen then
+                        ScheduleWarn(reminder, seen.expires, seen.duration)
+                    else
+                        StopWarn(reminder.key)
+                    end
+                else
+                    -- Up on everyone: the slot shows it; ours waits under it,
+                    -- armed to recast it on you if it drops.
+                    ApplyClick(icon, reminder, ArmedAction(reminder))
+                    ShowIcon(icon, true, nil)
+                    -- A buff shown only when needed (Windowed): faint or hidden
+                    -- out of combat while up; in combat its window decides.
+                    SetDriver(icon, reminders.container and upDriver or HIDDEN_DRIVER)
+                    icon:SetAlpha(faint)
+                    Raise(icon, holder, false)
+                    SetBorder(icon, RED)
+                    local seen = reminders.seen[reminder.key]
+                    if seen then
+                        ScheduleWarn(reminder, seen.expires, seen.duration)
+                    else
+                        StopWarn(reminder.key)
+                    end
+                end
+            else
                 ApplyClick(icon, reminder, nil)
                 ShowIcon(icon, false)
                 SetDriver(icon, HIDDEN_DRIVER)
                 SetBorder(icon, nil)
-            else
-                -- Red while there is no pet: the game shows and hides it.
-                ApplyClick(icon, reminder, PetAction(reminder))
-                ShowIcon(icon, true, nil)
-                SetBorder(icon, RED)
-                SetDriver(icon, PET_DRIVER)
+                StopWarn(reminder.key)
             end
-            StopWarn(reminder.key)
-        elseif countable and canCheck then
-            local missing = Missing(reminder)
-            icon.missing, icon.soon = MissingNames(missing, false), MissingNames(missing, true)
-            if #missing > 0 then
-                -- Someone lacks it, or yours runs out: ours, above the slot;
-                -- red while anyone lacks it, else yellow and flashing. Only
-                -- you lack it: ours under the slot, which is empty, so it
-                -- shows; cast in combat, the slot draws the buff over it at
-                -- once (Neoila, 2026-11-28: Divine Spirit stayed until
-                -- combat ended, as our icon cannot move down in combat).
-                ApplyClick(icon, reminder, ClickAction(reminder, missing))
-                ShowIcon(icon, true, #missing)
-                ShowTimeLeft(icon, missing)
-                SetDriver(icon, neededDriver)
-                local onlyYou = true
-                for _, entry in ipairs(missing) do
-                    if entry.unit ~= "player" or entry.soon then
-                        onlyYou = false
-                    end
-                end
-                Raise(icon, holder, not onlyYou, onlyYou)
-                local lacking = #icon.missing > 0
-                local timed = reminders.timed[reminder.key]
-                -- Someone but the unit DBR times needs it: in combat, DBR
-                -- cannot time theirs, so it stays in full.
-                for _, entry in ipairs(missing) do
-                    if entry.unit ~= timed then
-                        icon.othersNeed = true
-                    end
-                end
-                if not lacking and timed ~= "player" then
-                    RedAtEnd(icon)
-                else
-                    SetBorder(icon, lacking and RED or nil)
-                end
-                local seen = reminders.seen[reminder.key]
-                if lacking then
-                    StopWarn(reminder.key)
-                elseif seen and missing[1].unit == reminders.timed[reminder.key] then
-                    ScheduleWarn(reminder, seen.expires, seen.duration)
-                else
-                    -- Only a group member's runs out: until the next refresh.
-                    StopWarn(reminder.key)
-                    SetWarn(reminder.key, true)
-                end
-            elseif reminders.timed[reminder.key] ~= "player" then
-                -- Up on the tank (Thorns): the slot draws only your own
-                -- buffs, so ours shows it, above the slot, with the tank's
-                -- time left (a cooldown, set now, runs on in combat); a click
-                -- recasts it on them. Red from its known end.
-                local seen = reminders.seen[reminder.key]
-                local timed = reminders.timed[reminder.key]
-                ApplyClick(icon, reminder, TankAction(reminder, timed))
-                ShowIcon(icon, true, nil)
-                ShowTimeLeft(icon, {{soon = true, expires = seen and seen.expires,
-                    duration = seen and seen.duration}})
-                -- Only when needed: faint or hidden out of combat while up on them.
-                SetDriver(icon, upDriver)
-                icon:SetAlpha(faint)
-                Raise(icon, holder, true)
-                RedAtEnd(icon)
-                if seen then
-                    ScheduleWarn(reminder, seen.expires, seen.duration)
-                else
-                    StopWarn(reminder.key)
-                end
-            else
-                -- Up on everyone: the slot shows it; ours waits under it,
-                -- armed to recast it on you if it drops.
-                ApplyClick(icon, reminder, ArmedAction(reminder))
-                ShowIcon(icon, true, nil)
-                -- A buff shown only when needed (Windowed): faint or hidden
-                -- out of combat while up; in combat its window decides.
-                SetDriver(icon, reminders.container and upDriver or HIDDEN_DRIVER)
-                icon:SetAlpha(faint)
-                Raise(icon, holder, false)
-                SetBorder(icon, RED)
-                local seen = reminders.seen[reminder.key]
-                if seen then
-                    ScheduleWarn(reminder, seen.expires, seen.duration)
-                else
-                    StopWarn(reminder.key)
-                end
-            end
-        else
-            ApplyClick(icon, reminder, nil)
-            ShowIcon(icon, false)
-            SetDriver(icon, HIDDEN_DRIVER)
-            SetBorder(icon, nil)
-            StopWarn(reminder.key)
         end
     end
     for _, reminder in ipairs(reminders.list) do
         local icon = reminders.icons[reminder.key]
-        icon.texture:SetTexture(ClickTexture(reminder, icon.action))
+        if icon then
+            icon.texture:SetTexture(ClickTexture(reminder, icon.action))
+        end
     end
+    Subdue()
     DBR.CheckWarnings()
     -- One timer for the next buff to reach the lead time; a newer refresh
     -- makes older timers do nothing.
@@ -1586,6 +2036,10 @@ local function ShowTooltip(icon)
             local whom = (action.group or action.noTarget) and "" or (" on " .. action.name)
             local form = action.leavesForm and " (leaves your form first)" or ""
             GameTooltip:AddLine("Click: " .. action.spell .. whom .. form .. ".", 0.7, 0.7, 0.7, true)
+            if icon.recasts then
+                GameTooltip:AddLine("It recasts the " .. icon.recasts .. " you used last. Cast a different "
+                    .. icon.recasts .. " to change it.", 0.7, 0.7, 0.7, true)
+            end
         end
     end
     GameTooltip:Show()
@@ -1595,6 +2049,8 @@ local function CreateIcon(reminder, bar, name, template)
     local icon = CreateFrame("Button", name or ("DyresBuffRemindersIcon_" .. reminder.key), bar,
         template or "SecureActionButtonTemplate")
     icon.key, icon.label = reminder.key, reminder.label
+    -- Buffs.lua's recasts: the tooltip says a click recasts the one you used last.
+    icon.recasts = reminder.recasts
     icon:SetSize(ICON_SIZE, ICON_SIZE)
     icon:RegisterForClicks("AnyUp", "AnyDown")
     icon:SetAttribute("useOnKeyDown", false)
@@ -1860,6 +2316,10 @@ local function CreateBuffWidget(reminder, row, index, count)
     if not DBR.db.buffs[reminder.key].position then
         SeedFromBar(reminder, index, count)
     end
+    if reminder.demonBar then
+        CreateDemonBar(reminder, DefaultPoint(reminder, row, index, count))
+        return
+    end
     local holder = CreateFrame("Frame", "DyresBuffRemindersBuff_" .. reminder.key, UIParent)
     local wrap = aspect and type(SecureHandlerWrapScript) == "function"
     local icon = CreateIcon(reminder, holder, nil,
@@ -1885,9 +2345,10 @@ local function CreateBuffWidget(reminder, row, index, count)
     end
     reminders.icons[reminder.key] = icon
     reminders.widgets[reminder.key] = holder
-    -- A pet has no aura for the slot to draw; the Aspect reminder shows only
+    -- A pet or Demonic Sacrifice has no aura of its own for the slot to
+    -- draw; the Aspect reminder shows only
     -- when there is a problem, so it has none either.
-    if reminders.container and not reminder.pet and not aspect then
+    if reminders.container and not NoAura(reminder) and not aspect then
         holder.slot = CreateSlot(reminder, holder, icon)
         holder.slotAlpha = SlotAlpha(reminder)
         holder.warn = CreateWarn(holder, holder.slot)
@@ -2027,6 +2488,96 @@ end
 -- short buff, its window. A group version, a buff that always lands on you
 -- (castOnYou), or a self-only buff always counts; a single-target one, when
 -- CastOn says it went on the timed unit.
+-- Your own Demonic Sacrifice while auras cannot be read: its effect is up
+-- (this session only) until the next real read, its known length
+-- (Buffs.lua's sacrificeLasts), your death, or a summon that ends it: any
+-- demon without Demonic Pact, the demon you sacrificed with it (the demon
+-- bar's red ring says so).
+local function OwnSacrificeUp()
+    local own = reminders.ownSacrifice
+    return own ~= nil and GetTime() < own.expires
+end
+
+local function ShowOwnSacrifice()
+    for _, reminder in ipairs(reminders.list) do
+        local icon = reminders.icons[reminder.key]
+        if icon and reminder.sacrificeCast then
+            DimCast(icon, OwnSacrificeUp() or icon.linkDimmed == true)
+        end
+    end
+end
+
+local function EndOwnSacrifice()
+    if reminders.ownSacrifice then
+        reminders.ownSacrifice = nil
+        ShowOwnSacrifice()
+    end
+end
+
+local function OwnSacrificeCast(name)
+    for _, reminder in ipairs(reminders.list) do
+        if reminder.sacrificeCast and reminder.sacrificeLasts
+                and C_Spell.GetSpellName(reminder.spells[1]) == name then
+            local own = {expires = GetTime() + reminder.sacrificeLasts, demon = demonBar.last,
+                pact = KnowsTalent(reminder.pact)}
+            reminders.ownSacrifice = own
+            ShowOwnSacrifice()
+            C_Timer.After(reminder.sacrificeLasts, function()
+                if reminders.ownSacrifice == own then
+                    EndOwnSacrifice()
+                end
+            end)
+            return
+        end
+    end
+end
+
+local function OwnSummon(name)
+    local own = reminders.ownSacrifice
+    if not own or not name then
+        return
+    end
+    for _, button in ipairs(demonBar.buttons) do
+        if button.name and button.name == name and (not own.pact or name == own.demon) then
+            EndOwnSacrifice()
+            return
+        end
+    end
+end
+
+-- Your own Soul Link in combat or during a restriction: its reminder dims,
+-- and without Demonic Pact the Demonic Sacrifice one too (you chose the
+-- link). The buff cannot be read then; the out-of-combat refresh decides
+-- again. A new demon (UNIT_PET) has no link yet: both are back
+-- (DemonChanged), except Sacrifice while your own sacrifice is up.
+local function LinkCast(name)
+    for _, reminder in ipairs(reminders.list) do
+        if reminder.linkCast and C_Spell.GetSpellName(reminder.spells[1]) == name then
+            for _, other in ipairs(reminders.list) do
+                local icon = reminders.icons[other.key]
+                if icon and other.linkCast then
+                    DimCast(icon, true)
+                elseif icon and other.sacrificeCast and not KnowsTalent(other.pact) then
+                    icon.linkDimmed = true
+                    DimCast(icon, true)
+                end
+            end
+        end
+    end
+end
+
+local function DemonChanged()
+    for _, reminder in ipairs(reminders.list) do
+        local icon = reminders.icons[reminder.key]
+        if icon and reminder.linkCast then
+            DimCast(icon, false)
+        elseif icon and reminder.sacrificeCast then
+            icon.linkDimmed = nil
+            DimCast(icon, OwnSacrificeUp())
+        end
+    end
+end
+
 local function OwnCast(name)
     for _, reminder in ipairs(reminders.list) do
         local key = reminder.key
@@ -2052,8 +2603,9 @@ local function OwnCast(name)
                 end
                 ScheduleWarn(reminder, expires, duration)
                 -- A single-target cast leaves a group member who lacked it
-                -- lacking: then it stays in full.
-                if Windowed(reminder) and (kind == "group" or not icon.othersNeed) then
+                -- lacking: then it stays in full. Windows are for combat only
+                -- (a cast during a restriction, out of combat, opens none).
+                if InCombat() and Windowed(reminder) and (kind == "group" or not icon.othersNeed) then
                     ScheduleWindow(reminder, expires, duration)
                 end
             end
@@ -2132,9 +2684,13 @@ local function SetUp()
     end
     events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
     for _, reminder in ipairs(reminders.list) do
-        if reminder.pet then
+        if NoAura(reminder) then
             -- The pet came or went: the click (Revive Pet) and the sacrifice.
             events:RegisterUnitEvent("UNIT_PET", "player")
+        end
+        if reminder.linkCast then
+            -- Mana for Soul Link came or went (Subdue).
+            events:RegisterEvent("SPELL_UPDATE_USABLE")
         end
     end
     DBR.RefreshReminders()
@@ -2143,11 +2699,31 @@ end
 events:SetScript("OnEvent", function(_, event, unit, _, spellID)
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         RememberCast(spellID)
-        if InCombatLockdown() and not DBR.IsSecret(spellID) then
+        -- Auras cannot be read in combat, nor during a restriction (a
+        -- battleground hides them also out of combat, hiddenlol's report):
+        -- your own casts, readable then, stand in.
+        if (InCombatLockdown() or DBR.AuraRestriction()) and not DBR.IsSecret(spellID) then
             local name = C_Spell.GetSpellName(spellID)
             AspectCast(name)
             OwnCast(name)
+            LinkCast(name)
+            DemonCast(name)
+            SacrificeCast(name)
+            OwnSacrificeCast(name)
+            OwnSummon(name)
         end
+        return
+    end
+    if event == "PLAYER_DEAD" then
+        EndOwnSacrifice()
+    end
+    if event == "SPELL_UPDATE_USABLE" then
+        Subdue()
+        return
+    end
+    if event == "UNIT_PET" and (InCombatLockdown() or DBR.AuraRestriction()) then
+        DemonChanged()
+        DemonOut()
         return
     end
     if event == "PLAYER_REGEN_DISABLED" then
@@ -2170,6 +2746,8 @@ events:SetScript("OnEvent", function(_, event, unit, _, spellID)
             SetUp()
             return
         end
+        -- A sacrifice or summon in combat during a restriction.
+        ApplyCastSacrifice()
         EndWindows()
         DBR.RefreshReminders()
         return
@@ -2483,7 +3061,9 @@ function DBR.InitializeReminders(class)
             end
         end
         reminders.casts[reminder.key] = casts
-        if reminder.prefer then
+        -- best: never remembered (no cast or aura read writes db.last), so
+        -- the click is always the best known (SingleSpell).
+        if reminder.prefer and not reminder.best then
             local forget = {}
             for _, id in ipairs(reminder.forget or {}) do
                 forget[id] = true
@@ -2607,9 +3187,20 @@ function DBR.ReportRemindersDebug()
             end
         end
         local missing = "not checked in combat"
-        if reminder.pet then
+        if NoAura(reminder) then
+            -- Auras cannot be read in combat.
             local exists = UnitExists("pet")
-            missing = "pet=" .. DBR.Describe(exists) .. " sacrificed=" .. tostring(Sacrificed(reminder))
+            local restriction = DBR.AuraRestriction()
+            local unread = InCombatLockdown() and "not checked in combat"
+                or restriction and ("not checked during " .. restriction) or nil
+            missing = "pet=" .. DBR.Describe(exists) .. " sacrificed="
+                .. (unread or tostring(Sacrificed(reminder)))
+            if reminder.pact then
+                missing = missing .. " pact=" .. tostring(KnowsTalent(reminder.pact))
+            end
+            if reminder.soulLink and not unread then
+                missing = missing .. " soulLinked=" .. tostring(SoulLinked(reminder))
+            end
         elseif DBR.AuraRestriction() then
             missing = "not checked during " .. DBR.AuraRestriction()
         elseif not InCombatLockdown() then
@@ -2621,7 +3212,7 @@ function DBR.ReportRemindersDebug()
             tostring(Known(reminder)), tostring(icon and icon:IsShown()), missing,
             action and (tostring(action.cast) .. "@" .. tostring(action.unit)) or "none",
             #unknown > 0 and table.concat(unknown, ",") or "none", tostring(DBR.db.last[reminder.key])))
-        if not reminder.pet and not InCombatLockdown() then
+        if not NoAura(reminder) and not InCombatLockdown() then
             ReportAuraReads(reminder)
         end
     end
@@ -2629,5 +3220,6 @@ function DBR.ReportRemindersDebug()
         tostring(DBR.GlowArt())))
     DBR.Report(RestrictionsLine())
     ReportAspectReminderDebug()
+    ReportDemonBarDebug()
     DBR.ReportWarningsDebug()
 end

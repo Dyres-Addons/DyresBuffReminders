@@ -261,9 +261,10 @@ local function AddChime(chime, library, chimesSwitch)
             if key then
                 DBR.db.chimes.sounds[chime.key] = key
                 DBR.PreviewChime(chime.key)
+                DBR.RefreshSpokenText()
             end
         end)
-    local soundTooltip = "The sound for " .. chime.label .. "; Text to Speech says \"" .. chime.label .. " ready\"."
+    local soundTooltip = "The sound for " .. chime.label .. "; Text to Speech says what you set under Spoken text."
     if HasCheckboxDropdown(library) then
         local row = CreateSettingsCheckboxDropdownInitializer(setting, chime.label, tooltip, sound,
             library.Choices(), "Sound", soundTooltip)
@@ -617,6 +618,135 @@ local function AddCastsSection()
     end
 end
 
+-- "Spoken text" (FlagsForEveryoneBeFairNow on CurseForge, 2026-12-01; Dyre:
+-- "Let's fix both"): what each chime says when its sound is Text to Speech.
+-- Blizzard's vertical layout has no text field, so a button on the Chimes
+-- section opens this small window: one edit box per chime spell of your class,
+-- greyed (never hidden) while that chime's sound is not Text to Speech. Enter
+-- or leaving the box keeps an edit, Escape undoes it (as MTF's Announce page).
+-- Never opened in combat, and closed when combat starts.
+local SPEECH_WIDTH, SPEECH_LABEL, SPEECH_ROW, SPEECH_PAD = 420, 150, 26, 16
+local SPEECH_TOOLTIP = "What the voice says when this chime plays."
+local PLAY_TOOLTIP = "Plays what the voice will say."
+local PLAY_WIDTH = 48
+local speechPanel
+
+local function RefreshSpeechPanel()
+    for _, row in ipairs(speechPanel.rows) do
+        local speaks = DBR.ChimeSpeaks(row.chime)
+        row.edit:SetText(DBR.ChimeSpeech(row.chime))
+        row.edit:SetCursorPosition(0)
+        row.edit:SetEnabled(speaks)
+        row.play:SetEnabled(speaks and DBR.CanSpeak())
+        local color = speaks and HIGHLIGHT_FONT_COLOR or GRAY_FONT_COLOR
+        if color then
+            row.label:SetTextColor(color.r, color.g, color.b)
+        end
+    end
+end
+
+local function SpeechPanel()
+    if speechPanel then
+        return speechPanel
+    end
+    local frame = CreateFrame("Frame", "DyresBuffRemindersSpokenText", UIParent, "BackdropTemplate")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    frame:SetBackdrop({bgFile = "Interface\Tooltips\UI-Tooltip-Background",
+        edgeFile = "Interface\Tooltips\UI-Tooltip-Border", edgeSize = 16,
+        insets = {left = 4, right = 4, top = 4, bottom = 4}})
+    frame:SetBackdropColor(0, 0, 0, 0.9)
+    frame:EnableMouse(true)
+    frame:Hide()
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", SPEECH_PAD, -SPEECH_PAD)
+    title:SetText("Spoken text")
+    local help = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    help:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+    help:SetWidth(SPEECH_WIDTH - 2 * SPEECH_PAD)
+    help:SetJustifyH("LEFT")
+    help:SetText("What each chime says when its sound is Text to Speech. Press Enter to keep an edit, "
+        .. "Escape to undo it. Leave it empty to hear the spell's name and \"ready\".")
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -2, -2)
+    frame.rows = {}
+    local top = SPEECH_PAD + 58
+    for index, chime in ipairs(DBR.ClassChimes(DBR.classFile)) do
+        local y = -(top + (index - 1) * SPEECH_ROW)
+        local label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        label:SetPoint("TOPLEFT", SPEECH_PAD, y - 4)
+        label:SetWidth(SPEECH_LABEL)
+        label:SetJustifyH("LEFT")
+        label:SetText(chime.label)
+        local edit = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+        edit:SetSize(SPEECH_WIDTH - SPEECH_LABEL - 2 * SPEECH_PAD - PLAY_WIDTH - 16, 20)
+        edit:SetPoint("TOPLEFT", SPEECH_PAD + SPEECH_LABEL + 8, y)
+        edit:SetAutoFocus(false)
+        edit:SetMaxBytes(DBR.CHIME_SPEECH_MAX + 1)
+        local function Commit(self)
+            DBR.SetChimeSpeech(chime, self:GetText())
+            self:SetText(DBR.ChimeSpeech(chime))
+        end
+        edit:SetScript("OnEnterPressed", function(self)
+            Commit(self)
+            self:ClearFocus()
+        end)
+        edit:SetScript("OnEditFocusLost", Commit)
+        edit:SetScript("OnEscapePressed", function(self)
+            self:SetText(DBR.ChimeSpeech(chime))
+            self:ClearFocus()
+        end)
+        edit:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(chime.label, 1, 0.82, 0)
+            GameTooltip:AddLine(SPEECH_TOOLTIP, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        edit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- Speaks the box's text as it is now, else "<Spell> ready".
+        local play = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        play:SetSize(PLAY_WIDTH, 20)
+        play:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+        play:SetText("Play")
+        play:SetScript("OnClick", function() DBR.PreviewSpeech(chime, edit:GetText()) end)
+        play:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(PLAY_TOOLTIP, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        play:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        frame.rows[#frame.rows + 1] = {chime = chime, label = label, edit = edit, play = play}
+    end
+    frame:SetSize(SPEECH_WIDTH, top + #frame.rows * SPEECH_ROW + SPEECH_PAD)
+    -- Escape closes it, as Blizzard's own windows.
+    if type(UISpecialFrames) == "table" then
+        table.insert(UISpecialFrames, frame:GetName())
+    end
+    frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+    frame:SetScript("OnEvent", function(self) self:Hide() end)
+    frame:SetScript("OnShow", RefreshSpeechPanel)
+    speechPanel = frame
+    return frame
+end
+
+-- A sound chosen while it is open greys or ungreys its row.
+function DBR.RefreshSpokenText()
+    if speechPanel and speechPanel:IsShown() then
+        RefreshSpeechPanel()
+    end
+end
+
+-- Opens the Spoken text window; out of combat only (no popups in combat).
+function DBR.OpenSpokenText()
+    if InCombatLockdown() then
+        DBR.Report("You can change the spoken text after combat.")
+        return
+    end
+    local frame = SpeechPanel()
+    frame:Show()
+    RefreshSpeechPanel()
+end
+
 -- The cooldown chimes section: its own switch, the lead, then your class's spells.
 local function AddChimesSection(filter)
     local spells = Picked(DBR.ClassChimes(DBR.classFile), filter)
@@ -651,6 +781,16 @@ local function AddChimesSection(filter)
             default = DBR.DEFAULT_CHIME_LEAD})
     end
     Nest(leadSlider, chimesSwitch, function() return DBR.db.chimes.enabled end, {"DBR_CHIMES_ENABLED"})
+    if library and #DBR.ClassChimes(DBR.classFile) > 0 and type(CreateSettingsButtonInitializer) == "function"
+            and type(layout) == "table" and type(layout.AddInitializer) == "function" then
+        local spoken = CreateSettingsButtonInitializer("Spoken text", "Edit", DBR.OpenSpokenText,
+            "Choose what Text to Speech says for each chime.", true)
+        Nest(spoken, nil, function() return DBR.db.chimes.enabled end, {"DBR_CHIMES_ENABLED"})
+        if type(DBR.toolkit.GreyButtonLabel) == "function" then
+            DBR.toolkit.GreyButtonLabel(spoken)
+        end
+        layout:AddInitializer(spoken)
+    end
     if #spells == 0 and Own() then
         Heading(NO_CHIME_SPELLS)
     end
@@ -852,6 +992,42 @@ local function AddAspectBarSection()
         function() return saved.enabled end, {"DBR_ASPECT_BAR"}, skip)
 end
 
+-- The demon bar (Dyre, 2026-11-29), for a Warlock: the Pet reminder's
+-- buttons. Layout (Toolkit 2.18.0's row; before it, DBR's own Vertical),
+-- then its own Size and Opacity, greyed while Reminders or the Pet switch is
+-- off (the switch stays under Reminders). With Toolkit 2.19.0 the Layout row
+-- brings both opacities, so the plain slider is left out, as for the aspect bar.
+local function AddDemonBarSection()
+    local widget = DBR.DemonBarWidget()
+    if not widget then
+        return
+    end
+    Heading("Demon bar")
+    local function On() return DBR.db.enabled and DBR.db.spells.warlockPet == true end
+    local watch = {"DBR_ENABLED", "DBR_BUFF_WARLOCKPET"}
+    local skip
+    if DBR.DemonBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
+        DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
+            {variable = Var, tooltip = "Lay the demon buttons out in a row or a column.", modify = On,
+                watch = {Var("DBR_ENABLED"), Var("DBR_BUFF_WARLOCKPET")}})
+        if type(DBR.toolkit.BAR_OPACITY_VERSION) == "number" then
+            skip = {"opacity"}
+        end
+    else
+        local saved = DBR.db.buffs.warlockPet
+        local vertical = Register("DBR_DEMON_BAR_VERTICAL", Settings.VarType.Boolean, "Vertical", false,
+            function() return saved.orientation == "vertical" end,
+            function(value)
+                saved.orientation = value and "vertical" or nil
+                DBR.RefreshReminders()
+            end)
+        local row = Settings.CreateCheckbox(category, vertical,
+            "Stack the demon buttons top to bottom instead of left to right.")
+        Nest(row, nil, On, watch)
+    end
+    WidgetSettings(widget, {scale = "Demon bar: size", opacity = "Demon bar: opacity"}, On, watch, skip)
+end
+
 -- Consumables (Part B), for a class with any (DBR.CONSUMABLES): Enable, then
 -- Ammo and its Warn at (bow, gun, and crossbow classes), then each reagent
 -- whose spell you know at login, with its own Warn at.
@@ -1010,7 +1186,11 @@ end
 
 -- A buff switch's tooltip: what it shows, and for a tank buff whom it watches.
 local function BuffTooltip(reminder)
-    -- One plain sentence (Dyre, 2026-11-27); README has the rest.
+    -- One plain sentence (Dyre, 2026-11-27); README has the rest. A
+    -- reminder's own (Demonic Sacrifice: Dyre's words) wins.
+    if reminder.tooltip then
+        return reminder.tooltip
+    end
     if reminder.tank then
         return "Show an icon while " .. reminder.label .. " is missing on you, or on your group's tank; click it to "
             .. "cast it."
@@ -1059,6 +1239,11 @@ local function AddRemindersSection(filter)
         else
             buff = Flag("DBR_BUFF_" .. key:upper(), reminder.label, "spells", key, reminder.on,
                 BuffTooltip(reminder), DBR.RefreshReminders)
+            -- A talent's reminder (Demonic Sacrifice, Soul Link) is listed
+            -- greyed until you learn it; its saved choice stays.
+            if (reminder.sacrificeCast or reminder.linkCast) and type(buff) == "table" and type(buff.AddModifyPredicate) == "function" then
+                buff:AddModifyPredicate(function() return DBR.ReminderKnown(reminder) end)
+            end
         end
         Nest(buff, master, Enabled, {"DBR_ENABLED"})
         if reminder.group then
@@ -1216,6 +1401,7 @@ function DBR.InitializeOptions()
     Section(1)
     AddReminderSizes()
     AddAspectBarSection()
+    AddDemonBarSection()
     AddConsumablesSection()
     Section(2)
     Section(3)

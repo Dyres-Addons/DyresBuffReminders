@@ -5,6 +5,27 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.17.0
+### Features
+
+- **Ice Lance chime** (Mage): a chime just before Ice Lance is ready again, off at first, under Chimes. Turn it on and pick Text to Speech to hear it said. Thanks to FlagsForEveryoneBeFairNow on CurseForge for the idea.
+- **Spoken text**: you can now type what Text to Speech says for each chime, like "Lance" instead of "Ice Lance ready". Open **Spoken text** under Chimes in `/dbr`, type your words, and press Enter. Click **Play** to hear them first. Leave a box empty to hear the spell's name and "ready". Thanks again to FlagsForEveryoneBeFairNow on CurseForge.
+- **Demonic Sacrifice reminder** (Warlock): once you have the talent, a red icon shows while your demon is out and none of Demonic Sacrifice's effects is on you. Click it to sacrifice your demon. It stays away while Soul Link is up, unless you also have Demonic Pact. It has its own switch under Reminders, greyed out until you learn the talent. Thanks to hiddenlol on CurseForge for the idea.
+- **Soul Link reminder** (Warlock): once you have the talent, a red icon shows while your demon is out and Soul Link isn't up. Click it to cast Soul Link. While you don't have the mana for it, the icon is grey with no red. With a demon out, you see Soul Link and Demonic Sacrifice together: pick one and the other goes away, unless you have Demonic Pact. In a fight or a battleground, where the game hides your buffs from AddOns, the icon you no longer need turns dim and grey instead, so you still see it if you click there. After your own Demonic Sacrifice there, the Sacrifice icon stays dim until its effect ends. It has its own switch under Reminders, greyed out until you learn the talent.
+- **Demon bar** (Warlock): the Pet reminder is now a bar with a button for each demon you know, so one click summons the demon you want. The last demon you summoned has a gold border. It shows when the Pet reminder did, and it can be a row or a column, with its own size, under Demon bar in `/dbr`. If you had moved the Pet icon, the bar starts there.
+- **Demonic Pact**: after a sacrifice, the demon bar now shows too, and the demon you sacrificed has a red highlight, because summoning it again ends the effect. You can still click it. Without Demonic Pact, the bar stays away after a sacrifice, as before.
+
+### Fixes
+
+- The Aspect bar's and the demon bar's "Opacity in combat" now stays as you set it after a reload or a relog. Before, it went back to the bar's other opacity every time. Thanks to the player on CurseForge who reported it.
+- The Demon Armor icon now always casts Demon Armor once you know it, whatever its rank. Before, if you'd used Demon Skin while leveling, a click kept casting Demon Skin until you cast Demon Armor yourself once. Once you have Demon Armor, there's no reason to go back.
+- In a battleground, a buff you cast now clears its reminder right away, as it does in a fight. The game hides your buffs from AddOns for the whole match, also out of combat, so before this Demon Armor stayed red after you cast it, until the match ended. A Demonic Sacrifice now also hides the demon bar until you summon a demon (with Demonic Pact, the bar shows and the demon you sacrificed gets its red highlight). Thanks to hiddenlol on CurseForge for the report.
+
+### Other changes
+
+- **Mage armor**: until you cast an armor yourself, clicking the Armor icon now casts Ice Armor, then Frost Armor, and Mage Armor only if you know neither. Before, a Mage who knew Mage Armor got it first, and it's the weaker one. The icon still recasts the last armor you used. Thanks to the player on CurseForge who asked.
+- **Tooltips**: the Armor and Dampen or Amplify Magic icons (Mage) now say under "Click" that they recast the one you used last, and that casting a different one changes it. Thanks to the player on CurseForge who asked how the Mage armor icon picks its spell.
+
 ## 1.16.1
 
 ### Fixes
