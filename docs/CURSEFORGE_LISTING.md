@@ -17,7 +17,7 @@ tested.
 | License | MIT License |
 | Logo | artwork/dyres-buff-reminders-logo.png (1024 x 1024); artwork/dyres-buff-reminders-logo-512.png if a smaller square is wanted |
 | Relations | Dyre's Sounds (slug `dyres-sounds`), for the chimes' and procs' sounds, and Dyre's Toolkit (slug `dyres-toolkit`), which places and sizes DBR's bars and holds its settings: both required dependencies. CI uploads set them; add them by hand on any file uploaded through the website. |
-| Screenshots | None yet (no artwork/screenshots/ folder; see artwork/README.md). Any old gallery image showing the 1.1.0 buff bars is out of date. |
+| Screenshots | See the Screenshots section below. Any old gallery image showing the 1.1.0 buff bars is out of date. |
 | Source | https://github.com/Dyres-Addons/DyresBuffReminders |
 | Issues | https://github.com/Dyres-Addons/DyresBuffReminders/issues |
 | Donation | Ko-fi, https://ko-fi.com/dyre_janelle (the project's Donation field) |
@@ -25,6 +25,19 @@ tested.
 ## Summary
 
 Your class buffs in view and one click to cast, with a glow when one drops, even in combat. Plus ammo, seals, chimes, and procs. For WoW: Forever and Classic Era.
+
+## Screenshots
+
+Upload the PNG files in the project's Images (Media) tab, each with its title
+and caption. CurseForge's support pages state no format for these images
+(only the logo must be a PNG), so use the PNGs. A file that starts with `../` is in another
+Dyre's AddOn's folder, next to this one under `src`.
+
+| File | Title | Caption |
+| --- | --- | --- |
+| artwork/screenshots/demon-armor-reminder.png | Buff reminders | When a buff you keep up drops, its icon glows so you can't miss it. Click it to cast the buff again, here a Warlock's Demon Armor. |
+| artwork/screenshots/righteous-fury-reminder.jpg | Righteous Fury | A Paladin who tanks gets a Righteous Fury reminder. Hover it to see who's missing it, and click it to cast it. |
+| artwork/screenshots/righteous-fury-warning.jpg | Not the tank | In a group where you aren't the tank, a message on screen tells you Righteous Fury is on, so you can turn it off before you pull mobs off the tank. |
 
 ## Description
 

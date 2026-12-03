@@ -37,6 +37,21 @@ In-game captures by the author, saved in `screenshots/`. Taken:
 | forever-hunter-aspect-reminder-combat.webp | In combat with a Strigid Owl and no aspect: the reminder with its red outline; Dyre's Debuff Tracker's Serpent Sting row shows top left (1.8.0) |
 
 Raw screenshots: never change or overwrite them; crop copies for listings.
+
+New captures by the author on WoW: Forever (2026-11-27; listing titles and
+captions are in docs/CURSEFORGE_LISTING.md):
+
+- `screenshots/demon-armor-reminder.png` (the main gallery image): the
+  Demon Armor reminder glowing above the shard counter and Stones bar, cut
+  from the same capture as Warlock Tools Forever's
+  `shard-counter-and-stones.png`, cropped tight to the icon, the counter,
+  and the bar.
+- `screenshots/righteous-fury-reminder.jpg`: a Paladin, level 22, the
+  Righteous Fury reminder glowing with its tooltip ("Missing: you", "Click:
+  Righteous Fury on you."), buffs with their times at the top.
+- `screenshots/righteous-fury-warning.jpg` (2026-11-27): the "Righteous Fury
+  is on / You're not the tank. Turn it off." message in a party.
+
 Still suggested:
 
 - `screenshots/reminders.png`: a row of reminder icons pulsing, with a group
