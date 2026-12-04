@@ -5,6 +5,11 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.18.0
+### Features
+- New "Only when low" setting for the Consumables bar. Turn it on and an icon shows only when you are down to its Warn at or fewer, so 20 Arcane Powder or a full quiver no longer sits on your screen. It's off at first. Thanks to spacedogscrym and Neoila on CurseForge for asking.
+- New "Show" setting for the Aspect bar: "Always" or "When missing". With "When missing", the bar hides while you have an aspect up and comes back when you don't. The game doesn't let AddOns show or hide these buttons in combat, so the bar shows for every fight. Thanks to Neoila on CurseForge for the idea.
+
 ## 1.17.2
 ### Fixes
 

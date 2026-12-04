@@ -58,7 +58,10 @@ function DBR.SanitizeAspectBar(saved, sanitizePosition)
     if orientation == nil and saved.vertical == true then
         orientation = "vertical"
     end
+    -- Show (Dyre, 2026-12-04, from Neoila on CurseForge): "missing" hides the
+    -- bar while an aspect is up; anything else is nil, always shown.
     return {enabled = saved.enabled ~= false, orientation = orientation == "vertical" and "vertical" or nil,
+        show = saved.show == "missing" and "missing" or nil,
         position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity,
         opacityIn = DBR.SanitizeBarOpacity(saved.opacityIn)}
 end
@@ -130,10 +133,29 @@ local function SetActive(key)
     ShowActive()
 end
 
+-- Out of combat only: the bar shows when RefreshAspectBar says it may. With
+-- Show "When missing" it hides while an aspect is up, and a secret read
+-- counts as none up. The game lets an AddOn show or hide secure buttons only
+-- out of combat, so the bar shows as combat starts (PLAYER_REGEN_DISABLED
+-- comes before the lockdown) and stays for the fight: an aspect that drops in
+-- combat, such as Cheetah when you are dazed, still has its button.
+local function ApplyShown()
+    if not bar.ready or InCombatLockdown() then
+        return
+    end
+    local shown = bar.visible == true
+    if shown and DBR.db.aspectBar.show == "missing" and DBR.db.locked and not bar.inCombat then
+        local up = AspectUp()
+        shown = type(up) ~= "string"
+    end
+    bar.frame:SetShown(shown)
+end
+
 -- Out of combat, while the bar is on: the border from the aura.
 local function ReadAura()
     if bar.ready and DBR.db.aspectBar.enabled then
         SetActive(AspectUp())
+        ApplyShown()
     end
 end
 
@@ -218,7 +240,8 @@ function DBR.RefreshAspectBar()
             bar.frame:SetContentSize(length, BUTTON_SIZE, "LEFT")
         end
     end
-    bar.frame:SetShown(visible)
+    bar.visible = visible
+    ApplyShown()
     bar.shown = #shown
     ReadAura()
 end
@@ -293,6 +316,14 @@ events:SetScript("OnEvent", function(_, event, _, _, spellID)
         OwnCast(spellID)
         return
     end
+    if event == "PLAYER_REGEN_DISABLED" then
+        bar.inCombat = true
+        ApplyShown()
+        return
+    end
+    if event == "PLAYER_REGEN_ENABLED" then
+        bar.inCombat = false
+    end
     if InCombatLockdown() then
         -- A new aspect or rank, death, a flight path: the buttons change
         -- after combat (before 1.15.0 only a settings change in combat
@@ -354,6 +385,7 @@ function DBR.InitializeAspectBar(class)
         return
     end
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:RegisterEvent("PLAYER_REGEN_DISABLED")
     -- After a reload in combat, the secure buttons are made only after it.
     if InCombatLockdown() then
         bar.setupPending = true
@@ -383,8 +415,9 @@ function DBR.ReportAspectBarDebug()
             end
         end
     end
-    DBR.Report(string.format("debug aspectBar on=%s vertical=%s known=%s active=%s shown=%s dirty=%s unknownIDs=%s",
+    DBR.Report(string.format("debug aspectBar on=%s vertical=%s known=%s active=%s shown=%s dirty=%s unknownIDs=%s show=%s",
         tostring(DBR.db.aspectBar.enabled), tostring(DBR.AspectBarVertical()),
         #known > 0 and table.concat(known, ",") or "none", tostring(bar.active), tostring(bar.frame:IsShown()),
-        tostring(bar.dirty == true), #unknown > 0 and table.concat(unknown, ",") or "none"))
+        tostring(bar.dirty == true), #unknown > 0 and table.concat(unknown, ",") or "none",
+        DBR.db.aspectBar.show or "always"))
 end

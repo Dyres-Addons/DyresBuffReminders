@@ -117,7 +117,9 @@ function DBR.SanitizeConsumables(saved, sanitizePosition)
             reagents[reagent.key] = {on = entry.on ~= false, warn = DBR.SanitizeReagentWarn(reagent, entry.warn)}
         end
     end
-    return {enabled = saved.enabled ~= false, ammo = saved.ammo ~= false,
+    -- Only when low (Dyre, 2026-12-04, from spacedogscrym and Neoila on
+    -- CurseForge): off at first; on, an icon shows only at or below its Warn at.
+    return {enabled = saved.enabled ~= false, ammo = saved.ammo ~= false, onlyLow = saved.onlyLow == true,
         ammoWarn = DBR.SanitizeAmmoWarn(saved.ammoWarn), reagents = reagents,
         position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity}
 end
@@ -232,6 +234,13 @@ local function ShowCount(icon, state, count)
     Pulse(icon, state ~= "ok")
 end
 
+-- With Only when low on and the bars locked, an icon with a count above its
+-- Warn at stays hidden. An unreadable count ("?") still shows, and unlocked
+-- every icon shows, so you can place the bar.
+local function HiddenAsPlenty(state, count)
+    return DBR.db.consumables.onlyLow and DBR.db.locked and state == "ok" and type(count) == "number"
+end
+
 -- Whether the ammo icon shows.
 local function RefreshAmmo()
     local saved = DBR.db.consumables
@@ -279,7 +288,7 @@ local function RefreshAmmo()
     ammo.state = state
     -- Low or missing: the border (the part that pulses) is red too (author).
     ShowCount(icon, state, count)
-    return true
+    return not HiddenAsPlenty(state, count)
 end
 
 -- Whether a reagent's icon shows: with a rank of its spell known (author:
@@ -324,7 +333,7 @@ local function RefreshReagent(entry)
     end
     entry.state = state
     ShowCount(icon, state, count)
-    return true
+    return not HiddenAsPlenty(state, count)
 end
 
 -- The shown icons side by side from the bar's left edge; the bar as wide as

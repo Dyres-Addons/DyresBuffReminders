@@ -2146,6 +2146,34 @@ test("ammo: a bow with arrows shows the count, red and pulsing at or below Warn 
     equal(icon.mouseClicks, false, "the icon never takes clicks")
     equal(icon.mouseMotion, true, "only hover, for its tooltip")
 end)
+-- spacedogscrym on CurseForge: "have it appear only when you have less than a
+-- certain number"; Neoila: "Arrows > show only when running low".
+test("consumables: Only when low hides an icon above its Warn at; off at first", function()
+    local state, frame, icon = ammoFixture()
+    equal(state.dbr.db.consumables.onlyLow, false, "off at first")
+    equip(state, BOW, ARROW, 500)
+    equal(frame.shown, true)
+    state.settings.DBR_CONSUMABLES_ONLY_LOW:SetValue(true)
+    equal(frame.shown, false, "500 arrows, Warn at 200: hidden")
+    state.ammoCount = 200
+    state.emit("BAG_UPDATE_DELAYED")
+    equal(frame.shown, true, "at Warn at: shown")
+    equal(icon.shown, true)
+    equal(isRed(icon), true)
+    state.ammoCount = 0
+    state.emit("BAG_UPDATE_DELAYED")
+    equal(frame.shown, true, "none left: shown")
+    state.ammoCount = 500
+    state.emit("BAG_UPDATE_DELAYED")
+    equal(frame.shown, false, "plenty again: hidden")
+    state.toolkit.Unlock()
+    equal(frame.shown, true, "unlocked: shown, to place it")
+    state.toolkit.Lock()
+    equal(frame.shown, false)
+    state.settings.DBR_CONSUMABLES_ONLY_LOW:SetValue(false)
+    equal(frame.shown, true, "off: always shown")
+    equal(state.dbr.SanitizeDB({consumables = {onlyLow = "yes"}}).consumables.onlyLow, false, "only true counts")
+end)
 test("ammo: arrows in your bags but none equipped shows missing, with what to do", function()
     local state, frame, icon = ammoFixture()
     state.bags[0] = {6948, ARROW}
@@ -6173,6 +6201,53 @@ test("Aspect bar: it stays where you put it across relogs (its grow edge and siz
         equal(kept.anchor, nil, "a damaged edge or size is dropped")
         equal(kept.width, nil)
     end
+end)
+
+-- Neoila on CurseForge: "Aspect Bar > show only when no aspect is active";
+-- Dyre: 'a visibility option "When missing" or "Always"'.
+test("Aspect bar: Show When missing hides it while an aspect is up; it shows for every fight", function()
+    local state = hunterFixture()
+    aspectBarOn(state)
+    local bar = aspectBar(state)
+    equal(state.dbr.db.aspectBar.show, nil, "Always at first")
+    state.buff("player", "Aspect of the Hawk")
+    state.update("UNIT_AURA", "player")
+    equal(bar.shown, true, "Always: shown with an aspect up")
+    state.settings.DBR_ASPECT_BAR_SHOW:SetValue("missing")
+    equal(state.dbr.db.aspectBar.show, "missing")
+    equal(bar.shown, false, "When missing: hidden while Hawk is up")
+    state.units.player.buffs = {}
+    state.update("UNIT_AURA", "player")
+    equal(bar.shown, true, "no aspect up: shown")
+    state.buff("player", "Aspect of the Hawk")
+    state.update("UNIT_AURA", "player")
+    equal(bar.shown, false)
+    -- Combat: shown as it starts (before the lockdown), kept for the fight.
+    state.emit("PLAYER_REGEN_DISABLED")
+    state.combat = true
+    state.applyDrivers()
+    equal(bar.shown, true, "shown for the fight")
+    state.update("UNIT_AURA", "player")
+    equal(bar.shown, true, "no change in combat")
+    leaveCombat(state)
+    equal(bar.shown, false, "after combat: hidden again, Hawk is still up")
+    -- A secret read counts as no aspect up.
+    state.units.player.secretAuras = true
+    state.update("UNIT_AURA", "player")
+    equal(bar.shown, true, "secret: shown")
+    state.units.player.secretAuras = nil
+    state.update("UNIT_AURA", "player")
+    -- Unlocked, it shows so you can place it.
+    state.toolkit.Unlock()
+    equal(bar.shown, true, "unlocked: shown")
+    state.toolkit.Lock()
+    equal(bar.shown, false, "locked again: hidden")
+    state.slash("debug")
+    contains(state.find("debug aspectBar"), "show=missing")
+    state.settings.DBR_ASPECT_BAR_SHOW:SetValue("always")
+    equal(state.dbr.db.aspectBar.show, nil)
+    equal(bar.shown, true, "Always again")
+    equal(state.dbr.SanitizeDB({aspectBar = {show = "sometimes"}}).aspectBar.show, nil, "damaged: Always")
 end)
 
 test("Aspect bar: a gold border on the aspect that is up, from the aura out of combat and own casts in combat",
