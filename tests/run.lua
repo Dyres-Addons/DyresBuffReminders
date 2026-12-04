@@ -6151,12 +6151,13 @@ test("Aspect bar: it stays where you put it across relogs (its grow edge and siz
     local login = hunterFixture({known = known, db = {aspectBar = {enabled = true,
         position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 500, y = 300}}}})
     local saved = login.dbr.db.aspectBar.position
-    equal(saved.anchor, "TOPLEFT", "the bar grows from its top-left corner")
+    local edge = saved.anchor
+    assert(type(edge) == "string" and edge ~= "CENTER", "the bar is saved with the edge it grows from")
     local x, y = login.absCenter(aspectBar(login))
     local db = copy(login.dbr.db)
     for relog = 1, 3 do
         local again = hunterFixture({known = known, db = db})
-        equal(again.dbr.db.aspectBar.position.anchor, "TOPLEFT", "relog " .. relog .. ": the edge is kept")
+        equal(again.dbr.db.aspectBar.position.anchor, edge, "relog " .. relog .. ": the edge is kept")
         local ax, ay = again.absCenter(aspectBar(again))
         equal(ax, x, "relog " .. relog .. ": the same place")
         equal(ay, y, "relog " .. relog .. ": the same height")

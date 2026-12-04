@@ -5,7 +5,7 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
-## 1.17.1
+## 1.17.2
 ### Fixes
 
 - The Aspect bar now stays where you put it. Before, it moved to the right every time you logged in, so you had to drag it back. The Consumables bar and the Warlock demon bar had the same problem, and they stay put now too. Thanks to the player on CurseForge who reported it.
