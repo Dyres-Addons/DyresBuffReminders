@@ -6145,6 +6145,35 @@ test("Aspect bar: a button per aspect you know, in order, each casting /use !Nam
     equal(paladin.row("DBR_ASPECT_BAR"), nil, "no section for a Paladin")
 end)
 
+test("Aspect bar: it stays where you put it across relogs (its grow edge and size are kept)", function()
+    -- A player: the Aspect Bar "will not stay put. I am required to move it and re-lock it every time I relog".
+    local known = {[HAWK] = true, [MONKEY] = true, [CHEETAH] = true, [PACK] = true}
+    local login = hunterFixture({known = known, db = {aspectBar = {enabled = true,
+        position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 500, y = 300}}}})
+    local saved = login.dbr.db.aspectBar.position
+    equal(saved.anchor, "TOPLEFT", "the bar grows from its top-left corner")
+    local x, y = login.absCenter(aspectBar(login))
+    local db = copy(login.dbr.db)
+    for relog = 1, 3 do
+        local again = hunterFixture({known = known, db = db})
+        equal(again.dbr.db.aspectBar.position.anchor, "TOPLEFT", "relog " .. relog .. ": the edge is kept")
+        local ax, ay = again.absCenter(aspectBar(again))
+        equal(ax, x, "relog " .. relog .. ": the same place")
+        equal(ay, y, "relog " .. relog .. ": the same height")
+        db = copy(again.dbr.db)
+    end
+    -- A damaged edge or size is dropped, not the place.
+    for _, bad in ipairs({{anchor = "MIDDLE", width = 156, height = 36}, {anchor = "LEFT", width = -1, height = 36},
+        {anchor = "LEFT", width = 156, height = math.huge}, {anchor = "LEFT", width = "x", height = 36}}) do
+        local position = {point = "CENTER", relativePoint = "BOTTOMLEFT", x = 500, y = 300,
+            anchor = bad.anchor, width = bad.width, height = bad.height}
+        local kept = login.dbr.SanitizeDB({aspectBar = {position = position}}).aspectBar.position
+        equal(kept.x, 500, "the place stays")
+        equal(kept.anchor, nil, "a damaged edge or size is dropped")
+        equal(kept.width, nil)
+    end
+end)
+
 test("Aspect bar: a gold border on the aspect that is up, from the aura out of combat and own casts in combat",
     function()
     local state = hunterFixture()

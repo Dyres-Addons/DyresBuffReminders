@@ -210,14 +210,26 @@ function DBR.SpellbookHas(name)
     return nil
 end
 
+local GROW_ANCHORS = {LEFT = true, RIGHT = true, TOP = true, BOTTOM = true,
+    TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true}
+
 local function SanitizePosition(position)
     if type(position) ~= "table" or type(position.point) ~= "string"
         or type(position.relativePoint) ~= "string"
         or type(position.x) ~= "number" or type(position.y) ~= "number" then
         return nil
     end
-    return {point = position.point, relativePoint = position.relativePoint,
+    local kept = {point = position.point, relativePoint = position.relativePoint,
         x = position.x, y = position.y}
+    -- A bar that grows from an edge (the aspect bar, the demon bar, the
+    -- Consumables bar) is saved with that edge and its size; the toolkit
+    -- needs both to put it back where it was, or it drifts at every login.
+    local width, height = position.width, position.height
+    if GROW_ANCHORS[position.anchor] and type(width) == "number" and width > 0 and width < math.huge
+            and type(height) == "number" and height > 0 and height < math.huge then
+        kept.anchor, kept.width, kept.height = position.anchor, width, height
+    end
+    return kept
 end
 
 -- Per-character settings in DyresBuffRemindersDB, repaired on load so a

@@ -66,7 +66,8 @@ Over time I added the other things I wanted on every character: ammo and reagent
 - Mages get Arcane Intellect, also for group members who use mana, and their armor. Dampen and Amplify Magic are there too, off at first.
 - Paladins get Righteous Fury when they tank, and a message on screen if it's on when they don't. A **seal timer** counts down your seal, also in combat. With no seal in a fight, your last seal pulses, and a click casts it.
 - Priests get Power Word: Fortitude, also for the group, and Inner Fire. Divine Spirit and Shadow Protection are options.
-- Warlocks get Demon Armor, and Demon Skin counts. A Pet reminder shows when you have no demon, and one click summons your last one.
+- Warlocks get Demon Armor, and Demon Skin counts. When you have no demon out, a **demon bar** shows a button for each demon you know, so one click summons the one you want. It can be a row or a column.
+- Warlocks with the talents also get **Soul Link** and **Demonic Sacrifice** reminders. With a demon out, you see both: pick one and the other goes away. With Demonic Pact, the demon bar also shows after a sacrifice, and the demon you sacrificed is marked red, because summoning it again ends the effect. Thanks to hiddenlol on CurseForge for the idea.
 - Warriors get Battle Shout, which shows only when it's missing or in its last minute.
 - Hunters and Warlocks get a message on screen while the pet's taunt is on autocast in a group where they're not the tank. With Dyre's Threat and Combat Tools installed, that AddOn gives the warning instead, so you never see it twice.
 
@@ -84,7 +85,7 @@ A **Consumables bar** counts them, also in combat. When you're low, the count tu
 - Druids see Rebirth's seeds and Gift of the Wild's berries. Mages see Arcane Powder. Warlocks see Infernal Stones and Demonic Figurines. Each one is there once you know its spell.
 
 ### Cooldown chimes
-A sound plays just before your chosen spells are ready again, for every class and also in combat. Every rank counts, which the Cooldown Manager on Forever can't do. Each spell has its own switch and sound, and you choose how early the chime plays. Text to Speech can say "Blink ready". The sounds come from Dyre's Sounds.
+A sound plays just before your chosen spells are ready again, for every class and also in combat. Every rank counts, which the Cooldown Manager on Forever can't do. Each spell has its own switch and sound, and you choose how early the chime plays. Mages can add an Ice Lance chime. Text to Speech can say "Blink ready", or any words you type for each chime, like "Lance". Thanks to FlagsForEveryoneBeFairNow on CurseForge for both ideas. The sounds come from Dyre's Sounds.
 
 ### Procs
 While a proc is up, an arc shows on each side of your character, and a sound plays the moment it appears, also in combat. That covers Missile Barrage, Fingers of Frost, Nightfall, Decimation, Clearcasting, Nature's Grace, and Flurry, plus a Warrior's Overpower and Revenge and a Hunter's Mongoose Bite while they're usable.
