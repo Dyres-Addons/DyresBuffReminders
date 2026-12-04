@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.19.0
+### Features
+- Warlock: new Fire Shield reminder for your Imp, and it works like the Druid's Thorns reminder. In a group with a tank, it watches the tank, and a click has your Imp cast Fire Shield on them. Solo, or with no tank in reach, it watches you. It shows only while your Imp is out and knows Fire Shield, and your Imp always casts its highest rank. Turn it off under Reminders if you don't want it.
+
 ## 1.18.0
 ### Features
 - New "Only when low" setting for the Consumables bar. Turn it on and an icon shows only when you are down to its Warn at or fewer, so 20 Arcane Powder or a full quiver no longer sits on your screen. It's off at first. Thanks to spacedogscrym and Neoila on CurseForge for asking.

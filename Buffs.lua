@@ -55,6 +55,8 @@ local _, DBR = ...
 -- tankOnly: shown only solo, or as your group's designated tank (the Tank
 -- role, or a raid's main tank), or with the player's "Always show" switch.
 -- knownBy: the spells that make it apply, instead of spells.
+-- petSpell: your pet casts it, not you. It applies only while a living pet
+-- of yours has it on its pet bar (any rank: one name for all of them).
 -- Demonic Sacrifice's buffs, each with the Summon spell of the demon it came
 -- from (Good-to-Go's Camelot and TBC Buff-Duty-Spells data): Burning Wish
 -- (Imp), Fel Stamina (Voidwalker), Touch of Shadow (Succubus; 35701, TBC's
@@ -153,6 +155,13 @@ DBR.BUFFS = {
         {key = "soulLink", label = "Soul Link", on = true, linkCast = true,
             spells = {SOUL_LINK}, linkBuff = SOUL_LINK_BUFF, pact = DEMONIC_PACT,
             tooltip = "Show an icon while your demon is out and Soul Link is not up; click it to cast it."},
+        -- The Imp's Fire Shield (Dyre, 2026-12-04: "something similar to the
+        -- Druid Thorns reminder"): on your group's tank, else on you, with
+        -- Thorns' settings. Only while your Imp is out and knows it, any rank
+        -- (petSpell: read from its pet bar). A click casts it by name, so the
+        -- Imp uses its highest rank.
+        {key = "fireShield", label = "Fire Shield", on = true, others = true, tank = true, petSpell = true,
+            spells = {2947, 8316, 8317, 11770, 11771, 27269}},
 
     },
     DRUID = {

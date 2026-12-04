@@ -431,7 +431,38 @@ local function Knows(id)
     return C_SpellBook.IsSpellKnown(id) == true
 end
 
+-- A pet spell (the Imp's Fire Shield): known while a living pet has it on its
+-- pet bar, by name, so any rank counts. A secret answer counts as not known.
+local PET_BAR_SLOTS = rawget(_G, "NUM_PET_ACTION_SLOTS") or 10
+
+local function PetKnows(reminder)
+    if type(GetPetActionInfo) ~= "function" or not UnitExists("pet") then
+        return false
+    end
+    local dead = UnitIsDeadOrGhost("pet")
+    if DBR.IsSecret(dead) or dead == true then
+        return false
+    end
+    local names = {}
+    for _, id in ipairs(reminder.spells) do
+        local name = C_Spell.GetSpellName(id)
+        if name then
+            names[name] = true
+        end
+    end
+    for slot = 1, PET_BAR_SLOTS do
+        local name, _, isToken = GetPetActionInfo(slot)
+        if not DBR.IsSecret(name) and not isToken and names[name] then
+            return true
+        end
+    end
+    return false
+end
+
 local function Known(reminder)
+    if reminder.petSpell then
+        return PetKnows(reminder)
+    end
     for _, id in ipairs(reminder.knownBy or reminder.spells) do
         if Knows(id) then
             return true
@@ -2687,6 +2718,11 @@ local function SetUp()
         if NoAura(reminder) then
             -- The pet came or went: the click (Revive Pet) and the sacrifice.
             events:RegisterUnitEvent("UNIT_PET", "player")
+        end
+        if reminder.petSpell then
+            -- The pet came or went, or its pet bar changed (a new rank).
+            events:RegisterUnitEvent("UNIT_PET", "player")
+            events:RegisterEvent("PET_BAR_UPDATE")
         end
         if reminder.linkCast then
             -- Mana for Soul Link came or went (Subdue).

@@ -111,6 +111,7 @@ name("Amplify Magic", 1008, 8455, 10169, 10170)
 name("Inferno", 1122)
 name("Ritual of Doom", 18540)
 name("Thorns", 467, 782, 1075, 8914, 9756, 9910)
+name("Fire Shield", 2947, 8316, 8317, 11770, 11771, 27269)
 name("Power Word: Fortitude", 1243, 1244, 1245, 2791, 10937, 10938)
 name("Prayer of Fortitude", 21562, 21564)
 name("Inner Fire", 588, 7128, 602, 1006, 10951, 10952)
@@ -1853,6 +1854,38 @@ test("settings: each buff's tooltip says what it shows; Thorns says whom it watc
     equal(mark, "Show an icon while Mark of the Wild is missing or about to run out; click it to cast it.")
     equal(mark:find("Tank", 1, true), nil, "only a tank buff names the tank")
     equal(state.row("DBR_GROUP_MARKOFTHEWILD").tooltip, "Also remind you when a party or raid member lacks Mark of the Wild.")
+end)
+
+-- Dyre, 2026-12-04: the Imp's Fire Shield works like Thorns, only while your
+-- Imp is out and knows it (any rank), and a click casts its highest rank.
+test("Warlock: Fire Shield follows the tank like Thorns, only while your Imp is out and knows it", function()
+    local state = fixture({class = "WARLOCK"})
+    local shield = state.icon("fireShield")
+    equal(visible(shield), false, "no pet: nothing")
+    state.units.pet = {}
+    state.petActions = {[1] = {name = "Attack", token = true}, [4] = {name = "Firebolt", auto = true}}
+    state.update("UNIT_PET", "player")
+    equal(visible(shield), false, "a pet without Fire Shield on its bar: nothing")
+    state.petActions[6] = {name = "Fire Shield"}
+    state.update("PET_BAR_UPDATE")
+    equal(visible(shield), true, "your Imp knows it, any rank: solo, it watches you")
+    equal(shield.attributes.unit1, "player")
+    equal(shield.attributes.spell1, "Fire Shield", "by name: the Imp casts its highest rank")
+    state.party({{name = "Stabby", class = "ROGUE"}, {name = "Tanky", class = "WARRIOR", role = "TANK"}})
+    equal(shield.attributes.unit1, "party2", "a group with a tank: on the tank")
+    contains(tooltip(state, shield), "Fire Shield: on Tanky")
+    state.buff("party2", "Fire Shield")
+    state.update("UNIT_AURA", "party2")
+    equal(shield.glow.alpha, 0, "the tank has it: no red")
+    state.units.pet.dead = true
+    state.update("UNIT_PET", "player")
+    equal(visible(shield), false, "a dead Imp: nothing")
+    state.units.pet.dead = false
+    state.petActions[6].secret, state.petActions[6].name = true, nil
+    state.update("PET_BAR_UPDATE")
+    equal(visible(shield), false, "an unreadable pet bar: not known")
+    equal(state.row("DBR_BUFF_FIRESHIELD").tooltip,
+        "Show an icon while Fire Shield is missing on you, or on your group's tank; click it to cast it.")
 end)
 
 test("Druid: with the tank dead, offline, out of sight, or out of range, Thorns watches you", function()
@@ -4330,7 +4363,7 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
     local wanted = {arcaneIntellect = "group", mageArmor = "my", demonArmor = "my",
         markOfTheWild = "group", thorns = "group", righteousFury = "my", fortitude = "group", innerFire = "my",
         divineSpirit = "group", shadowProtection = "group", aspect = "my", battleShout = "group", dampen = "my",
-        hunterPet = "my", warlockPet = "my", demonicSacrifice = "my", soulLink = "my"}
+        hunterPet = "my", warlockPet = "my", demonicSacrifice = "my", soulLink = "my", fireShield = "group"}
     local count = 0
     for _, list in pairs(state.dbr.BUFFS) do
         for _, reminder in ipairs(list) do
@@ -4338,7 +4371,7 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
             count = count + 1
         end
     end
-    equal(count, 17, "every reminder is listed here")
+    equal(count, 18, "every reminder is listed here")
 end)
 test("always shown: the slot draws a buff that is up, in and out of combat; ours under it, armed", function()
     local state = fixture({known = {[INTELLECT] = true}, db = {needed = {arcaneIntellect = false}}})
