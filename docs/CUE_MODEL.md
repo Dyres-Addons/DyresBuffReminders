@@ -65,6 +65,10 @@ Notes per family:
   cooldowns, so the cue is a sound first.
 - Counter: Winter's Chill (a debuff on mobs) moved to Dyre's Debuff Tracker
   in 1.13.3.
+- Counter: the Drain Life flash reads no number. Health and mana are secret
+  in combat, so a step curve turns each hidden percent into an alpha
+  (`UnitHealthPercent`, `UnitPowerPercent`) and the game multiplies nested
+  frames' alphas; health and power events while the channel lasts.
 - Everything outside Upkeep must show and hide at once, also in combat, so
   it is never a secure frame.
 
@@ -91,6 +95,7 @@ Notes per family:
 | Procs (1.13.0): Missile Barrage, Fingers of Frost, Nightfall, Decimation, Clearcastings, Nature's Grace, Flurry | Proc | Arcs and sound through the toolkit's proc engine 2; Proc Chimes (sound only) with an older toolkit |
 | Procs (1.13.0): Overpower, Revenge; Mongoose Bite (1.13.4) | Window | Usable procs in the same engine: arcs and sound |
 | Combo point chimes (Rogue, Druid) | Counter | Rising notes |
+| Drain Life flash (Warlock) | Counter | While channeling Drain Life with health at or above a set percent (and mana at or below one); step curves into nested alphas, never reading the secret health or mana |
 | Righteous Fury when not the tank (`furyOff`) | Alert | Message and sound |
 | Pet taunt on (`hunterPetTaunt`, `warlockPetTaunt`) | Alert | Yields to Dyre's Toolkit 2.9.0's warning when present |
 | Cast chimes (forms, Dash, Cheetah, Sprint, Charge, shouts) | Feedback | Sound with Text to Speech |

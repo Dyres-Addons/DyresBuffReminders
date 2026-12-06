@@ -1059,6 +1059,73 @@ local function AddDemonBarSection()
     WidgetSettings(widget, {scale = "Demon bar: size", opacity = "Demon bar: opacity"}, On, watch, skip)
 end
 
+-- The Drain Life flash (Dyre, 2026-12-06, from ShadowTech87 on CurseForge),
+-- for a Warlock: its switch (greyed until you know Drain Life), Health at or
+-- above, Only when mana is low and its Mana at or below, then its size. A
+-- settings section, so Warlock Tools Forever can show it on its own page; the
+-- size rows name their variables through Var, so a host needs settings
+-- sections 2 (opts.variable), else the host keeps its link.
+local DRAIN_LIFE_TITLE = "Drain Life flash"
+local DRAIN_LIFE_TOOLTIP = "Flash the Drain Life icon while you channel it with your health high."
+
+local function PercentSlider(variable, label, key, minimum, maximum, step, default, tooltip)
+    local saved = DBR.db.drainLife
+    local setting = Register(variable, Settings.VarType.Number, label, default,
+        function() return saved[key] end,
+        function(value)
+            if type(value) ~= "number" then
+                return
+            end
+            saved[key] = math.max(minimum, math.min(maximum, math.floor(value / step + 0.5) * step))
+            DBR.RefreshDrainLife()
+        end)
+    local slider = Settings.CreateSlider(category, setting, SliderOptions(minimum, maximum, step, true), tooltip)
+    if type(DBR.toolkit.AddDefaultTick) == "function" then
+        DBR.toolkit.AddDefaultTick(slider, {min = minimum, max = maximum, default = default})
+    end
+    return slider
+end
+
+local function AddDrainLifeSection()
+    local widget = DBR.DrainLifeWidget()
+    if not widget then
+        return false
+    end
+    if not Own() and (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then
+        return false
+    end
+    local saved = DBR.db.drainLife
+    local function On() return saved.enabled and DBR.DrainLifeKnown() end
+    local watch = {"DBR_DRAIN_LIFE"}
+    if Own() and Part() == "all" then
+        Heading(DRAIN_LIFE_TITLE)
+    end
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(DRAIN_LIFE_TITLE, DRAIN_LIFE_TOOLTIP)
+        master = Flag("DBR_DRAIN_LIFE", label, "drainLife", "enabled", true, text, DBR.RefreshDrainLife)
+        if type(master) == "table" and type(master.AddModifyPredicate) == "function" then
+            master:AddModifyPredicate(DBR.DrainLifeKnown)
+        end
+        if Part() == "master" then
+            return true
+        end
+    end
+    local health = PercentSlider("DBR_DRAIN_LIFE_HEALTH", "Health at or above", "health",
+        DBR.DRAIN_LIFE_HEALTH_MIN, DBR.DRAIN_LIFE_HEALTH_MAX, DBR.DRAIN_LIFE_HEALTH_STEP,
+        DBR.DEFAULT_DRAIN_LIFE_HEALTH, "The flash shows only while your health is at or above this.")
+    Nest(health, master, On, watch)
+    local lowMana = Flag("DBR_DRAIN_LIFE_LOW_MANA", "Only when mana is low", "drainLife", "lowMana", false,
+        "Flash only while your mana is also low.", DBR.RefreshDrainLife)
+    Nest(lowMana, master, On, watch)
+    local mana = PercentSlider("DBR_DRAIN_LIFE_MANA", "Mana at or below", "mana",
+        DBR.DRAIN_LIFE_MANA_MIN, DBR.DRAIN_LIFE_MANA_MAX, DBR.DRAIN_LIFE_MANA_STEP,
+        DBR.DEFAULT_DRAIN_LIFE_MANA, "The flash shows only while your mana is at or below this.")
+    Nest(mana, lowMana, function() return On() and saved.lowMana end)
+    WidgetSettings(widget, {scale = "Drain Life flash: size", opacity = "Drain Life flash: opacity"}, On, watch)
+    return true
+end
+
 -- Consumables (Part B), for a class with any (DBR.CONSUMABLES): Enable, then
 -- Ammo and its Warn at (bow, gun, and crossbow classes), then each reagent
 -- whose spell you know at login, with its own Warn at.
@@ -1362,7 +1429,8 @@ end
 -- the wrapped addon's settings, and just pass-through the setting"). Each
 -- row reads and writes DBR's own settings, so a change on one page is the
 -- change on the other. Sizes, the aspect bar, consumables, and the cast and
--- combo chimes stay on DBR's page only.
+-- combo chimes stay on DBR's page only; the Drain Life flash brings its own
+-- size rows.
 local SECTIONS = {
     -- One name per section (Dyre, 2026-11-27: "let's use the same name
     -- consistently everywhere"): DBR's headings, the host's sub-page title
@@ -1370,6 +1438,8 @@ local SECTIONS = {
     {key = "reminders", title = "Reminders", build = AddRemindersSection},
     {key = "chimes", title = "Chimes", build = AddChimesSection},
     {key = "procs", title = "Procs", build = AddProcsSection},
+    -- For a Warlock (Dyre, 2026-12-06: Warlock Tools Forever shows it).
+    {key = "drainLife", title = DRAIN_LIFE_TITLE, build = AddDrainLifeSection},
 }
 
 -- Builds one section on a page. Every DBR state a row reads exists only
@@ -1436,6 +1506,7 @@ function DBR.InitializeOptions()
     AddReminderSizes()
     AddAspectBarSection()
     AddDemonBarSection()
+    Section(4)
     AddConsumablesSection()
     Section(2)
     Section(3)

@@ -111,10 +111,11 @@ local REQUIRED_NAMESPACE = {
     "LinkAspectBarButton", "HasBuffSlots",
     "SanitizeConsumables", "SanitizeAmmoWarn", "InitializeConsumables", "RefreshConsumables", "ConsumablesWidget",
     "ReportConsumablesDebug", "SanitizeAspectBar", "InitializeAspectBar", "RefreshAspectBar", "AspectBarWidget",
-    "ReportAspectBarDebug",
+    "ReportAspectBarDebug", "SanitizeDrainLife", "InitializeDrainLife", "RefreshDrainLife", "DrainLifeWidget",
+    "DrainLifeKnown", "ReportDrainLifeDebug",
     "ClassChimes", "SoundLibrary", "ReportMissingSounds", "SanitizeChimes", "ImportChimes", "ReportOtherChimes",
     "InitializeChimes", "PreviewChime", "ReportChimesDebug",
-    "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc",
+    "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc", "ShowProc",
     "InitializeProcs", "ImportProcs", "SanitizeProcCues", "ImportProcCues", "ApplyProcs", "InitializeProcCues",
     "SanitizeCasts", "ClassCasts", "InitializeCasts", "PreviewCast", "SanitizeCombo", "HasComboChimes",
     "InitializeCombo", "PreviewCombo", "ReportComboDebug",
@@ -255,6 +256,9 @@ function DBR.SanitizeDB(db)
     if DBR.SanitizeAspectBar then
         db.aspectBar = DBR.SanitizeAspectBar(db.aspectBar, SanitizePosition)
     end
+    if DBR.SanitizeDrainLife then
+        db.drainLife = DBR.SanitizeDrainLife(db.drainLife, SanitizePosition)
+    end
     if DBR.SanitizeChimes and type(DBR.CHIME_SPELLS) == "table" then
         db.chimes = DBR.SanitizeChimes(db.chimes)
     end
@@ -348,6 +352,7 @@ function DBR.ApplyProfile()
     DBR.RefreshSeal()
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
+    DBR.RefreshDrainLife()
     -- The copy wins over a later first-run import from Dyre's Shields Up.
     DBR.db.procCuesImported = true
     DBR.ApplyProcs()
@@ -439,6 +444,7 @@ function DBR.ApplyLocked(locked)
     DBR.RefreshSeal()
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
+    DBR.RefreshDrainLife()
 end
 
 -- /dbr unlock and /dbr lock: one layout mode for every Dyre's AddOn.
@@ -480,6 +486,7 @@ function DBR.ReportDebug()
     DBR.ReportSealDebug()
     DBR.ReportConsumablesDebug()
     DBR.ReportAspectBarDebug()
+    DBR.ReportDrainLifeDebug()
     DBR.ReportChimesDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportProcsDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportCastsDebug(not DBR.IsSecret(class) and class or nil)
@@ -555,6 +562,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.InitializeSeal(class)
     DBR.InitializeConsumables(class)
     DBR.InitializeAspectBar(class)
+    DBR.InitializeDrainLife(class)
     if #DBR.ClassReminders() == 0 then
         DBR.Report("There are no buff reminders for your class yet.")
     end

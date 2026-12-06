@@ -14,6 +14,9 @@ AddOns → Buff Reminders**, or type `/dbr`. They are saved per character.
   (Speed-Running mode allows Cheetah). One click puts your last combat
   aspect up, with an optional sound at combat start. An aspect bar swaps
   aspects with one click and shows which one is up.
+- **Warlock: Drain Life flash.** The Drain Life icon flashes while you
+  channel Drain Life with your health full (or above the health you set),
+  optionally only while your mana is low too.
 - **Warrior: Battle Shout, Overpower, and Revenge.** A Battle Shout
   reminder, and a sound the moment Overpower or Revenge
   becomes usable, also in combat. A Hunter gets the same for Mongoose Bite.
@@ -168,6 +171,22 @@ It is on at first. **Enable** under **Aspect bar** in `/dbr` turns it off; **Lay
 size** and **opacity** size it. It sits under your buff icons at first; move
 it with `/dbr unlock`. A click on an aspect bar button in a fight also
 hides or shows the Aspect reminder.
+
+## Drain Life flash (Warlocks)
+
+While you channel Drain Life with your health at or above **Health at or
+above** (full health at first), the Drain Life icon flashes with a glow. It
+goes away when your health drops below that or the channel ends. Turn on
+**Only when mana is low** and it flashes only while your mana is also at or
+below **Mana at or below** (30% at first). It works in combat: the game
+hides your health and mana from AddOns there, so DBR never reads them; it
+hands the game a rule that turns the icon on or off, and the game applies it.
+
+It is on at first for Warlocks and greyed until you learn Drain Life.
+**Drain Life flash** in `/dbr` has the switch, both settings, and **Drain
+Life flash: size** and **opacity**. It sits above your buff icons at first;
+move it with `/dbr unlock`. Warlock Tools Forever can show the same settings
+on its own page.
 
 ## Seal timer (Paladins)
 
@@ -364,17 +383,17 @@ show its own reminders or play its own chimes; DBR says so once at login, and
 you can turn them off in MTF or WTF.
 
 With Dyre's Toolkit 2.17.0 or later, MTF and WTF can show DBR's settings for
-your class on their own pages: the buff reminders, the cooldown chimes, and
-the procs. They are the same settings as on DBR's page, so a change on one
+your class on their own pages: the buff reminders, the cooldown chimes, the
+procs, and a Warlock's Drain Life flash. They are the same settings as on DBR's page, so a change on one
 page is the change on the other.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/dbr`, `/dbr options` | Opens the settings (out of combat): Reminders, Aspect bar (Hunters), Consumables, Chimes, Procs, and Cast Chimes |
+| `/dbr`, `/dbr options` | Opens the settings (out of combat): Reminders, Aspect bar (Hunters), Drain Life flash (Warlocks), Consumables, Chimes, Procs, and Cast Chimes |
 | `/dbr unlock`, `/dbr lock` | Unlocks every Dyre's AddOn's frames to drag them, and locks them again |
-| `/dbr reset` | Moves the buff icons, the aspect bar, the Consumables bar, and the seal timer back to their default places |
+| `/dbr reset` | Moves the buff icons, the aspect bar, the Drain Life flash, the Consumables bar, and the seal timer back to their default places |
 | `/dbr debug` | Diagnostics: each reminder, who lacks it, what a click casts, and any spell IDs the client does not know; the seal timer; each chime spell, Dyre's Sounds, and the latest chime events; and each proc, its spell IDs, and whether it is confirmed in game |
 | `/dbr probe on`, `/dbr probe off` | A test aid: chat lines when a Warrior's, Rogue's, or Hunter's reactive abilities (Overpower, Revenge, Execute, Riposte, Mongoose Bite, Counterattack) become usable or glow; off by default |
 

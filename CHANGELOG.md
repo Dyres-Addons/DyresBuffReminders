@@ -5,6 +5,12 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.20.0
+### Features
+- New `/dbr show <proc>` command. It puts that proc's arcs on screen, so you can see what they look like before the proc ever fires, or take a screenshot. Part of the name is enough, such as `/dbr show nightfall`, and it works for procs you haven't learned yet. Type `/dbr show` to hide them; a fight hides them too. Needs Dyre's Toolkit 2.24.0 or later.
+- Hunter: new green proc arcs for Deadly Aspects. Quick Shots shows when your Auto Shot speeds up with Aspect of the Hawk, and Quick Strikes when your melee swings speed up with Aspect of the Beast. They can proc every few shots, so their sound starts off; turn it on under Procs. Thanks to a player on CurseForge for the idea.
+- Warlock: I added a Drain Life flash. While you channel Drain Life with your health full, the Drain Life icon flashes, so you know the heal is going to waste. You can set the health it watches for, and turn on Only when mana is low so it flashes only when you'd rather Life Tap. It's on by default once you know Drain Life; find it under Drain Life flash in the settings, and drag it where you want it while the AddOns are unlocked. Thanks to ShadowTech87 on CurseForge.
+
 ## 1.19.0
 ### Features
 - Warlock: new Fire Shield reminder for your Imp, and it works like the Druid's Thorns reminder. In a group with a tank, it watches the tank, and a click has your Imp cast Fire Shield on them. Solo, or with no tank in reach, it watches you. It shows only while your Imp is out and knows Fire Shield, and your Imp always casts its highest rank. Turn it off under Reminders if you don't want it.

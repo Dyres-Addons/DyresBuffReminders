@@ -22,7 +22,7 @@
 
 ```sh
 .tools/luarocks-3.13.0-win32/win32/lua5.1/bin/lua5.1.exe tests/run.lua
-.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua Seals.lua Consumables.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
+.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
 # The proc cue tests (1.13.0) need ../DyresToolkit with proc engine 2; with
 # the copy in tests/toolkit they say "skipped" and pass.
 .tools/python-3.13.7/python.exe -m unittest discover -s tests -p 'test_*.py'
@@ -47,6 +47,17 @@ python.org 3.13.7 embeddable archive, and actionlint 1.7.12 under the ignored
   or nil when the check is invalid; DBR treats only false as out of range.
 - `C_UnitAuras.GetAuraDataBySpellName` is `SecretWhenUnitAuraRestricted` and
   `RequiresNonSecretAura`. A secret answer counts as buffed.
+- Drain Life flash: `UnitHealthPercent(unit, usePredicted, curve)` and
+  `UnitPowerPercent(unit, powerType, unmodified, curve)` give the curve's
+  value at the percent (`SecretReturns`, `SecretWhenCurveSecret`).
+  Blizzard_SharedXMLBase/CurveConstants.lua at the pinned commit builds
+  `ScaleTo100` from (0, 0) to (1, 100) with `Enum.LuaCurveType.Linear`, so
+  the percent without a curve is a fraction from 0 to 1, and the enum path is
+  `Enum.LuaCurveType` (DBR falls back to 1, Step, without it). Dyre's Toolkit
+  DotTracker.lua uses the same ScaleTo100 curve on Forever. The docs describe
+  Step only as "snapping to values exactly"; DBR places each threshold as two
+  points 0.1% apart, so the step lands right whether the engine holds the
+  left point or snaps to the nearest.
 
 ## Found in client
 
@@ -211,6 +222,23 @@ not show means a wrong talent ID: report it with `/dbr debug`.
       rows greyed; on again, each proc as it was. WTF's top page: "Proc arcs
       and sounds"; off there, DBR's Enable is off too.
 
+- [ ] Drain Life flash, Warlock on Forever: channel Drain Life at full health,
+      in and out of combat: the icon flashes with its glow, and no Lua error
+      with `/console scriptErrors 1` (proves `SetAlpha` takes the curve's
+      secret value). Take damage during the channel: it goes away at once
+      below 100%; heal to full: back. This checks the percent range (0 to 1)
+      and that a full bar reads as full under Step snapping.
+- [ ] Drain Life flash, threshold: set Health at or above to 90%; at about
+      92% it shows, at about 85% it does not (the step falls at the setting).
+- [ ] Drain Life flash, alpha multiply: turn on Only when mana is low (30%).
+      Full health and mana above 30%: nothing; Life Tap down to under 30% and
+      channel at full health: it flashes; both conditions are needed. Set
+      Opacity to 50%: the flash is half as solid (the widget's alpha
+      multiplies too).
+- [ ] Drain Life flash, other channels: Health Funnel and Hellfire show
+      nothing; unlocked (`/dbr unlock`) the sample shows and drags; a new
+      Drain Life rank on Forever still flashes (`/dbr debug` shows
+      `channeling=true` during it). On Classic Era the same checks pass.
 - [ ] With Dyre's Toolkit 2.0 installed: the AddOn list shows DBR under
       "Dyre's AddOns"; Options > AddOns > Dyre's AddOns > Buff Reminders is
       DBR's page (no grid row, no unlock switch: the toolkit's "Unlock

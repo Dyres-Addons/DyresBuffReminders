@@ -1,7 +1,7 @@
 local _, DBR = ...
 
 local USAGE = "Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, "
-    .. "/dbr lock, /dbr reset, /dbr debug, or /dbr probe on|off."
+    .. "/dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, or /dbr probe on|off."
 local UNAVAILABLE = "Dyre's Buff Reminders is unavailable. Check the DBR login message."
 
 -- Each command is one word, or "probe on" and "probe off"; "" opens the settings. Handlers live in Core and
@@ -15,6 +15,8 @@ local COMMANDS = {
     debug = {handler = "ReportDebug", always = true},
     ["probe on"] = {handler = "ProbeOn"},
     ["probe off"] = {handler = "ProbeOff"},
+    -- "show <proc>" (Dyre, 2026-12-04, for screenshots): the rest is the proc's name.
+    show = {handler = "ShowProc"},
 }
 
 function DBR.ParseCommand(message)
@@ -22,6 +24,10 @@ function DBR.ParseCommand(message)
         return nil, USAGE
     end
     local command = message:match("^%s*(.-)%s*$"):lower():gsub("%s+", " ")
+    local name = command == "show" and "" or command:match("^show (.+)$")
+    if name then
+        return "show", name
+    end
     if not COMMANDS[command] then
         return nil, USAGE
     end
@@ -34,10 +40,12 @@ function DBR.HandleCommand(message)
         DBR.Report(usage)
         return
     end
+    -- For "show", the second value is the proc's name, not the usage line.
+    local argument = command == "show" and usage or nil
     local entry = COMMANDS[command]
     if not DBR.available and not entry.always then
         DBR.Report(UNAVAILABLE)
         return
     end
-    DBR[entry.handler]()
+    DBR[entry.handler](argument)
 end

@@ -42,6 +42,8 @@ DyresBuffReminders/
     AuraEngine.lua
     Seals.lua
     Consumables.lua
+    AspectBar.lua
+    DrainLife.lua
     ChimeSpells.lua
     Chimes.lua
     ProcSpells.lua

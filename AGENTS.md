@@ -759,6 +759,58 @@ spells that make a warning apply. Ask the author before changing
   Independent of the reminders' Enable (as the Consumables). Each button is wrapped for the
   Aspect reminder (above). `/dbr debug`: `debug aspectBar`.
 
+### The Drain Life flash (built, unreleased; Dyre, 2026-12-06)
+
+- ShadowTech87 on CurseForge asked for a flash while a Warlock channels Drain
+  Life with health full or above a set percent, especially when mana is low;
+  Dyre decided DBR builds it and Warlock Tools Forever shows its settings.
+  DrainLife.lua; data `DBR.DRAIN_LIFE_IDS` (Classic ranks 689, 699, 709,
+  7651, 11699, 11700, TBC 27219, 27220) plus a name match through
+  `C_Spell.GetSpellName` for a new Forever ID. Warlocks only
+  (`DBR.DRAIN_LIFE_CLASS`); other classes get no widget, rows, or section.
+- Found in client (Dyre, 2026-12-06): in combat while channeling, the channel
+  spell ID and `UnitHealthMax` are not secret; `UnitHealth` and
+  `UnitPower(player, 0)` are. No code reads, compares, does math on, or prints
+  health or mana. Step curves (`C_CurveUtil.CreateCurve`, `SetType(Step)`,
+  `Enum.LuaCurveType.Step` else 1) turn the hidden fraction (0 to 1, from the
+  pinned CurveConstants.lua) into an alpha:
+  `UnitHealthPercent("player", false, curve)` (0 below the threshold, 1 at
+  or above) goes straight into the outer gate's `SetAlpha`;
+  `UnitPowerPercent("player", 0, false, curve)` (1 at or below, 0 above) into
+  the inner gate's, or 1 with the mana check off. The game multiplies parent
+  and child alpha, so the icon shows only when both hold. Each threshold is
+  two points 0.1% apart, on the lenient side, so the step lands right
+  whether Step holds the left point or snaps to the nearest, and full health
+  as a float a hair under 1 counts. The curves are made again on every
+  refresh (each setting change, lock change, profile apply).
+- Without the curve functions (Classic Era): `UnitHealth`/`UnitHealthMax`
+  and `UnitPower`/`UnitPowerMax` compared as integers, only when
+  `DBR.IsSecret` says they are readable; unknown means alpha 0. Gated on the
+  APIs, never the client.
+- Events only: `UNIT_SPELLCAST_CHANNEL_START`/`STOP` for the player (a secret
+  or non-Drain-Life spell ID does nothing; STOP acts only after our START);
+  `UNIT_HEALTH`, `UNIT_MAXHEALTH`, `UNIT_POWER_UPDATE` registered only while
+  the flash can show. No OnUpdate, no timers.
+- The widget `DyresBuffRemindersDrainLife` (key `drainLife`, title "Drain
+  Life flash", store `db.drainLife`: `enabled` (default true), `health`
+  (50-100 step 5, default 100), `lowMana` (default false), `mana` (5-90 step
+  5, default 30), place, `scale` (50-200%), `opacity`). A plain frame, not
+  secure; the toolkit's mouse "unlocked". Frames: widget (the toolkit's
+  Opacity) > health gate > mana gate > Drain Life icon and its glow (the
+  action bars' proc flipbook, as the reminders' missing glow, else a pulsing
+  gold border). Unlocked: shown as a sample, gates at 1. Default place CENTER
+  (0, 190), above the reminder row and under the warning messages.
+  `/dbr debug`: `debug drainLife on= known= health= lowMana= mana= channeling=
+  listening= curves= name=` (never health or mana).
+- Settings: the section `drainLife` (below). Heading "Drain Life flash" on
+  DBR's page after the demon bar; "Enable" (`DBR_DRAIN_LIFE`, greyed until
+  `DBR.DrainLifeKnown()`: any rank known, or the name in the spellbook),
+  "Health at or above" (`DBR_DRAIN_LIFE_HEALTH`), "Only when mana is low"
+  (`DBR_DRAIN_LIFE_LOW_MANA`), "Mana at or below" (`DBR_DRAIN_LIFE_MANA`,
+  nested under it), then the toolkit's "Drain Life flash: size" and
+  "opacity" (`DYRE_DYRESBUFFREMINDERS_DRAINLIFE_SCALE`, `_OPACITY`) and Reset
+  size. Independent of the reminders' Enable.
+
 ### Consumables: ammo (built, 1.1.0; author-approved, Part B's first item)
 
 - By class since 1.2.0 (author: "only classes that could equip a ranged
@@ -1263,7 +1315,7 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
 (../DyresToolkit AGENTS.md "Settings sections"); MTF and WTF are the hosts.
 
 - At ADDON_LOADED, after `LoadDB`, `DBR.RegisterSettingsSections` registers
-  three sections when `SETTINGS_SECTIONS_VERSION` is 1 or more and
+  four sections when `SETTINGS_SECTIONS_VERSION` is 1 or more and
   `RegisterSettingsSection` exists; otherwise nothing (hosts keep their
   link). The keys are the hosts' contract:
   - `reminders`: Enable, then the class's buffs with every row under each
@@ -1279,6 +1331,12 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
     switch. Filter: proc keys (`opts.keys` to the toolkit). On a host the
     toolkit's rows need `SETTINGS_SECTIONS_VERSION` 2 (`opts.variable`), else
     the section returns false and the host keeps its link.
+  - `drainLife` (title "Drain Life flash"): a Warlock's Drain Life flash,
+    its switch (part "master"), Health at or above, Only when mana is low,
+    Mana at or below, and its size rows (part "rest" has all but the switch).
+    The size rows need `SETTINGS_SECTIONS_VERSION` 2 on a host, else false.
+    A host calls `AddSettingsSection(category, layout, {addon =
+    "DyresBuffReminders", key = "drainLife", host = ..., part = ...})`.
   - A filter is nil (every row of the class), a list of keys, or one key.
     WTF passes none from 1.14.0 (all Warlock reminders, the pet and its taunt
     warning, every chime and proc; tested).
@@ -1304,7 +1362,8 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
   comes first. Before it (`started`), or for a context of another class, a
   build returns false. Get, set, and predicates read the live tables.
 - Sizes, the aspect bar, consumables, cast chimes, and combo point chimes are
-  DBR's page only (no section).
+  DBR's page only (no section); the Drain Life flash's section carries its
+  own size rows.
 - Parts (Toolkit settings sections 3; Dyre, 2026-11-27: "the top-level
   disable for each section should be on the top-level MTF panel"):
   `ctx.part` "all" (DBR's page), "master" (only the section's Enable:
@@ -1363,7 +1422,7 @@ switching; no account table.
   makes it: `enabled`, `spells`, `groups`, `leads`, `leadPercent`,
   `alwaysShow`, `warnings`, `aspectMode`, `combatAspect`, `buffs` and
   `warningPop` (places, sizes, opacity), `seal`, `consumables`,
-  `aspectBar`, `chimes`, `procs`, `casts`, `combo`.
+  `aspectBar`, `drainLife`, `chimes`, `procs`, `casts`, `combo`.
 - characterKeys (never copied, exported, or imported): `locked` (the
   toolkit's account-wide lock, mirrored), `probe` (a debug switch), `last`
   (the spell each button casts, remembered from your casts, and class
@@ -1433,14 +1492,16 @@ switching; no account table.
 ## Project structure
 
 - Runtime files: DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, ChimeSpells.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua,
+  ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, loaded in that order. Commands
   parses `/dbr`; Core owns saved
   settings and their repair, the login banner, install and API checks, slash
   conflict reporting, joining Dyre's Toolkit and its profile, the lock, and startup;
   Buffs holds the buff lists; Reminders the bars and icons; Seals the Paladin seal
-  timer; Consumables the Consumables bar (ammo); AspectBar the Hunter aspect bar; ChimeSpells the chime lists; Chimes the chimes and Dyre's Sounds;
+  timer; Consumables the Consumables bar (ammo); AspectBar the Hunter aspect bar; DrainLife the
+  Warlock's Drain Life flash; ChimeSpells the chime lists; Chimes the chimes and Dyre's Sounds;
   ProcSpells the proc lists; Procs the proc sounds and the proc cues; Probe the debug-only
   reactive-ability probe; Options the settings page.
 - artwork/ holds the logo (SVG source, 1024 and 512 PNG renders) and
@@ -1531,7 +1592,8 @@ switching; no account table.
   player-facing changes; the builder puts it at the top of release-notes.md
   and fails without it.
 - Package only DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, ChimeSpells.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua,
+  ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,
   Textures/ArcaneArcLeft.tga, and LICENSE under the top-level

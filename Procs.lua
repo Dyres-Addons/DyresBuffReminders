@@ -589,6 +589,45 @@ function DBR.ReportOtherProcs(classFile)
     end
 end
 
+-- /dbr show <proc> (Dyre, 2026-12-04, for screenshots): that proc's arcs stay
+-- on screen until /dbr show, another proc, or a fight (Dyre's Toolkit
+-- 2.24.0's ShowSample). Part of its name is enough; any proc of your class,
+-- learned or not.
+function DBR.ShowProc(name)
+    local handle = DBR.procEngine and DBR.ProcCuesHandle()
+    if not handle then
+        DBR.Report("Your class has no proc arcs to show.")
+        return
+    end
+    if type(handle.ShowSample) ~= "function" then
+        DBR.Report("Showing a proc needs Dyre's Toolkit 2.24.0 or later.")
+        return
+    end
+    name = type(name) == "string" and name or ""
+    if name == "" then
+        handle.ShowSample()
+        DBR.Report("Proc preview off.")
+        return
+    end
+    local found, labels = nil, {}
+    for _, proc in ipairs(handle.List()) do
+        labels[#labels + 1] = proc.label
+        if not found and (proc.key == name or proc.label:lower():find(name, 1, true)) then
+            found = proc
+        end
+    end
+    if not found then
+        DBR.Report("No proc called \"" .. name .. "\". Yours: " .. table.concat(labels, ", ") .. ".")
+        return
+    end
+    local ok = handle.ShowSample(found.key)
+    if ok then
+        DBR.Report(found.label .. " is on screen. Type /dbr show to hide it; a fight hides it too.")
+    else
+        DBR.Report("Not in combat.")
+    end
+end
+
 -- /dbr debug: each proc, its IDs, which the client names as the buff, the ID
 -- read in client, and whether it is confirmed (read in client) or unverified.
 function DBR.ReportProcsDebug(classFile)

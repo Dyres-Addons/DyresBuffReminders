@@ -1334,7 +1334,7 @@ end
 test("the TOC loads every runtime file in order, with the release metadata", function()
     equal(table.concat(RUNTIME_FILES, ","),
         "Commands.lua,Core.lua,Buffs.lua,Reminders.lua,AuraEngine.lua,Seals.lua,Consumables.lua,AspectBar.lua,"
-            .. "ChimeSpells.lua,"
+            .. "DrainLife.lua,ChimeSpells.lua,"
             .. "Chimes.lua,"
             .. "ProcSpells.lua,Procs.lua,Probe.lua,Options.lua")
     local state = fixture()
@@ -1390,10 +1390,12 @@ test("a mixed install stays off and says what to do", function()
     local noBuffs = fixture({files = {"Commands.lua", "Core.lua", "Reminders.lua", "Seals.lua", "Options.lua"}})
     contains(noBuffs.last(), "missing Buffs.lua, Seals.lua, ChimeSpells.lua, or ProcSpells.lua")
     local noChimes = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua", "Options.lua"}})
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
+        "Options.lua"}})
     contains(noChimes.last(), "missing ClassChimes")
     local noProcs = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua", "Options.lua"}})
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
+        "Options.lua"}})
     contains(noProcs.last(), "missing ClassProcs")
 end)
 test("a client without a required API stays off", function()
@@ -1401,13 +1403,13 @@ test("a client without a required API stays off", function()
     equal(state.dbr.available, false)
     equal(state.last(), "DBR: This client lacks RegisterStateDriver, which the buff reminders need. DBR stays off.")
 end)
-test("commands are one word, and anything else shows the usage", function()
+test("commands are one word (or show and a proc), and anything else shows the usage", function()
     local state = fixture()
     for _, text in ipairs({"nope", "unlock now", "debug_reminders"}) do
         state.clear()
         state.slash(text)
         equal(state.last(), "DBR: Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), "
-            .. "/dbr unlock, /dbr lock, /dbr reset, /dbr debug, or /dbr probe on|off.")
+            .. "/dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, or /dbr probe on|off.")
     end
     state.slash("")
     equal(state.opened, "id:" .. PAGE)
@@ -6947,6 +6949,38 @@ engineTest("proc cues: with engine 2, DBR registers its procs at the home priori
     contains(state.find("debug procs Nightfall"), "talent known")
 end)
 
+-- Dyre, 2026-12-04: "give me a /dbr show \"proc name\" command" for screenshots.
+engineTest("/dbr show <proc>: its arcs stay on screen, learned or not, until /dbr show", function()
+    local state = fixture({class = "WARLOCK", procEngine = true, known = {[NIGHTFALL_TALENT] = true}})
+    local name, rest = state.dbr.ParseCommand("  SHOW   Nightfall ")
+    equal(name, "show")
+    equal(rest, "nightfall", "the rest of the line, lower case")
+    local handle = state.dbr.ProcCuesHandle()
+    state.clear()
+    if type(handle.ShowSample) ~= "function" then
+        io.write("# Toolkit in ", TOOLKIT_DIR, " has no ShowSample: the command says what it needs\n")
+        state.slash("show nightfall")
+        equal(state.said("needs Dyre's Toolkit 2.24.0 or later"), true)
+        return
+    end
+    state.slash("show nightfall")
+    equal(handle.Sample(), "nightfall")
+    equal(state.said("Nightfall (Shadow Trance) is on screen. Type /dbr show to hide it; a fight hides it too."), true)
+    state.slash("show decim")
+    equal(handle.Sample(), "decimation", "part of the name; not learned yet still shows")
+    state.clear()
+    state.slash("show frost")
+    equal(handle.Sample(), "decimation", "no match: no change")
+    equal(state.said('No proc called "frost". Yours: Nightfall (Shadow Trance), Decimation.'), true)
+    state.slash("show")
+    equal(handle.Sample(), nil)
+    equal(state.said("Proc preview off."), true)
+    local mage = fixture({procEngine = true, known = {[INTELLECT] = true}})
+    mage.clear()
+    mage.slash("show nightfall")
+    equal(mage.said('No proc called "nightfall".'), true, "only your class's procs")
+end)
+
 engineTest("proc cues: a Dyre's Shields Up 1.4 claim at 10 loses to DBR's 20", function()
     local state = fixture({class = "WARLOCK", procEngine = true, known = {[NIGHTFALL_TALENT] = true},
         procClaims = {nightfall = "DyresShieldsUp"}})
@@ -6993,6 +7027,21 @@ engineTest("proc cues: Mongoose Bite has arcs and sound once the Hunter knows it
     early.usable["Mongoose Bite"] = {true, false}
     early.emit("SPELL_UPDATE_USABLE")
     equal(#early.played, 0, "silent")
+end)
+
+-- A CurseForge player asked for a Deadly Aspects overlay (Dyre, 2026-12-05).
+engineTest("proc cues: Deadly Aspects gives a Hunter Quick Shots and Quick Strikes arcs, sound off", function()
+    local state = fixture({class = "HUNTER", procEngine = true, known = {[19552] = true}})
+    local handle = state.dbr.ProcCuesHandle()
+    for _, key in ipairs({"quickshots", "quickstrikes"}) do
+        equal(state.toolkit.KindOwner("proc:" .. key), "DyresBuffReminders", key)
+        equal(handle.Known(key), true, key .. " with the talent")
+        equal(state.dbr.db.procCues.arc[key], true, key .. " arcs on")
+        equal(state.dbr.db.procCues.sound[key], false, key .. " sound off")
+        equal(type(cueRow(state, key, "arc")), "table", key .. " row")
+    end
+    local early = fixture({class = "HUNTER", procEngine = true, known = {}})
+    equal(early.dbr.ProcCuesHandle().Known("quickshots"), false, "no talent: no cue")
 end)
 
 engineTest("proc cues: the first run copies DSU 1.4's choices once; DBR's own Proc Chimes win where it had them", function()
@@ -7605,9 +7654,9 @@ local function hosted(host, variable)
     return "DYRE_" .. host:upper() .. "__" .. variable
 end
 
-sectionTest("sections: DBR registers reminders, chimes, and procs at ADDON_LOADED", function()
+sectionTest("sections: DBR registers reminders, chimes, procs, and the Drain Life flash at ADDON_LOADED", function()
     local state = fixture({class = "MAGE", known = {[INTELLECT] = true}})
-    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "chimes,procs,reminders")
+    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "chimes,drainLife,procs,reminders")
     -- An older toolkit: nothing registered, no error.
     state.toolkit.SETTINGS_SECTIONS_VERSION = nil
     equal(state.dbr.RegisterSettingsSections(), false)
@@ -8675,6 +8724,386 @@ test("chimes: the spoken text is repaired: one line, trimmed, at most 100 bytes,
     equal(db.chimes.speech.frostnova, nil)
     equal(db.chimes.speech.gone, nil, "only chime spells")
 end)
+
+-- The Drain Life flash (Dyre, 2026-12-06, from ShadowTech87 on CurseForge) ----------------
+-- Health and mana are secret in combat on Forever. These mocks return a secret
+-- from UnitHealthPercent and UnitPowerPercent (and from UnitHealth and
+-- UnitPower); only the test can read the curve's value behind it, so any
+-- comparison, math, or print of one in DBR raises an error. The step curves
+-- evaluate as the mock engine below: a point's value holds until the next point.
+do
+    name("Drain Life", 689, 699, 709, 7651, 11699, 11700, 27219, 27220)
+    name("Health Funnel", 755)
+    local DRAIN_LIFE, DRAIN_LIFE_6, HEALTH_FUNNEL = 689, 11700, 755
+    -- A rank Forever adds with a new ID: matched by name.
+    local DRAIN_LIFE_NEW = 1312345
+    name("Drain Life", DRAIN_LIFE_NEW)
+
+    -- The mock engine's curves; box.curves lists every curve made.
+    local function curveAPI(box)
+        local api = {}
+        function api.CreateCurve()
+            local curve = {points = {}}
+            function curve:SetType(kind) self.kind = kind end
+            function curve:AddPoint(x, y)
+                local last = self.points[#self.points]
+                equal(last == nil or x > last[1], true, "points in order of x")
+                self.points[#self.points + 1] = {x, y}
+            end
+            function curve:ClearPoints() self.points = {} end
+            function curve:GetPointCount() return #self.points end
+            function curve:Evaluate(x)
+                if #self.points == 0 then return 0 end
+                equal(self.kind, 1, "a step curve")
+                local value = self.points[1][2]
+                for _, point in ipairs(self.points) do
+                    if x >= point[1] then value = point[2] end
+                end
+                return value
+            end
+            box.curves[#box.curves + 1] = curve
+            return curve
+        end
+        return api
+    end
+    -- A secret whose value only the test can read (state.revealed).
+    local function hidden(state, value)
+        local wrapped = state.secret()
+        state.revealed[wrapped] = value
+        return wrapped
+    end
+    -- options.plain: Classic Era, no curve functions; health and mana are
+    -- numbers (state.hp of state.hpMax, state.mana of state.manaMax) unless
+    -- state.secretPlain. Without it, UnitHealth and UnitPower are secret, as
+    -- in combat on Forever.
+    local function warlock(options)
+        options = options or {}
+        local box = {curves = {}}
+        local state = fixture({class = "WARLOCK", known = options.known or {[DRAIN_LIFE] = true}, db = options.db,
+            beforeLogin = function(env)
+                env.Enum.LuaCurveType = not options.noCurveEnum and {Linear = 0, Step = 1, Cosine = 2, Cubic = 3}
+                    or nil
+                env.UnitHealthMax = function() return box.state.hpMax end
+                env.UnitHealth = function()
+                    local state = box.state
+                    if state.secretPlain or not options.plain then return state.secret() end
+                    return state.hp * state.hpMax
+                end
+                local comboPower, comboMax = env.UnitPower, env.UnitPowerMax
+                env.UnitPower = function(unit, power)
+                    if power ~= 0 then return comboPower(unit, power) end
+                    local state = box.state
+                    if state.secretPlain or not options.plain then return state.secret() end
+                    return state.mana * state.manaMax
+                end
+                env.UnitPowerMax = function(unit, power)
+                    if power == 0 then return box.state.manaMax end
+                    return comboMax(unit, power)
+                end
+                if options.plain then return end
+                env.C_CurveUtil = curveAPI(box)
+                env.UnitHealthPercent = function(unit, usePredicted, curve)
+                    local state = box.state
+                    equal(unit, "player")
+                    equal(usePredicted, false, "current health, not predicted")
+                    state.healthReads = (state.healthReads or 0) + 1
+                    return hidden(state, curve and curve:Evaluate(state.hp) or state.hp)
+                end
+                env.UnitPowerPercent = function(unit, power, unmodified, curve)
+                    local state = box.state
+                    equal(unit, "player")
+                    equal(power, 0, "mana")
+                    state.manaReads = (state.manaReads or 0) + 1
+                    return hidden(state, curve and curve:Evaluate(state.mana) or state.mana)
+                end
+            end})
+        box.state = state
+        state.curves, state.revealed = box.curves, {}
+        state.hp, state.hpMax, state.mana, state.manaMax = 1, 4000, 0.5, 3000
+        return state
+    end
+    -- The opacity the player sees: the widget's own (Opacity) times the
+    -- health gate times the mana gate; a secret alpha read only here.
+    local function parts(state)
+        local frame = state.env.DyresBuffRemindersDrainLife
+        local health = frame.children[1]
+        local mana = health.children[1]
+        return frame, health, mana
+    end
+    local function alphaOf(state, region)
+        local value = region.alpha
+        if value == nil then return 1 end
+        if state.env.issecretvalue(value) then return state.revealed[value] end
+        return value
+    end
+    local function seen(state)
+        local frame, health, mana = parts(state)
+        if not frame.shown then return 0 end
+        return alphaOf(state, health) * alphaOf(state, mana)
+    end
+    local function channel(state, id)
+        state.emit("UNIT_SPELLCAST_CHANNEL_START", "player", "channel-guid", id or DRAIN_LIFE)
+    end
+    local function stop(state, id)
+        state.emit("UNIT_SPELLCAST_CHANNEL_STOP", "player", "channel-guid", id or DRAIN_LIFE)
+    end
+    local function eventsFrame(state)
+        for _, frame in ipairs(state.frames) do
+            if frame.unitEvents.UNIT_SPELLCAST_CHANNEL_START then return frame end
+        end
+    end
+    local function setHealth(state, value)
+        state.hp = value
+        state.emit("UNIT_HEALTH", "player")
+    end
+    local function setMana(state, value)
+        state.mana = value
+        state.emit("UNIT_POWER_UPDATE", "player", "MANA")
+    end
+
+    test("Drain Life flash: shows only while you channel Drain Life with health at or above the setting", function()
+        local state = warlock()
+        state.hp, state.hpMax, state.mana, state.manaMax = 1, 4000, 0.5, 3000
+        local frame = parts(state)
+        equal(frame.shown, false, "hidden before a channel")
+        equal(state.dbr.db.drainLife.health, 100, "full health by default")
+        local events = eventsFrame(state)
+        equal(events.unitEvents.UNIT_HEALTH, nil, "no health events before a channel")
+        channel(state)
+        equal(frame.shown, true, "shown while channeling")
+        equal(seen(state), 1, "full health: the flash")
+        equal(events.unitEvents.UNIT_HEALTH, "player")
+        equal(events.unitEvents.UNIT_MAXHEALTH, "player")
+        equal(events.unitEvents.UNIT_POWER_UPDATE, "player")
+        setHealth(state, 0.95)
+        equal(seen(state), 0, "below full: none")
+        setHealth(state, 0.9995)
+        equal(seen(state), 1, "a float a hair under 1 still counts as full")
+        stop(state)
+        equal(frame.shown, false, "hidden at the end of the channel")
+        equal(events.unitEvents.UNIT_HEALTH, nil, "stops listening")
+        equal(events.unitEvents.UNIT_POWER_UPDATE, nil)
+        local reads = state.healthReads
+        setHealth(state, 1)
+        equal(state.healthReads, reads, "no reads after the channel")
+        -- Any rank, and a rank by name.
+        channel(state, DRAIN_LIFE_6)
+        equal(frame.shown, true, "rank 6")
+        stop(state, DRAIN_LIFE_6)
+        channel(state, DRAIN_LIFE_NEW)
+        equal(frame.shown, true, "a new ID named Drain Life")
+        stop(state, DRAIN_LIFE_NEW)
+        equal(frame.shown, false)
+    end)
+
+    test("Drain Life flash: the health setting rebuilds the step curve; secrets go only into SetAlpha", function()
+        local state = warlock()
+        state.hp, state.hpMax, state.mana, state.manaMax = 0.92, 4000, 0.5, 3000
+        state.settings.DBR_DRAIN_LIFE_HEALTH:SetValue(90)
+        equal(state.dbr.db.drainLife.health, 90)
+        local curve = state.curves[#state.curves - 1]
+        equal(curve.kind, 1, "Enum.LuaCurveType.Step")
+        equal(curve:GetPointCount(), 4)
+        channel(state)
+        equal(seen(state), 1, "92% is at or above 90%")
+        setHealth(state, 0.9)
+        equal(seen(state), 1, "exactly 90%")
+        setHealth(state, 0.88)
+        equal(seen(state), 0, "88% is below")
+        local _, health = parts(state)
+        equal(state.env.issecretvalue(health.alpha), true, "the health gate's alpha is the secret itself")
+        state.settings.DBR_DRAIN_LIFE_HEALTH:SetValue(50)
+        equal(seen(state), 1, "a new threshold applies at once")
+        -- /dbr debug names the settings, never the health or mana.
+        state.clear()
+        state.slash("debug")
+        contains(state.find("debug drainLife") or "", "health=50 lowMana=false mana=30 channeling=true")
+        -- Odd saved values are repaired.
+        local repaired = warlock({db = {drainLife = {health = 97, mana = "x", lowMana = 1, enabled = 0}}})
+        local saved = repaired.dbr.db.drainLife
+        equal(saved.health, 95)
+        equal(saved.mana, 30)
+        equal(saved.lowMana, false)
+        equal(saved.enabled, true)
+        -- Without Enum.LuaCurveType the step type is its number, 1.
+        local bare = warlock({noCurveEnum = true})
+        bare.hp, bare.hpMax, bare.mana, bare.manaMax = 1, 4000, 0.5, 3000
+        channel(bare)
+        equal(seen(bare), 1)
+    end)
+
+    test("Drain Life flash: Only when mana is low multiplies a mana gate, 1 at or below the setting", function()
+        local state = warlock()
+        state.hp, state.hpMax, state.mana, state.manaMax = 1, 4000, 0.6, 3000
+        channel(state)
+        local _, _, mana = parts(state)
+        equal(alphaOf(state, mana), 1, "off: the mana gate is open")
+        equal(state.manaReads, nil, "off: mana is not read")
+        state.settings.DBR_DRAIN_LIFE_LOW_MANA:SetValue(true)
+        equal(seen(state), 0, "60% mana is not low")
+        setMana(state, 0.3)
+        equal(seen(state), 1, "exactly 30%")
+        setMana(state, 0.1)
+        equal(seen(state), 1)
+        setHealth(state, 0.5)
+        equal(seen(state), 0, "low mana but not full health")
+        setHealth(state, 1)
+        state.settings.DBR_DRAIN_LIFE_MANA:SetValue(10)
+        equal(seen(state), 1, "10% at or below 10%")
+        setMana(state, 0.15)
+        equal(seen(state), 0)
+        state.settings.DBR_DRAIN_LIFE_LOW_MANA:SetValue(false)
+        equal(seen(state), 1, "off again")
+    end)
+
+    test("Drain Life flash: another channel, a secret spell ID, or the switch off shows nothing", function()
+        local state = warlock()
+        state.hp, state.hpMax, state.mana, state.manaMax = 1, 4000, 0.5, 3000
+        local frame = parts(state)
+        local events = eventsFrame(state)
+        channel(state, HEALTH_FUNNEL)
+        equal(frame.shown, false, "Health Funnel")
+        equal(events.unitEvents.UNIT_HEALTH, nil)
+        stop(state, HEALTH_FUNNEL)
+        channel(state, state.secret())
+        equal(frame.shown, false, "a secret spell ID")
+        equal(events.unitEvents.UNIT_HEALTH, nil)
+        state.emit("UNIT_SPELLCAST_CHANNEL_START", "pet", "guid", DRAIN_LIFE)
+        equal(frame.shown, false, "not the player")
+        state.settings.DBR_DRAIN_LIFE:SetValue(false)
+        channel(state)
+        equal(frame.shown, false, "switched off")
+        equal(events.unitEvents.UNIT_HEALTH, nil, "no events while off")
+        state.settings.DBR_DRAIN_LIFE:SetValue(true)
+        equal(frame.shown, true, "on again mid-channel")
+        state.settings.DBR_DRAIN_LIFE:SetValue(false)
+        equal(frame.shown, false, "off mid-channel")
+        equal(events.unitEvents.UNIT_HEALTH, nil)
+    end)
+
+    test("Drain Life flash: events only, no OnUpdate or timers; unlocked it is a sample to place", function()
+        local state = warlock()
+        state.hp, state.hpMax, state.mana, state.manaMax = 0.5, 4000, 0.5, 3000
+        local frame, health, mana = parts(state)
+        local timers = #state.timers
+        channel(state)
+        setHealth(state, 1)
+        setMana(state, 0.2)
+        stop(state)
+        equal(#state.timers, timers, "no C_Timer")
+        local glow = mana.children[2]
+        for _, region in ipairs({frame, health, mana, glow, eventsFrame(state)}) do
+            equal(region.scripts.OnUpdate, nil, "no OnUpdate")
+            equal(region.protected, nil, "not secure")
+        end
+        equal(frame.dyre.widgetKey, "drainLife", "a toolkit widget")
+        equal(frame.dyre.store, state.dbr.db.drainLife)
+        equal(frame.mouse, false, "click-through while locked")
+        state.toolkit.Unlock()
+        equal(frame.shown, true, "unlocked: a sample")
+        equal(frame.mouse, true, "takes the mouse to drag")
+        equal(seen(state), 1, "at full alpha whatever the health")
+        equal(glow.animation.playing, true, "the glow pulses")
+        state.toolkit.Lock()
+        equal(frame.shown, false)
+        equal(glow.animation.playing, false)
+        equal(frame.mouse, false)
+        -- Size: the toolkit's slider; the place saves in drainLife.
+        local size = state.settings.DYRE_DYRESBUFFREMINDERS_DRAINLIFE_SCALE
+        equal(size.name, "Drain Life flash: size")
+        size:SetValue(150)
+        equal(state.dbr.db.drainLife.scale, 150)
+        equal(frame:GetScale(), 1.5)
+    end)
+
+    test("Drain Life flash: Classic Era without curves compares readable numbers, never secret ones", function()
+        local state = warlock({plain = true})
+        equal(state.env.UnitHealthPercent, nil)
+        state.hp, state.hpMax, state.mana, state.manaMax = 1, 4000, 0.5, 3000
+        channel(state)
+        equal(seen(state), 1, "full")
+        setHealth(state, 0.95)
+        equal(seen(state), 0)
+        state.settings.DBR_DRAIN_LIFE_HEALTH:SetValue(95)
+        equal(seen(state), 1, "95% at 95%")
+        state.settings.DBR_DRAIN_LIFE_LOW_MANA:SetValue(true)
+        equal(seen(state), 0, "50% mana is not low")
+        setMana(state, 0.25)
+        equal(seen(state), 1)
+        -- Secret numbers: no comparison, no flash.
+        state.secretPlain = true
+        setHealth(state, 1)
+        equal(seen(state), 0, "unknown health: none")
+    end)
+
+    test("Drain Life flash settings: Warlock rows with defaults, greyed until Drain Life is known; none for a Mage", function()
+        local state = warlock({known = {}})
+        local master = state.row("DBR_DRAIN_LIFE")
+        equal(master.setting.name, "Enable")
+        equal(master.setting:GetValue(), true, "on by default")
+        equal(active(master), false, "greyed until Drain Life is known")
+        equal(state.row("DBR_DRAIN_LIFE_HEALTH").setting:GetValue(), 100)
+        equal(state.row("DBR_DRAIN_LIFE_HEALTH").setting.name, "Health at or above")
+        equal(state.row("DBR_DRAIN_LIFE_LOW_MANA").setting:GetValue(), false)
+        equal(state.row("DBR_DRAIN_LIFE_LOW_MANA").setting.name, "Only when mana is low")
+        equal(state.row("DBR_DRAIN_LIFE_MANA").setting:GetValue(), 30)
+        equal(state.row("DBR_DRAIN_LIFE_MANA").setting.name, "Mana at or below")
+        equal(active(state.row("DBR_DRAIN_LIFE_HEALTH")), false, "its rows too")
+        local known = warlock()
+        equal(active(known.row("DBR_DRAIN_LIFE")), true)
+        equal(active(known.row("DBR_DRAIN_LIFE_HEALTH")), true)
+        equal(active(known.row("DBR_DRAIN_LIFE_MANA")), false, "mana greyed until Only when mana is low")
+        known.settings.DBR_DRAIN_LIFE_LOW_MANA:SetValue(true)
+        equal(active(known.row("DBR_DRAIN_LIFE_MANA")), true)
+        known.settings.DBR_DRAIN_LIFE:SetValue(false)
+        equal(active(known.row("DBR_DRAIN_LIFE_MANA")), false, "the whole chain")
+        equal(active(known.row("DYRE_DYRESBUFFREMINDERS_DRAINLIFE_SCALE")), false, "the size too")
+        local headings = {}
+        for _, heading in ipairs(known.headings) do headings[#headings + 1] = heading.heading end
+        contains(table.concat(headings, ","), "Drain Life flash")
+        -- A Mage: no widget, no rows, no section.
+        local mage = fixture({class = "MAGE", known = {[INTELLECT] = true}})
+        equal(mage.env.DyresBuffRemindersDrainLife, nil)
+        equal(mage.row("DBR_DRAIN_LIFE"), nil)
+    end)
+
+    sectionTest("Drain Life flash settings: Warlock Tools Forever shows them, on its names, master and rest", function()
+        local state = warlock()
+        if (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then
+            equal(hostSection(state, "WarlockToolsForever", "drainLife"), "link", "before sections 2")
+            return
+        end
+        equal(hostSection(state, "WarlockToolsForever", "drainLife"), "rows")
+        local host = state.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE")]
+        equal(type(host), "table")
+        equal(type(state.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE_HEALTH")]), "table")
+        equal(type(state.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE_LOW_MANA")]), "table")
+        equal(type(state.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE_MANA")]), "table")
+        equal(type(state.settings[hosted("WarlockToolsForever", "DYRE_DYRESBUFFREMINDERS_DRAINLIFE_SCALE")]),
+            "table", "its size")
+        host:SetValue(false)
+        equal(state.dbr.db.drainLife.enabled, false, "the host's switch is DBR's")
+        equal(state.settings.DBR_DRAIN_LIFE:GetValue(), false)
+        state.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE_HEALTH")]:SetValue(80)
+        equal(state.dbr.db.drainLife.health, 80)
+        -- A Mage host page: the link.
+        local mage = fixture({class = "MAGE", known = {[INTELLECT] = true}})
+        equal(hostSection(mage, "MageToolsForever", "drainLife"), "link")
+        if (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 3 then return end
+        local parted = warlock()
+        equal(hostPart(parted, "WarlockToolsForever", "drainLife", "master"), "rows")
+        local top = parted.row(hosted("WarlockToolsForever", "DBR_DRAIN_LIFE"))
+        equal(top.setting.name, "Drain Life flash", "named on a top page")
+        equal(parted.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE_HEALTH")], nil, "only the switch")
+        local other = warlock()
+        equal(hostPart(other, "WarlockToolsForever", "drainLife", "rest"), "rows")
+        equal(other.settings[hosted("WarlockToolsForever", "DBR_DRAIN_LIFE")], nil, "no switch on the sub-page")
+        local health = other.row(hosted("WarlockToolsForever", "DBR_DRAIN_LIFE_HEALTH"))
+        contains(table.concat(health.watched or {}, ","), hosted("WarlockToolsForever", "DBR_DRAIN_LIFE"))
+        other.settings.DBR_DRAIN_LIFE:SetValue(false)
+        equal(active(health), false, "greyed while the switch is off")
+    end)
+end
 
 for index, entry in ipairs(tests) do
     local ok, message = xpcall(entry.body, debug.traceback)

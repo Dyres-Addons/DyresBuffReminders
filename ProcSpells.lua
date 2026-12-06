@@ -146,6 +146,21 @@ DBR.PROC_CUES = {
     {key = "mongoosebite", label = "Mongoose Bite", class = "HUNTER", usable = 1495, color = {0.55, 0.9, 0.3},
         sound = "talent",
         tooltip = "After your target dodges; dimmed while you lack the mana."},
+    -- Deadly Aspects (1.20.0; a player on CurseForge asked for it, Dyre,
+    -- 2026-12-05: "go with green"). A Forever Beast Mastery talent on the
+    -- ID of Classic's Improved Aspect of the Hawk (19552, every rank; Wowhead
+    -- Forever spell=19552). warcraft.wiki.gg's Deadly_Aspects: Auto Shot with
+    -- Aspect of the Hawk gives Quick Shots (ranged attack speed +30%, 12 s);
+    -- melee swings with Aspect of the Beast give Quick Strikes (melee +30%,
+    -- 12 s). Quick Shots is Classic's 6150; no source gives Quick Strikes'
+    -- ID, so it shows after the engine reads it once out of combat, as
+    -- Decimation. It can proc every few shots: the sound starts off.
+    {key = "quickshots", label = "Quick Shots (Deadly Aspects)", buff = "Quick Shots", class = "HUNTER",
+        talents = {19552}, ids = {6150}, color = {0.2, 0.9, 0.45}, sound = "powerup", soundOn = false,
+        tooltip = "Your ranged attacks are 30% faster."},
+    {key = "quickstrikes", label = "Quick Strikes (Deadly Aspects)", buff = "Quick Strikes", class = "HUNTER",
+        talents = {19552}, ids = {}, color = {0.2, 0.9, 0.45}, sound = "powerup", soundOn = false,
+        tooltip = "Your melee attacks are 30% faster."},
 }
 
 -- Cast chimes (author, 1.4.0: "a sound when Travel Form, Pact of Cheeta and

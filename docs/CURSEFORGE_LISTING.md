@@ -28,16 +28,23 @@ Your class buffs in view and one click to cast, with a glow when one drops, even
 
 ## Screenshots
 
-Upload the PNG files in the project's Images (Media) tab, each with its title
-and caption. CurseForge's support pages state no format for these images
-(only the logo must be a PNG), so use the PNGs. A file that starts with `../` is in another
-Dyre's AddOn's folder, next to this one under `src`.
+Upload the files in the project's Images (Media) tab, in this order, each with
+its title and caption. Each image must be under 2 MB; a PNG over that is saved
+as a JPG. A file that starts with `../` is in another Dyre's AddOn's folder,
+next to this one under `src`.
 
 | File | Title | Caption |
 | --- | --- | --- |
 | artwork/screenshots/demon-armor-reminder.png | Buff reminders | When a buff you keep up drops, its icon glows so you can't miss it. Click it to cast the buff again, here a Warlock's Demon Armor. |
 | artwork/screenshots/righteous-fury-reminder.jpg | Righteous Fury | A Paladin who tanks gets a Righteous Fury reminder. Hover it to see who's missing it, and click it to cast it. |
 | artwork/screenshots/righteous-fury-warning.jpg | Not the tank | In a group where you aren't the tank, a message on screen tells you Righteous Fury is on, so you can turn it off before you pull mobs off the tank. |
+| artwork/screenshots/forever-hunter-aspect-bar.png | Aspect bar | The aspect bar has a button for each aspect you know, and the one that's up has a gold border. Next to your unit frame, the Consumables bar counts your arrows. |
+| artwork/screenshots/forever-hunter-aspect-reminder.png | No aspect up | With no aspect up, the Aspect reminder glows above the aspect bar. Hover it to see what a click casts, here Aspect of the Hawk. |
+| artwork/screenshots/forever-hunter-aspect-reminder-combat.jpg | Also in combat | Start a fight with no aspect up and the Aspect reminder is there with its red border, so one click fixes it. |
+| artwork/screenshots/forever-hunter-pet-reminder.png | Pet down | When your pet dies, the Pet reminder shows, also in combat. Click it to revive your pet, or to call it when it's dismissed.
+| artwork/screenshots/druid-clearcasting-arcs.png | Proc arcs | When a proc fires, an arc shows on each side of your character, in that proc's color. Here a Druid's Clearcasting, so your next spell or ability is free. |
+| artwork/screenshots/druid-natures-grace-arcs.png | Every proc its own color | Nature's Grace has green arcs. Each proc has its own arc and sound switches under Procs, and some, like this one, start off. |
+| artwork/screenshots/mage-missile-barrage-arcs.jpg | Missile Barrage | A Mage's Missile Barrage gets light blue arcs and a sound, so you know to cast Arcane Missiles now. |
 
 ## Description
 
@@ -62,12 +69,13 @@ Over time I added the other things I wanted on every character: ammo and reagent
 ### Which buffs
 - Druids get Mark of the Wild, also for the group, and Thorns. In a group with a tank, Thorns watches the tank, and a click casts it on them.
 - Hunters get an **Aspect reminder** that only shows up when something's wrong: no aspect, or Cheetah or Pack up in a fight. One click puts your last combat aspect back up.
-- Hunters also get an **aspect bar** that swaps aspects in one click. It can be a row or a column, and the aspect that's up has a gold border. A Pet reminder calls or revives your pet.
+- Hunters also get an **aspect bar** that swaps aspects in one click. It can be a row or a column, and the aspect that's up has a gold border. Set its Show to **When missing** and it hides while you have an aspect up, then shows for every fight. Thanks to Neoila on CurseForge for the idea. A Pet reminder calls or revives your pet.
 - Mages get Arcane Intellect, also for group members who use mana, and their armor. Dampen and Amplify Magic are there too, off at first.
 - Paladins get Righteous Fury when they tank, and a message on screen if it's on when they don't. A **seal timer** counts down your seal, also in combat. With no seal in a fight, your last seal pulses, and a click casts it.
 - Priests get Power Word: Fortitude, also for the group, and Inner Fire. Divine Spirit and Shadow Protection are options.
 - Warlocks get Demon Armor, and Demon Skin counts. When you have no demon out, a **demon bar** shows a button for each demon you know, so one click summons the one you want. It can be a row or a column.
 - Warlocks with the talents also get **Soul Link** and **Demonic Sacrifice** reminders. With a demon out, you see both: pick one and the other goes away. With Demonic Pact, the demon bar also shows after a sacrifice, and the demon you sacrificed is marked red, because summoning it again ends the effect. Thanks to hiddenlol on CurseForge for the idea.
+- Warlocks with an Imp get a **Fire Shield** reminder that works like the Druid's Thorns. In a group with a tank, it watches the tank, and a click has your Imp cast Fire Shield on them. Solo, it watches you. It shows only while your Imp is out and knows Fire Shield, and your Imp always casts its highest rank.
 - Warriors get Battle Shout, which shows only when it's missing or in its last minute.
 - Hunters and Warlocks get a message on screen while the pet's taunt is on autocast in a group where they're not the tank. With Dyre's Threat and Combat Tools installed, that AddOn gives the warning instead, so you never see it twice.
 
@@ -83,12 +91,13 @@ Every rank counts, and only buffs you know show up. Rogues and Shamans don't hav
 A **Consumables bar** counts them, also in combat. When you're low, the count turns red and pulses, and you set the number for each one.
 - Hunters, Warriors, and Rogues with a bow, gun, or crossbow see their ammo. With none equipped, the bar tells you to equip the ammo in your bags.
 - Druids see Rebirth's seeds and Gift of the Wild's berries. Mages see Arcane Powder. Warlocks see Infernal Stones and Demonic Figurines. Each one is there once you know its spell.
+- Turn on **Only when low** and an icon shows only once you're down to its warning number, so a full stack of Arcane Powder doesn't sit on your screen all day. Thanks to spacedogscrym and Neoila on CurseForge for asking.
 
 ### Cooldown chimes
 A sound plays just before your chosen spells are ready again, for every class and also in combat. Every rank counts, which the Cooldown Manager on Forever can't do. Each spell has its own switch and sound, and you choose how early the chime plays. Mages can add an Ice Lance chime. Text to Speech can say "Blink ready", or any words you type for each chime, like "Lance". Thanks to FlagsForEveryoneBeFairNow on CurseForge for both ideas. The sounds come from Dyre's Sounds.
 
 ### Procs
-While a proc is up, an arc shows on each side of your character, and a sound plays the moment it appears, also in combat. That covers Missile Barrage, Fingers of Frost, Nightfall, Decimation, Clearcasting, Nature's Grace, and Flurry, plus a Warrior's Overpower and Revenge and a Hunter's Mongoose Bite while they're usable.
+While a proc is up, an arc shows on each side of your character, and a sound plays the moment it appears, also in combat. That covers Missile Barrage, Fingers of Frost, Nightfall, Decimation, Clearcasting, Nature's Grace, Flurry, and a Hunter's Deadly Aspects (Quick Shots and Quick Strikes), plus a Warrior's Overpower and Revenge and a Hunter's Mongoose Bite while they're usable.
 
 Every proc of your class is listed and greyed out until you learn its talent. Each one has its own arc and sound switches, and one switch turns them all off. The arcs need Dyre's Toolkit 2.12 or later. With an older one, you get the sounds only.
 
