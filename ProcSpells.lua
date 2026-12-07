@@ -20,7 +20,9 @@ local addonName, DBR = ...
 -- (Overpower after a dodge, Revenge after a block, dodge, or parry; author:
 -- "Warrior is missing ... Overpower and Revenge procs"; Hunter Mongoose Bite
 -- after a dodge, Dyre, 2026-11-24: "Mongoose Bite is like Overpower/Revenge
--- ... We should add that to DBR"). Its Classic rank 1
+-- ... We should add that to DBR"; Rogue Riposte after you parry, Dyre,
+-- 2026-12-06: "Riposte works exactly the same as the others"; Hunter
+-- Counterattack after you parry, Dyre, 2026-12-06: "do 1 and 2"). Its Classic rank 1
 -- ID; asked for by name, so your highest rank counts. C_Spell.IsSpellUsable
 -- is readable in combat (found in client with /dbr probe), so DBR plays the
 -- sound itself when the ability turns usable, any sound Dyre's Sounds has.
@@ -34,18 +36,18 @@ DBR.PROC_SOUNDS = {
     },
     -- Arcane Concentration (talent).
     MAGE = {
-        {key = "mageclearcasting", label = "Clearcasting (Arcane Concentration)", buff = "Clearcasting",
+        {key = "mageclearcasting", label = "Clearcasting", buff = "Clearcasting",
             spells = {12536}, on = false},
     },
     -- Omen of Clarity, and Nature's Grace (talent): your next spell casts faster.
     DRUID = {
-        {key = "druidclearcasting", label = "Clearcasting (Omen of Clarity)", buff = "Clearcasting",
+        {key = "druidclearcasting", label = "Clearcasting", buff = "Clearcasting",
             spells = {16870}, on = false},
         {key = "naturesgrace", label = "Nature's Grace", buff = "Nature's Grace", spells = {16886}, on = true},
     },
     -- Elemental Focus (talent).
     SHAMAN = {
-        {key = "shamanclearcasting", label = "Clearcasting (Elemental Focus)", buff = "Clearcasting",
+        {key = "shamanclearcasting", label = "Clearcasting", buff = "Clearcasting",
             spells = {16246}, on = false},
     },
     -- Flurry (talent): one buff ID per rank.
@@ -58,6 +60,13 @@ DBR.PROC_SOUNDS = {
     -- Mongoose Bite (trained, not a talent): usable after your target dodges.
     HUNTER = {
         {key = "mongoosebite", label = "Mongoose Bite", reactive = 1495, on = true, sound = "talent"},
+        -- Counterattack (talent, 19306): usable after you parry.
+        {key = "counterattack", label = "Counterattack", reactive = 19306, on = true, sound = "talent"},
+    },
+    -- Riposte (talent; Wowhead Forever spell=14251, 10 energy, 6 s cooldown):
+    -- usable after you parry.
+    ROGUE = {
+        {key = "riposte", label = "Riposte", reactive = 14251, on = true, sound = "talent"},
     },
 }
 
@@ -87,8 +96,12 @@ DBR.PROC_SOUNDS = {
 -- Clarity 16864, a trained passive on Forever) and Shaman (Elemental Focus
 -- 16164) Clearcastings, Overpower and Revenge (usable, rank 1 IDs), and
 -- Mongoose Bite (1.13.4, usable 1495, as Overpower: no talents, so the engine
--- shows it once you know the spell itself). DBR's own
--- Proc Chimes before 1.13.0 (sound only by default, arcOn = false; Dyre's
+-- shows it once you know the spell itself), and Riposte (1.21.0, usable
+-- 14251, the same way: the engine shows it once you know the spell), and
+-- Counterattack (1.21.0, usable 19306, the same). DBR's own
+-- Proc Chimes before 1.13.0 (sound only by default, arcOn = false, until
+-- 1.21.0: Mage Clearcasting has its own purple and Nature's Grace its Nature
+-- look, so their arcs start on, Dyre, 2026-12-06; Flurry stays sound only; Dyre's
 -- defaults kept: Mage Clearcasting off, the game plays a sound for it; Flurry
 -- off; Nature's Grace on): Arcane Concentration (Classic ranks 11213,
 -- 12574-12577; TalentsForeverBook names 11213 on Forever), Nature's Grace
@@ -101,10 +114,49 @@ DBR.MISSILE_BARRAGE_TOOLTIP = "\n\nA macro that catches it, also during a cast:\
 -- One art for every proc for now: white lightning the engine tints with each
 -- proc's color, made by scripts/make_arcane_arcs.py to the engine's geometry
 -- (Dyre's own art, from DSU 1.4). New texture files need a full client restart.
+-- The arcs' region at 100% arc size (1.21.0; Dyre, 2026-12-06: "50% taller,
+-- 10% wider", with more pixels): 256 x 512 textures, the ring center 16
+-- texels in from the flat side and halfway up, at 178/236 units per texel
+-- (scripts/make_arcane_arcs.py). Dyre's Toolkit 2.25.0 reads width,
+-- height, and inset from each art; an older toolkit draws them at its own
+-- square size, squeezed.
+local ARC_UNIT = 178 / 236
+DBR.PROC_ARC_SIZE = {width = 256 * ARC_UNIT, height = 512 * ARC_UNIT, inset = 16 * ARC_UNIT}
 DBR.PROC_ART = {
     right = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ArcaneArc",
     left = "Interface\\AddOns\\" .. addonName .. "\\Textures\\ArcaneArcLeft",
     tint = true,
+    width = DBR.PROC_ARC_SIZE.width, height = DBR.PROC_ARC_SIZE.height, inset = DBR.PROC_ARC_SIZE.inset,
+}
+-- Looks (1.21.0; Dyre, 2026-12-06, after invalidcommand on CurseForge could
+-- not tell Clearcasting from Missile Barrage: "a more clearly 'frost arc'
+-- ..., 'fire arc' ..., 'arcane arc' (electricity like we have is good),
+-- maybe a 'shadow arc' ..., and then let people set colors for the arcane
+-- arc"). Dyre's Toolkit 2.25.0 (proc engine 3) gives each proc a Look and a
+-- Color row; an older toolkit ignores looks and draws PROC_ART. Arcane is
+-- PROC_ART, tinted; Fire, Frost, and Shadow keep their own colors
+-- (scripts/make_element_arcs.py). Steel (Dyre, 2026-12-06: "a new style for
+-- physical melee effects ... a sharp steel blade crescent"; "tinted, all
+-- three on Steel") is a steel blade, gray, so it takes a color too: the
+-- default for Overpower, Revenge, Mongoose Bite, Counterattack, Riposte (in
+-- plain steel's color), and Quick Strikes, the melee half of Deadly Aspects. Nature (Dyre, 2026-12-06: "intertwined vines with lush
+-- leaves"; "use this for druid clearcasting", then "use Nature for Nature's
+-- Grace too") keeps its own greens. A proc's
+-- `look` is its
+-- default; without one, Arcane.
+local function Look(key, label, file, tint)
+    local path = "Interface\\AddOns\\" .. addonName .. "\\Textures\\" .. file
+    local size = DBR.PROC_ARC_SIZE
+    return {key = key, label = label, right = path, left = path .. "Left", tint = tint,
+        width = size.width, height = size.height, inset = size.inset}
+end
+DBR.PROC_LOOKS = {
+    Look("arcane", "Arcane", "ArcaneArc", true),
+    Look("fire", "Fire", "FireArc", false),
+    Look("frost", "Frost", "FrostArc", false),
+    Look("shadow", "Shadow", "ShadowArc", false),
+    Look("steel", "Steel", "SteelArc", true),
+    Look("nature", "Nature", "NatureArc", false),
 }
 DBR.PROC_CUES = {
     {key = "missilebarrage", label = "Missile Barrage", buff = "Missile Barrage", class = "MAGE",
@@ -112,40 +164,46 @@ DBR.PROC_CUES = {
         macroTooltip = true},
     {key = "fingersoffrost", label = "Fingers of Frost", buff = "Fingers of Frost", class = "MAGE",
         talents = {400647}, ids = {400670, 44544}, color = {0.7, 0.95, 1}, sound = "frostyicespell1",
-        stacks = 2,
+        stacks = 2, look = "frost",
         tooltip = "\n\nWith two charges up, both arcs show; when you use one, the right arc goes."},
-    {key = "mageclearcasting", label = "Clearcasting (Arcane Concentration)", buff = "Clearcasting",
-        class = "MAGE", talents = {11213, 12574, 12575, 12576, 12577}, ids = {12536}, color = {0.75, 0.85, 1},
-        sound = "magical", soundOn = false, arcOn = false,
-        tooltip = "Your next damage spell costs no mana."},
-    {key = "nightfall", label = "Nightfall (Shadow Trance)", buff = "Shadow Trance", class = "WARLOCK",
+    {key = "mageclearcasting", label = "Clearcasting", buff = "Clearcasting",
+        class = "MAGE", talents = {11213, 12574, 12575, 12576, 12577}, ids = {12536}, color = {0.75, 0.45, 1},
+        sound = "magical", soundOn = false,
+        tooltip = "Arcane Concentration: your next damage spell costs no mana."},
+    {key = "nightfall", label = "Nightfall", buff = "Shadow Trance", class = "WARLOCK",
         talents = {18094, 18095}, ids = {17941}, color = {0.35, 0.95, 0.35}, sound = "impspell", soundOn = false,
-        tooltip = "Shadow Trance: your next Shadow Bolt is instant."},
+        look = "shadow", tooltip = "Nightfall gives you Shadow Trance: your next Shadow Bolt is instant."},
     {key = "decimation", label = "Decimation", buff = "Decimation", class = "WARLOCK",
-        talents = {440870}, ids = {}, color = {1, 0.45, 0.1}, sound = "powerup",
+        talents = {440870}, ids = {}, color = {1, 0.45, 0.1}, sound = "powerup", look = "fire",
         tooltip = "Soul Fire casts faster and costs no Soul Shard for 10 seconds."},
-    {key = "druidclearcasting", label = "Clearcasting (Omen of Clarity)", buff = "Clearcasting", class = "DRUID",
+    {key = "druidclearcasting", label = "Clearcasting", buff = "Clearcasting", class = "DRUID",
         talents = {16864}, ids = {16870}, color = {0.85, 0.95, 1}, sound = "magical", soundOn = false,
-        tooltip = "Your next damage or healing spell or offensive ability costs nothing."},
+        look = "nature", tooltip = "Omen of Clarity: your next damage or healing spell or offensive ability costs nothing."},
     {key = "naturesgrace", label = "Nature's Grace", buff = "Nature's Grace", class = "DRUID",
-        talents = {16880}, ids = {16886}, color = {0.4, 1, 0.5}, sound = "magical", arcOn = false,
-        tooltip = "Your next spell casts faster."},
-    {key = "shamanclearcasting", label = "Clearcasting (Elemental Focus)", buff = "Clearcasting",
+        talents = {16880}, ids = {16886}, color = {0.4, 1, 0.5}, sound = "magical",
+        look = "nature", tooltip = "Your next spell casts faster."},
+    {key = "shamanclearcasting", label = "Clearcasting", buff = "Clearcasting",
         class = "SHAMAN", talents = {16164}, ids = {16246}, color = {0.3, 0.6, 1}, sound = "magical",
-        soundOn = false, tooltip = "Your next damage spell costs no mana."},
+        soundOn = false, tooltip = "Elemental Focus: your next damage spell costs no mana."},
     {key = "flurry", label = "Flurry", buff = "Flurry", class = "WARRIOR",
         talents = {12319, 12971, 12972, 12973, 12974}, ids = {12966, 12967, 12968, 12969, 12970},
-        color = {1, 0.6, 0.3}, sound = "magical", soundOn = false, arcOn = false,
+        color = {1, 0.6, 0.3}, sound = "magical", soundOn = false, arcOn = false, look = "fire",
         tooltip = "Your next three swings are faster."},
     {key = "overpower", label = "Overpower", class = "WARRIOR", usable = 7384, color = {1, 0.35, 0.2},
-        sound = "talent",
+        sound = "talent", look = "steel",
         tooltip = "After your target dodges; dimmed while you lack the rage."},
     {key = "revenge", label = "Revenge", class = "WARRIOR", usable = 6572, color = {1, 0.8, 0.25},
-        sound = "magical",
+        sound = "magical", look = "steel",
         tooltip = "After you block, dodge, or parry; dimmed while you lack the rage."},
     {key = "mongoosebite", label = "Mongoose Bite", class = "HUNTER", usable = 1495, color = {0.55, 0.9, 0.3},
-        sound = "talent",
+        sound = "talent", look = "steel",
         tooltip = "After your target dodges; dimmed while you lack the mana."},
+    {key = "counterattack", label = "Counterattack", class = "HUNTER", usable = 19306, color = {0.3, 0.85, 0.8},
+        sound = "talent", look = "steel",
+        tooltip = "After you parry; dimmed while you lack the mana."},
+    {key = "riposte", label = "Riposte", class = "ROGUE", usable = 14251, color = {0.85, 0.9, 1},
+        sound = "talent", look = "steel",
+        tooltip = "After you parry; dimmed while you lack the energy."},
     -- Deadly Aspects (1.20.0; a player on CurseForge asked for it, Dyre,
     -- 2026-12-05: "go with green"). A Forever Beast Mastery talent on the
     -- ID of Classic's Improved Aspect of the Hawk (19552, every rank; Wowhead
@@ -155,12 +213,12 @@ DBR.PROC_CUES = {
     -- 12 s). Quick Shots is Classic's 6150; no source gives Quick Strikes'
     -- ID, so it shows after the engine reads it once out of combat, as
     -- Decimation. It can proc every few shots: the sound starts off.
-    {key = "quickshots", label = "Quick Shots (Deadly Aspects)", buff = "Quick Shots", class = "HUNTER",
+    {key = "quickshots", label = "Quick Shots", buff = "Quick Shots", class = "HUNTER",
         talents = {19552}, ids = {6150}, color = {0.2, 0.9, 0.45}, sound = "powerup", soundOn = false,
-        tooltip = "Your ranged attacks are 30% faster."},
-    {key = "quickstrikes", label = "Quick Strikes (Deadly Aspects)", buff = "Quick Strikes", class = "HUNTER",
+        tooltip = "Deadly Aspects: your ranged attacks are 30% faster."},
+    {key = "quickstrikes", label = "Quick Strikes", buff = "Quick Strikes", class = "HUNTER",
         talents = {19552}, ids = {}, color = {0.2, 0.9, 0.45}, sound = "powerup", soundOn = false,
-        tooltip = "Your melee attacks are 30% faster."},
+        look = "steel", tooltip = "Deadly Aspects: your melee attacks are 30% faster."},
 }
 
 -- Cast chimes (author, 1.4.0: "a sound when Travel Form, Pact of Cheeta and

@@ -74,7 +74,8 @@ local HAS_PROC_ENGINE = (function()
     if not procs then
         return false
     end
-    local found = procs:read("*a"):find("PROC_ENGINE_VERSION = 2", 1, true) ~= nil
+    local version = procs:read("*a"):match("PROC_ENGINE_VERSION = (%d+)")
+    local found = version ~= nil and tonumber(version) >= 2
     procs:close()
     for _, path in ipairs(TOOLKIT_ENGINE_FILES) do
         local file = io.open(TOOLKIT_DIR .. path, "rb")
@@ -207,6 +208,7 @@ name("Intercept", 20252)
 name("Whirlwind", 1680)
 name("Intervene", 3411)
 name("Riposte", 14251)
+name("Counterattack", 19306)
 local BLINK, FROST_NOVA, FROST_NOVA_4, COLD_SNAP, FIREBALL = 1953, 122, 10230, 12472, 133
 local KICK_2, SPRINT, PREPARATION = 1767, 2983, 14185
 local SIBLING_SOUNDS = "../DyresSounds"
@@ -3337,9 +3339,6 @@ test("Hunter: Mongoose Bite sounds when it turns usable, as Overpower; on by def
     state.usable["Mongoose Bite"] = {true, false}
     state.emit("SPELL_UPDATE_USABLE")
     equal(#state.played, 2, "switched off: silent")
-    for _, entry in ipairs(state.dbr.ClassProcs("HUNTER")) do
-        equal(entry.key == "counterattack", false, "Counterattack is not a cue")
-    end
 end)
 test("Warrior: the reactive sounds are in Procs, each with its switch and any sound", function()
     local state = fixture({class = "WARRIOR", known = {[7384] = true, [6572] = true}})
@@ -5710,7 +5709,7 @@ test("procs: the settings page has a Procs section, one row per proc, aura sound
     equal(grace.menuFilter, "aura", "only sounds the game can play for a buff")
     equal(grace.parentInitializer, switch)
     equal(grace.data.cbLabel, "Nature's Grace")
-    equal(state.row("DBR_PROC_DRUIDCLEARCASTING").data.cbLabel, "Clearcasting (Omen of Clarity)")
+    equal(state.row("DBR_PROC_DRUIDCLEARCASTING").data.cbLabel, "Clearcasting")
     local found = false
     for _, filter in ipairs(state.choicesFilters) do found = found or filter == "aura" end
     equal(found, true, "the choices are the aura sounds")
@@ -6965,13 +6964,26 @@ engineTest("/dbr show <proc>: its arcs stay on screen, learned or not, until /db
     end
     state.slash("show nightfall")
     equal(handle.Sample(), "nightfall")
-    equal(state.said("Nightfall (Shadow Trance) is on screen. Type /dbr show to hide it; a fight hides it too."), true)
+    equal(state.said("Nightfall is on screen. Type /dbr show to hide it; a fight hides it too."), true)
     state.slash("show decim")
     equal(handle.Sample(), "decimation", "part of the name; not learned yet still shows")
     state.clear()
-    state.slash("show frost")
+    state.slash("show nope")
     equal(handle.Sample(), "decimation", "no match: no change")
-    equal(state.said('No proc called "frost". Yours: Nightfall (Shadow Trance), Decimation.'), true)
+    equal(state.said('No proc called "nope". Yours: Nightfall, Decimation.'), true)
+    -- 1.21.0 (Dyre, 2026-12-06: "make dbr show work even if I don't have a
+    -- fire-proc spell"): a look's name shows that look.
+    if type(handle.ShowLook) == "function" then
+        equal(state.said("Looks: Arcane, Fire, Frost, Shadow, Steel, Nature."), true, "the looks are named")
+        state.clear()
+        state.slash("show fire")
+        equal(handle.Sample(), "look:fire", "no fire proc on a Warlock: the Fire look")
+        equal(state.said("The Fire look is on screen. Type /dbr show to hide it; a fight hides it too."), true)
+        state.slash("show arc")
+        equal(handle.Sample(), "look:arcane", "the start of a look's name")
+        state.slash("show decim")
+        equal(handle.Sample(), "decimation", "a proc's name comes first")
+    end
     state.slash("show")
     equal(handle.Sample(), nil)
     equal(state.said("Proc preview off."), true)
@@ -6979,6 +6991,66 @@ engineTest("/dbr show <proc>: its arcs stay on screen, learned or not, until /db
     mage.clear()
     mage.slash("show nightfall")
     equal(mage.said('No proc called "nightfall".'), true, "only your class's procs")
+end)
+
+-- 1.21.0 (Dyre, 2026-12-06, after invalidcommand on CurseForge could not tell
+-- Clearcasting from Missile Barrage): the looks, a default per proc, and a
+-- color for the gray ones (Arcane, and Steel for the melee procs).
+test("proc looks: each look's two textures ship, 256 x 512, 32-bit, top-left origin", function()
+    local state = fixture()
+    local keys = {}
+    for _, look in ipairs(state.dbr.PROC_LOOKS) do
+        keys[#keys + 1] = look.key .. (look.tint and "+tint" or "")
+        for _, side in ipairs({"right", "left"}) do
+            equal(look[side]:find("Interface\\AddOns\\DyresBuffReminders\\Textures\\", 1, true), 1, look[side])
+            local path = "Textures/" .. look[side]:match("[^\\]+$") .. ".tga"
+            local file = assert(io.open(path, "rb"), path)
+            local header = file:read(18)
+            file:close()
+            equal(header:byte(3), 2, path .. ": uncompressed true color")
+            equal(header:byte(13) + 256 * header:byte(14), 256, path)
+            equal(header:byte(15) + 256 * header:byte(16), 512, path .. ": 256 x 512 (1.21.0)")
+            equal(header:byte(17), 32, path)
+            equal(header:byte(18), 0x28, path .. ": top-left origin, 8 alpha bits")
+        end
+    end
+    equal(table.concat(keys, ","), "arcane+tint,fire,frost,shadow,steel+tint,nature", "Arcane and Steel take a color")
+    equal(state.dbr.PROC_LOOKS[1].right, state.dbr.PROC_ART.right, "Arcane is the art DBR always had")
+    local defaults = {}
+    for _, proc in ipairs(state.dbr.PROC_CUES) do
+        if proc.look then
+            defaults[#defaults + 1] = proc.key .. "=" .. proc.look
+        end
+    end
+    equal(table.concat(defaults, ","),
+        "fingersoffrost=frost,nightfall=shadow,decimation=fire,druidclearcasting=nature,naturesgrace=nature,"
+            .. "flurry=fire,"
+            .. "overpower=steel,revenge=steel,"
+            .. "mongoosebite=steel,counterattack=steel,riposte=steel,quickstrikes=steel")
+end)
+
+engineTest("proc looks: with engine 3, a Look and a Color row; Arcane takes a color, Shadow does not", function()
+    local state = fixture({class = "WARLOCK", procEngine = true, known = {[NIGHTFALL_TALENT] = true}})
+    local handle = state.dbr.ProcCuesHandle()
+    if type(handle.Looks) ~= "function" then
+        io.write("# Toolkit in ", TOOLKIT_DIR, " has no looks (engine 3): DBR draws its Arcane art as before\n")
+        return
+    end
+    equal(#handle.Looks(), 6)
+    -- 256 x 512 art at 178/236 units per texel: 1.5 times as tall, 1.1 times as far out.
+    local frame = handle.Frame()
+    equal(math.floor(frame.dyre.contentHeight + 0.5), 386, "the arcs' height")
+    equal(math.floor(frame.dyre.contentWidth + 0.5), 362, "both arcs, the ring center between them")
+    equal(handle.Look("nightfall"), "shadow", "Nightfall's default")
+    equal(handle.Tinted("nightfall"), false)
+    local look, color = cueRow(state, "nightfall", "look"), cueRow(state, "nightfall", "color")
+    equal(type(look), "table", "a Look row")
+    equal(type(color), "table", "a Color row")
+    state.settings.DYRE_DYRESBUFFREMINDERS_PROC_NIGHTFALL_LOOK:SetValue("arcane")
+    equal(state.dbr.db.procCues.look.nightfall, "arcane", "saved in DBR's own table")
+    equal(handle.Tinted("nightfall"), true)
+    state.settings.DYRE_DYRESBUFFREMINDERS_PROC_NIGHTFALL_COLOR:SetValue("purple")
+    equal(state.dbr.db.procCues.color.nightfall, "purple")
 end)
 
 engineTest("proc cues: a Dyre's Shields Up 1.4 claim at 10 loses to DBR's 20", function()
@@ -7027,6 +7099,71 @@ engineTest("proc cues: Mongoose Bite has arcs and sound once the Hunter knows it
     early.usable["Mongoose Bite"] = {true, false}
     early.emit("SPELL_UPDATE_USABLE")
     equal(#early.played, 0, "silent")
+end)
+
+-- 1.21.0 (Dyre, 2026-12-06: "Riposte works exactly the same as the others").
+test("Rogue: Riposte sounds when it turns usable, as Overpower; on by default", function()
+    local state = fixture({class = "ROGUE", known = {[14251] = true}})
+    equal(state.dbr.db.procs.spells.riposte, true, "on by default")
+    local row = state.row("DBR_PROC_RIPOSTE")
+    equal(row.kind, "checkboxdropdown")
+    contains(row.data.cbTooltip, "Riposte becomes usable")
+    state.usable = {["Riposte"] = {false, false}}
+    state.combat = true
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(#state.played, 0, "not usable: silent")
+    state.usable["Riposte"] = {true, false}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(#state.played, 1, "usable after a parry, in combat")
+    equal(state.played[1].key, "talent")
+    equal(state.played[1].speech, "Riposte")
+end)
+
+engineTest("proc cues: Riposte has Steel arcs and sound once the Rogue knows it; not before", function()
+    local state = fixture({class = "ROGUE", procEngine = true, known = {[14251] = true}})
+    local handle = state.dbr.ProcCuesHandle()
+    equal(state.toolkit.KindOwner("proc:riposte"), "DyresBuffReminders")
+    equal(handle.Known("riposte"), true)
+    equal(type(cueRow(state, "riposte", "sound")), "table")
+    equal(state.row("DBR_PROC_RIPOSTE"), nil, "no Proc Chimes row")
+    if type(handle.Look) == "function" then
+        equal(handle.Look("riposte"), "steel", "starts on Steel")
+        equal(handle.Tinted("riposte"), true, "Steel takes a color")
+    end
+    state.usable = {["Riposte"] = {false, false}}
+    state.emit("SPELL_UPDATE_USABLE")
+    state.combat = true
+    state.usable["Riposte"] = {true, false}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(#state.played, 1, "one sound, in combat")
+    equal(state.played[1].speech, "Riposte")
+    local early = fixture({class = "ROGUE", procEngine = true, known = {}})
+    equal(early.dbr.ProcCuesHandle().Known("riposte"), false, "no talent yet: no cue")
+end)
+
+engineTest("proc cues: Mage Clearcasting's arcs start on (1.21.0, purple), its sound off", function()
+    local state = fixture({class = "MAGE", procEngine = true, known = {[11213] = true}})
+    equal(state.dbr.db.procCues.arc.mageclearcasting, true, "its own purple tells it from Missile Barrage")
+    equal(state.dbr.db.procCues.sound.mageclearcasting, false, "the game plays a sound for it")
+end)
+
+engineTest("proc cues: Counterattack has Steel arcs and sound once the Hunter knows it", function()
+    local state = fixture({class = "HUNTER", procEngine = true, known = {[19306] = true}})
+    local handle = state.dbr.ProcCuesHandle()
+    equal(handle.Known("counterattack"), true)
+    equal(state.toolkit.KindOwner("proc:counterattack"), "DyresBuffReminders")
+    if type(handle.Look) == "function" then
+        equal(handle.Look("counterattack"), "steel")
+    end
+    state.usable = {["Counterattack"] = {false, false}}
+    state.emit("SPELL_UPDATE_USABLE")
+    state.combat = true
+    state.usable["Counterattack"] = {true, false}
+    state.emit("SPELL_UPDATE_USABLE")
+    equal(#state.played, 1, "one sound after a parry, in combat")
+    equal(state.played[1].speech, "Counterattack")
+    equal(fixture({class = "HUNTER", procEngine = true, known = {}}).dbr.ProcCuesHandle().Known("counterattack"),
+        false, "no talent: no cue")
 end)
 
 -- A CurseForge player asked for a Deadly Aspects overlay (Dyre, 2026-12-05).
@@ -7078,7 +7215,7 @@ engineTest("proc cues: a new player with no DSU gets the defaults and no chat li
     local state = fixture({class = "DRUID", procEngine = true, known = {[16880] = true, [16864] = true}})
     equal(state.find("Dyre's Shields Up"), nil)
     local cues = state.dbr.db.procCues
-    equal(cues.arc.naturesgrace, false, "Nature's Grace: sound only by default")
+    equal(cues.arc.naturesgrace, true, "Nature's Grace: arcs on (1.21.0, its Nature look)")
     equal(cues.sound.naturesgrace, true)
     equal(cues.arc.druidclearcasting, true)
     equal(cues.sound.druidclearcasting, false, "Clearcasting's sound off: the game plays one")

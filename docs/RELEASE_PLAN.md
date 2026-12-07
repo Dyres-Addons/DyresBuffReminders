@@ -51,6 +51,13 @@ DyresBuffReminders/
     Probe.lua
     Options.lua
     LICENSE
+    Textures/
+        ArcaneArc.tga, ArcaneArcLeft.tga
+        FireArc.tga, FireArcLeft.tga
+        FrostArc.tga, FrostArcLeft.tga
+        ShadowArc.tga, ShadowArcLeft.tga
+        SteelArc.tga, SteelArcLeft.tga
+        NatureArc.tga, NatureArcLeft.tga
 ```
 
 The validator permits one optional empty root directory entry. Additional files

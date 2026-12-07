@@ -710,6 +710,29 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       ends `owner=WarlockToolsForever` and shows `registered=none`. Without
       Warlock Tools Forever (or with an older toolkit): DBR plays it, as
       before, `owner=none`.
+- [ ] Proc looks, unreleased, with Dyre's Toolkit 2.25.0. New texture files:
+      restart the client fully first. `/dbr show frost` (Fingers of Frost),
+      `/dbr show nightfall`, `/dbr show decimation`: Frost, Shadow, and Fire
+      arcs, each in its own colors, the left arc the right one mirrored.
+      Under Procs each proc has Look and Color under its arc switch; Color is
+      greyed for Fire, Frost, and Shadow. A change shows the arcs at once;
+      closing the settings hides them. Arcane plus a color: the arcs take it.
+      A real proc after a change draws the new look. A Warlock: `/dbr show
+      fire` shows the Fire look; `/dbr show nope` lists the procs and the looks. `/dbr debug` memory and
+      CPU stay as before. A Warrior: `/dbr show overpower` and `/dbr show
+      revenge` show the Steel blade, red and gold; its Color row is live.
+      A Hunter: `/dbr show mongoose` shows it green. A Druid: `/dbr show
+      clear` and `/dbr show nature's` show the Nature vines in their own
+      greens; their Color rows are greyed.
+- [ ] Riposte, unreleased, a Rogue with the talent. `/dbr probe on`, then
+      parry an attack: a `probe Riposte usable=true` line confirms 14251 and
+      the parry trigger on Forever. `/dbr probe off`: on the next parry the
+      Steel arcs show while it is usable, dimmed below 10 energy, and the
+      sound plays once. A Rogue without the talent gets no Riposte row.
+- [ ] Counterattack, unreleased, a Hunter with the talent: the same as
+      Riposte (`probe Counterattack usable=true` after a parry; Steel arcs,
+      teal). A new Mage's Clearcasting and a new Druid's Nature's Grace show
+      arcs from the start.
 - [ ] Procs, 1.13.0, with Dyre's Toolkit 2.12.0. The proc arcs are new
       texture files (Textures/ArcaneArc.tga and ArcaneArcLeft.tga): restart
       the game client fully after installing; a `/reload` does not load new

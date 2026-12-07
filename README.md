@@ -19,7 +19,8 @@ AddOns → Buff Reminders**, or type `/dbr`. They are saved per character.
   optionally only while your mana is low too.
 - **Warrior: Battle Shout, Overpower, and Revenge.** A Battle Shout
   reminder, and a sound the moment Overpower or Revenge
-  becomes usable, also in combat. A Hunter gets the same for Mongoose Bite.
+  becomes usable, also in combat. A Hunter gets the same for Mongoose Bite
+  and Counterattack, and a Rogue for Riposte.
 - **Ammo for any bow, gun, or crossbow** (Hunters, Warriors, and Rogues): the
   count, red and pulsing when low, and a reminder to equip your ammo when
   none is equipped. It counts in combat too.
@@ -298,11 +299,12 @@ Shields Up, which now shows only shields (1.13.0); this needs Dyre's Toolkit
 
 | Class | Procs |
 |---|---|
-| Mage | **Missile Barrage** and **Fingers of Frost** (both arcs and sound); **Clearcasting** (Arcane Concentration): sound only, off at first (the game already plays one) |
+| Mage | **Missile Barrage** and **Fingers of Frost** (both arcs and sound); **Clearcasting** (Arcane Concentration): arcs on, sound off at first (the game already plays one) |
 | Warlock | **Nightfall** (Shadow Trance: arcs on, sound off at first) and **Decimation** |
-| Druid | **Clearcasting** (Omen of Clarity): arcs on, sound off at first; **Nature's Grace**: sound only at first |
+| Druid | **Clearcasting** (Omen of Clarity): arcs on, sound off at first; **Nature's Grace**: arcs and sound |
 | Shaman | **Clearcasting** (Elemental Focus): arcs on, sound off at first |
-| Hunter | **Mongoose Bite** (after your target dodges): arcs while usable (dimmed while you lack the mana) and a sound the moment it becomes usable, once you know it |
+| Hunter | **Mongoose Bite** (after your target dodges) and **Counterattack** (after you parry): arcs while usable (dimmed while you lack the mana) and a sound the moment one becomes usable, once you know it |
+| Rogue | **Riposte** (after you parry): arcs while usable (dimmed while you lack the energy) and a sound the moment it becomes usable, once you know it |
 | Warrior | **Overpower** and **Revenge**: arcs while usable (dimmed while you lack the rage) and a sound the moment one becomes usable (any sound; at most once per 3 seconds each); **Flurry**: off at first |
 
 - A proc shows only when you know its talent. Fingers of Frost's right arc

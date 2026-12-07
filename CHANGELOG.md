@@ -5,6 +5,16 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.21.0
+### Features
+- Proc arcs now come in six looks: Arcane (a storm of crackling lightning, with more bolts than before), Fire, Frost, Shadow, Steel, a sharp steel blade for melee procs, and Nature, braided vines with lush leaves. Fingers of Frost starts on Frost, Nightfall on Shadow, a Druid's Clearcasting and Nature's Grace on Nature, Decimation and Flurry on Fire, and Overpower, Revenge, Mongoose Bite, Counterattack, Riposte, and Quick Strikes on Steel. Pick a look for each proc under Procs, and give the Arcane or Steel look any color you like. A change shows the arcs on screen right away, so you can see it, and `/dbr show fire` (or arcane, frost, shadow, steel, nature) shows a look even when none of your procs uses it. Needs Dyre's Toolkit 2.25.0 or later. Thanks to invalidcommand on CurseForge for the idea.
+- Rogue: Riposte gets arcs and a sound the moment it's usable after you parry, the same as a Warrior's Overpower. It starts on the Steel look, and the arcs dim while you're short on energy.
+- Hunter: Counterattack gets the same, after you parry, on the Steel look. Quick Strikes moves to Steel too.
+- Mage Clearcasting and Nature's Grace now show their arcs from the start. Before, they were sound only unless you turned the arcs on.
+- The proc arcs are taller and sit a little farther out, drawn with more detail, not just stretched.
+- Mage: Clearcasting's arcs are purple now, so you can tell them apart from Missile Barrage's light blue.
+- Each proc's sound switch and its sound now share one row under Procs, and the long proc names are short now: Clearcasting, Nightfall, Quick Shots, and Quick Strikes. The talent behind each one is in its tooltip.
+
 ## 1.20.0
 ### Features
 - New `/dbr show <proc>` command. It puts that proc's arcs on screen, so you can see what they look like before the proc ever fires, or take a screenshot. Part of the name is enough, such as `/dbr show nightfall`, and it works for procs you haven't learned yet. Type `/dbr show` to hide them; a fight hides them too. Needs Dyre's Toolkit 2.24.0 or later.

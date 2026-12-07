@@ -414,6 +414,9 @@ class ReleaseTests(unittest.TestCase):
         icon = (bytes((0, 0, 2)) + bytes(9) + (64).to_bytes(2, "little")
                 + (64).to_bytes(2, "little") + bytes((32, 0x28)) + bytes(64 * 64 * 4))
         builder._validate_tga("icon.tga", icon)
+        arc = (bytes((0, 0, 2)) + bytes(9) + (256).to_bytes(2, "little")
+               + (512).to_bytes(2, "little") + bytes((32, 0x28)) + bytes(256 * 512 * 4))
+        builder._validate_tga("arc.tga", arc)  # the proc arcs: 256 x 512 (1.21.0)
 
         def variant(offset, value):
             changed = bytearray(icon)
@@ -429,7 +432,12 @@ class ReleaseTests(unittest.TestCase):
 
     def test_package_ships_the_proc_arcs(self):
         # The proc arcs' art (ProcSpells.lua's DBR.PROC_ART, 1.13.0).
-        self.assertEqual(builder.MEDIA_FILES, ("Textures/ArcaneArc.tga", "Textures/ArcaneArcLeft.tga"))
+        self.assertEqual(builder.MEDIA_FILES, ("Textures/ArcaneArc.tga", "Textures/ArcaneArcLeft.tga",
+                                               "Textures/FireArc.tga", "Textures/FireArcLeft.tga",
+                                               "Textures/FrostArc.tga", "Textures/FrostArcLeft.tga",
+                                               "Textures/ShadowArc.tga", "Textures/ShadowArcLeft.tga",
+                                               "Textures/SteelArc.tga", "Textures/SteelArcLeft.tga",
+                                               "Textures/NatureArc.tga", "Textures/NatureArcLeft.tga"))
         path, _ = self.build()
         with zipfile.ZipFile(path) as archive:
             names = archive.namelist()

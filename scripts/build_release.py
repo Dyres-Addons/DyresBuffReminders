@@ -26,13 +26,17 @@ RUNTIME_FILES = ("Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua", "Aura
                  "Options.lua")
 TEXT_FILES = (ADDON + ".toc",) + RUNTIME_FILES + ("LICENSE",)
 # Runtime textures shipped in the package: the proc arcs (1.13.0, from Dyre's
-# Shields Up 1.4), made by scripts/make_arcane_arcs.py. The builder requires
-# uncompressed 32-bit, square, power-of-two TGAs.
-MEDIA_FILES = ("Textures/ArcaneArc.tga", "Textures/ArcaneArcLeft.tga")
+# Shields Up 1.4), made by scripts/make_arcane_arcs.py and make_element_arcs.py. The builder requires
+# uncompressed 32-bit, power-of-two TGAs.
+MEDIA_FILES = ("Textures/ArcaneArc.tga", "Textures/ArcaneArcLeft.tga", "Textures/FireArc.tga",
+               "Textures/FireArcLeft.tga", "Textures/FrostArc.tga", "Textures/FrostArcLeft.tga",
+               "Textures/ShadowArc.tga", "Textures/ShadowArcLeft.tga",
+               "Textures/SteelArc.tga", "Textures/SteelArcLeft.tga",
+               "Textures/NatureArc.tga", "Textures/NatureArcLeft.tga")
 PACKAGE_FILES = TEXT_FILES + MEDIA_FILES
 TGA_HEADER_SIZE = 18
 TGA_TRUECOLOR = 2
-TGA_SIZES = (16, 32, 64, 128, 256)
+TGA_SIZES = (16, 32, 64, 128, 256, 512)
 # Release metadata: the TOC Interface, CurseForge game version, and the build last
 # targeted. The runtime itself detects features, not builds.
 INTERFACE = 16001
@@ -110,7 +114,7 @@ def _text(name, data):
 
 
 def _validate_tga(name, data):
-    """Require an uncompressed 32-bit square TGA with power-of-two sides."""
+    """Require an uncompressed 32-bit TGA with power-of-two sides (the proc arcs are 256 x 512)."""
     if len(data) < TGA_HEADER_SIZE:
         raise ValueError(f"{name}: TGA header is truncated")
     id_length, color_map, image_type = data[0], data[1], data[2]
@@ -119,8 +123,8 @@ def _validate_tga(name, data):
     depth, descriptor = data[16], data[17]
     if color_map != 0 or image_type != TGA_TRUECOLOR:
         raise ValueError(f"{name}: require an uncompressed true-color TGA")
-    if width != height or width not in TGA_SIZES:
-        raise ValueError(f"{name}: require square power-of-two TGA dimensions")
+    if width not in TGA_SIZES or height not in TGA_SIZES:
+        raise ValueError(f"{name}: require power-of-two TGA dimensions")
     if depth != 32 or descriptor & 0x0F != 8:
         raise ValueError(f"{name}: require 32-bit TGA pixels with 8 alpha bits")
     if len(data) != TGA_HEADER_SIZE + id_length + width * height * 4:

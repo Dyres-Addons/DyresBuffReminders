@@ -998,8 +998,12 @@ spells that make a warning apply. Ask the author before changing
   Reactive (author, 1.2.0): Warrior Overpower 7384 and Revenge 6572 (on),
   and (1.13.4; Dyre, 2026-11-24: "Mongoose Bite is like Overpower/Revenge,
   it's only available after a dodge ... We should add that to DBR") Hunter
-  Mongoose Bite 1495 (on, sound "talent"; not Counterattack, not asked for),
-  not buffs: DBR plays their sound itself when `C_Spell.IsSpellUsable`
+  Mongoose Bite 1495 (on, sound "talent"), Counterattack 19306 (1.21.0; Dyre,
+  2026-12-06, "do 1 and 2": after you parry, as Riposte),
+  and (1.21.0; Dyre, 2026-12-06: "Riposte works exactly the same as the
+  others") Rogue Riposte 14251 (on, sound "talent"; Wowhead Forever names
+  14251, 10 energy, 6 s cooldown; Dyre remembered the trigger as a dodge,
+  Classic's is a parry, which the probe confirms in client), not buffs: DBR plays their sound itself when `C_Spell.IsSpellUsable`
   (by name, so every rank) turns true on `SPELL_UPDATE_USABLE`, also in
   combat (readable then: found in client with the probe), at most once per 3
   seconds each (rage makes the answer flicker); a secret answer is skipped.
@@ -1075,8 +1079,11 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   `stacks = 2`, Nightfall, Decimation, the Druid and Shaman Clearcastings,
   Overpower and Revenge as usable procs), with their notes, plus Proc Chimes'
   Mage Clearcasting, Nature's Grace, and Flurry with `arcOn = false` (sound
-  only by default, as before), and Mongoose Bite (1.13.4, usable 1495, arcs and
-  sound; no talents, so the engine shows it once you know the spell). Same keys as Proc Chimes and DSU. Sound
+  only by default, as before; since 1.21.0 only Flurry: Dyre, 2026-12-06, "do
+  1 and 2", Mage Clearcasting purple and Nature's Grace on Nature, arcs on), and Mongoose Bite (1.13.4, usable 1495, arcs and
+  sound; no talents, so the engine shows it once you know the spell), and Riposte
+  (1.21.0, usable 14251, Steel, color 0.85, 0.9, 1: plain steel), and
+  Counterattack (1.21.0, usable 19306, Steel, teal 0.3, 0.85, 0.8). Same keys as Proc Chimes and DSU. Sound
   defaults are Proc Chimes' (Nightfall off; Overpower "talent", Revenge
   "magical"). A proc shows only with its talent known (the engine's rule;
   Proc Chimes had no talent check): the talent IDs are Classic ranks and
@@ -1527,9 +1534,30 @@ switching; no account table.
   category.
 - Runtime assets: only the proc arcs, Textures/ArcaneArc.tga and
   ArcaneArcLeft.tga (1.13.0, moved from Dyre's Shields Up with the procs; Dyre,
-  2026-11-20; Dyre's own art, made by scripts/make_arcane_arcs.py). The
-  builder checks them as 32-bit square TGAs (MEDIA_FILES). Add no other
-  without agreement.
+  2026-11-20; Dyre's own art, made by scripts/make_arcane_arcs.py), and the
+  element looks, Textures/FireArc, FrostArc, and ShadowArc and their Left
+  mirrors (unreleased; Dyre, 2026-12-06, after invalidcommand on CurseForge
+  could not tell Clearcasting from Missile Barrage), and Textures/SteelArc
+  and SteelArcLeft, a steel blade for physical melee procs (unreleased; Dyre,
+  2026-12-06: "a sharp steel blade crescent", "tinted, all three on Steel"),
+  and Textures/NatureArc and NatureArcLeft, braided vines with leaves
+  (unreleased; Dyre, 2026-12-06: "intertwined vines with lush leaves", "use
+  this for druid clearcasting", "use Nature for Nature's Grace too"); made by scripts/make_element_arcs.py,
+  static, nothing animates. ProcSpells.lua's PROC_LOOKS passes all six to Dyre's Toolkit 2.25.0 (proc
+  engine 3) as looks: Arcane and Steel gray and tinted (a player can color
+  them), the others in their own colors; a proc's `look` is its default
+  (Fingers of Frost frost, Nightfall shadow, Druid Clearcasting and Nature's
+  Grace nature,
+  Decimation and Flurry fire,
+  Overpower, Revenge, Mongoose Bite, Counterattack, Riposte, and Quick Strikes
+  steel; the rest Arcane).
+  Mage Clearcasting's color is purple (0.75, 0.45, 1), so it differs from
+  Missile Barrage's light blue. An older toolkit ignores looks. Every arc
+  texture is 256 x 512 (Dyre, 2026-12-06: "50% taller, 10% wider", more
+  pixels, not scaled): PROC_ARC_SIZE gives Dyre's Toolkit 2.25.0 the region
+  (178/236 units per texel, ring center 16 texels in, halfway up). The builder
+  checks them as 32-bit power-of-two TGAs (MEDIA_FILES). Add no other without
+  agreement.
 - Git origin: git@github.com:Dyres-Addons/DyresBuffReminders.git (public, as all
   of the author's AddOns). Inspect Git state before acting and preserve user
   work. Text is LF under
@@ -1596,7 +1624,8 @@ switching; no account table.
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,
-  Textures/ArcaneArcLeft.tga, and LICENSE under the top-level
+  Textures/ArcaneArcLeft.tga, the Fire, Frost, and Shadow arcs and their Left
+  mirrors (Textures/FireArc.tga, ...), and LICENSE under the top-level
   `DyresBuffReminders/` folder, named `DyresBuffReminders-<version>-forever.zip`,
   with the builder's BigWigs-format `release.json` (flavors `forever` and `classic`; the TOC lists Interface `16001, 11509`, and each CurseForge upload names Forever 1.60.1 and Classic Era 1.15.9, `CURSEFORGE_CLASSIC_GAME_VERSION_ID`) attached
   for WowUp.
