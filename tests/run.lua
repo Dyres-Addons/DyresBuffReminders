@@ -7147,6 +7147,41 @@ engineTest("proc cues: Mage Clearcasting's arcs start on (1.21.0, purple), its s
     equal(state.dbr.db.procCues.sound.mageclearcasting, false, "the game plays a sound for it")
 end)
 
+-- 1.21.1 (Dyre, 2026-12-06): a 1.20.0 save held false for both, so 1.21.0's defaults missed it.
+engineTest("proc cues: a 1.20.0 save gets the Mage Clearcasting and Nature's Grace arcs on once", function()
+    local saved = {procCues = {arc = {mageclearcasting = false, naturesgrace = false, nightfall = false}}}
+    local state = fixture({class = "WARLOCK", procEngine = true, known = {[NIGHTFALL_TALENT] = true}, db = saved})
+    local db = state.dbr.db
+    equal(db.procCues.arc.mageclearcasting, true, "any class: the whole catalog is saved")
+    equal(db.procCues.arc.naturesgrace, true)
+    equal(db.procCues.arc.nightfall, false, "other arcs stay as saved")
+    equal(db.procArcDefaults, 1, "marked done")
+    db.procCues.arc.mageclearcasting = false
+    local again = fixture({class = "WARLOCK", procEngine = true, known = {[NIGHTFALL_TALENT] = true}, db = db})
+    equal(again.dbr.db.procCues.arc.mageclearcasting, false, "turned off after the fix: stays off")
+    equal(again.dbr.db.procCues.arc.naturesgrace, true)
+    local kept = fixture({class = "MAGE", procEngine = true, known = {[11213] = true},
+        db = {procCues = {arc = {mageclearcasting = true, naturesgrace = true}}}})
+    equal(kept.dbr.db.procCues.arc.mageclearcasting, true, "true stays true")
+    equal(kept.dbr.db.procArcDefaults, 1)
+    local fresh = fixture({class = "MAGE", procEngine = true, known = {[11213] = true}})
+    equal(fresh.dbr.db.procCues.arc.mageclearcasting, true, "a new install: the default")
+    equal(fresh.dbr.db.procArcDefaults, 1, "a new install is done at once")
+    local old = fresh.dbr.SanitizeProfile({procCues = {arc = {naturesgrace = false}}})
+    equal(old.procCues.arc.naturesgrace, true, "a part saved before the fix gets it")
+    equal(old.procArcDefaults, 1, "the mark is kept in the part")
+    local newer = fresh.dbr.SanitizeProfile({procCues = {arc = {naturesgrace = false}}, procArcDefaults = 1})
+    equal(newer.procCues.arc.naturesgrace, false, "a part saved after the fix keeps its choice")
+end)
+
+engineTest("proc cues: without engine 2 and no arc table, the arc fix waits for the engine", function()
+    local state = fixture({class = "MAGE", db = {}})
+    equal(state.dbr.db.procArcDefaults, 0, "not done yet")
+    local later = fixture({class = "MAGE", procEngine = true, known = {[11213] = true}, db = state.dbr.db})
+    equal(later.dbr.db.procCues.arc.mageclearcasting, true)
+    equal(later.dbr.db.procArcDefaults, 1)
+end)
+
 engineTest("proc cues: Counterattack has Steel arcs and sound once the Hunter knows it", function()
     local state = fixture({class = "HUNTER", procEngine = true, known = {[19306] = true}})
     local handle = state.dbr.ProcCuesHandle()

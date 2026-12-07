@@ -1080,7 +1080,15 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   Overpower and Revenge as usable procs), with their notes, plus Proc Chimes'
   Mage Clearcasting, Nature's Grace, and Flurry with `arcOn = false` (sound
   only by default, as before; since 1.21.0 only Flurry: Dyre, 2026-12-06, "do
-  1 and 2", Mage Clearcasting purple and Nature's Grace on Nature, arcs on), and Mongoose Bite (1.13.4, usable 1495, arcs and
+  1 and 2", Mage Clearcasting purple and Nature's Grace on Nature, arcs on;
+  the engine writes each default into the save, so every 1.20.0 save of any
+  class held false for both and 1.21.0 reached only new installs: 1.21.1
+  (Dyre, 2026-12-06, approved one-time fix) turns a saved false on once,
+  `DBR.ApplyProcArcDefaults` at the end of `SanitizeProcCues`, marked done in
+  `db.procArcDefaults` (1; in the profile, not a character key, so a part saved
+  before the fix gets it when copied in and one saved after keeps its choice;
+  waits while there is no arc table; accepted cost: an arc turned on and off
+  again before 1.21.1 comes on once), and Mongoose Bite (1.13.4, usable 1495, arcs and
   sound; no talents, so the engine shows it once you know the spell), and Riposte
   (1.21.0, usable 14251, Steel, color 0.85, 0.9, 1: plain steel), and
   Counterattack (1.21.0, usable 19306, Steel, teal 0.3, 0.85, 0.8). Same keys as Proc Chimes and DSU. Sound

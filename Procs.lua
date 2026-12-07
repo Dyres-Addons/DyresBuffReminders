@@ -401,6 +401,32 @@ function DBR.SanitizeProcCues(db)
     end
     db.procsWithSAO = db.procsWithSAO == true
     db.procCuesImported = db.procCuesImported == true
+    DBR.ApplyProcArcDefaults(db)
+end
+
+-- 1.21.0 turned these arcs on by default, but every 1.20.0 save of any class
+-- already held false for them (the engine writes each default into the save),
+-- so the new default reached only new installs. Once per saved table (Dyre,
+-- 2026-12-06, for 1.21.1): a saved false becomes true. db.procArcDefaults
+-- marks it done, so an arc turned off later stays off; it travels with a
+-- profile part, so a part saved before the fix gets it when copied in. Waits
+-- while there is no arc table (no engine yet): the engine's defaults are on.
+DBR.PROC_ARC_DEFAULTS = 1
+DBR.PROC_ARC_DEFAULT_KEYS = {"mageclearcasting", "naturesgrace"}
+
+function DBR.ApplyProcArcDefaults(db)
+    local done = type(db.procArcDefaults) == "number" and db.procArcDefaults or 0
+    db.procArcDefaults = done
+    local arc = type(db.procCues) == "table" and db.procCues.arc
+    if done >= DBR.PROC_ARC_DEFAULTS or type(arc) ~= "table" then
+        return
+    end
+    for _, key in ipairs(DBR.PROC_ARC_DEFAULT_KEYS) do
+        if arc[key] == false then
+            arc[key] = true
+        end
+    end
+    db.procArcDefaults = DBR.PROC_ARC_DEFAULTS
 end
 
 local function Part(saved, name)

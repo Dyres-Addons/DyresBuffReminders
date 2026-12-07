@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.21.1
+### Fixes
+- If you played before 1.21.0, the Mage Clearcasting and Nature's Grace arcs stayed off after the update, because your old setting was kept. They're on now, once. If you'd rather not see them, turn them off under Procs and they'll stay off.
+
 ## 1.21.0
 ### Features
 - Proc arcs now come in six looks: Arcane (a storm of crackling lightning, with more bolts than before), Fire, Frost, Shadow, Steel, a sharp steel blade for melee procs, and Nature, braided vines with lush leaves. Fingers of Frost starts on Frost, Nightfall on Shadow, a Druid's Clearcasting and Nature's Grace on Nature, Decimation and Flurry on Fire, and Overpower, Revenge, Mongoose Bite, Counterattack, Riposte, and Quick Strikes on Steel. Pick a look for each proc under Procs, and give the Arcane or Steel look any color you like. A change shows the arcs on screen right away, so you can see it, and `/dbr show fire` (or arcane, frost, shadow, steel, nature) shows a look even when none of your procs uses it. Needs Dyre's Toolkit 2.25.0 or later. Thanks to invalidcommand on CurseForge for the idea.
