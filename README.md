@@ -171,7 +171,10 @@ while mounted.
 It is on at first. **Enable** under **Aspect bar** in `/dbr` turns it off; **Layout** (Horizontal or Vertical; **Vertical** with a Dyre's Toolkit before 2.18.0) lays the buttons out in a row or a column, and **Aspect bar:
 size** and **opacity** size it. It sits under your buff icons at first; move
 it with `/dbr unlock`. A click on an aspect bar button in a fight also
-hides or shows the Aspect reminder.
+hides or shows the Aspect reminder. Set **Show** to **When missing** to hide the
+bar while an aspect is up. The game does not let AddOns show or hide buttons
+during a fight, so the bar stays as it was when the fight started: hidden with a
+combat aspect up, shown with none, Cheetah, or Pack.
 
 ## Drain Life flash (Warlocks)
 

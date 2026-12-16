@@ -31,8 +31,8 @@ DBR.ASPECT_BAR = {
         {key = "viper", spells = {34074}},
         {key = "beast", spells = {13161}},
         {key = "wild", spells = {20043, 20190, 27045}},
-        {key = "cheetah", spells = {5118}},
-        {key = "pack", spells = {13159}},
+        {key = "cheetah", spells = {5118}, travel = true},
+        {key = "pack", spells = {13159}, travel = true},
     },
 }
 
@@ -136,17 +136,36 @@ end
 -- Out of combat only: the bar shows when RefreshAspectBar says it may. With
 -- Show "When missing" it hides while an aspect is up, and a secret read
 -- counts as none up. The game lets an AddOn show or hide secure buttons only
--- out of combat, so the bar shows as combat starts (PLAYER_REGEN_DISABLED
--- comes before the lockdown) and stays for the fight: an aspect that drops in
--- combat, such as Cheetah when you are dazed, still has its button.
+-- out of combat, so the choice for a whole fight is made as it starts
+-- (PLAYER_REGEN_DISABLED comes before the lockdown): hidden with a combat
+-- aspect up (Dyre, 2026-12-16: "Yes, keep it hidden"; before 1.22.1 it showed
+-- for every fight), shown with none, or with Cheetah or Pack, which you will
+-- want to swap. It goes by the last read out of combat: at that event the game
+-- may hide auras already, and gives nil then, not a secret.
+local function CombatAspectUp()
+    if bar.unknown then
+        return false
+    end
+    for _, button in ipairs(bar.buttons) do
+        if button.aspect.key == bar.active then
+            return not button.aspect.travel
+        end
+    end
+    return false
+end
+
 local function ApplyShown()
     if not bar.ready or InCombatLockdown() then
         return
     end
     local shown = bar.visible == true
-    if shown and DBR.db.aspectBar.show == "missing" and DBR.db.locked and not bar.inCombat then
-        local up = AspectUp()
-        shown = type(up) ~= "string"
+    if shown and DBR.db.aspectBar.show == "missing" and DBR.db.locked then
+        if bar.inCombat then
+            shown = not CombatAspectUp()
+        else
+            local up = AspectUp()
+            shown = type(up) ~= "string"
+        end
     end
     bar.frame:SetShown(shown)
 end
@@ -154,7 +173,9 @@ end
 -- Out of combat, while the bar is on: the border from the aura.
 local function ReadAura()
     if bar.ready and DBR.db.aspectBar.enabled then
-        SetActive(AspectUp())
+        local up = AspectUp()
+        bar.unknown = up == nil
+        SetActive(up)
         ApplyShown()
     end
 end

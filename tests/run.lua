@@ -894,6 +894,7 @@ local function fixture(options)
                 state.settings[variable] = setting
                 return setting
             end,
+            GetSetting = function(variable) return state.settings[variable] end,
             RegisterAddOnCategory = function(category) state.registered = category end,
             CreateCheckbox = function(category, setting, tooltip) return initializer(category, setting, tooltip) end,
             CreateSlider = function(category, setting, sliderOptions, tooltip)
@@ -6239,7 +6240,7 @@ end)
 
 -- Neoila on CurseForge: "Aspect Bar > show only when no aspect is active";
 -- Dyre: 'a visibility option "When missing" or "Always"'.
-test("Aspect bar: Show When missing hides it while an aspect is up; it shows for every fight", function()
+test("Aspect bar: Show When missing hides it while an aspect is up, also for a fight that starts with one", function()
     local state = hunterFixture()
     aspectBarOn(state)
     local bar = aspectBar(state)
@@ -6256,15 +6257,34 @@ test("Aspect bar: Show When missing hides it while an aspect is up; it shows for
     state.buff("player", "Aspect of the Hawk")
     state.update("UNIT_AURA", "player")
     equal(bar.shown, false)
-    -- Combat: shown as it starts (before the lockdown), kept for the fight.
-    state.emit("PLAYER_REGEN_DISABLED")
-    state.combat = true
-    state.applyDrivers()
-    equal(bar.shown, true, "shown for the fight")
+    -- Combat: decided as it starts (before the lockdown), from the last read
+    -- before it (here the game hides auras already), and kept for the fight.
+    local function fight(buff)
+        state.units.player.buffs = {}
+        if buff then
+            state.buff("player", buff)
+        end
+        state.update("UNIT_AURA", "player")
+        local buffs = state.units.player.buffs
+        state.units.player.buffs = {}
+        state.emit("PLAYER_REGEN_DISABLED")
+        state.units.player.buffs = buffs
+        state.combat = true
+        state.applyDrivers()
+        local shown = bar.shown
+        state.update("UNIT_AURA", "player")
+        equal(bar.shown, shown, "no change in combat")
+        leaveCombat(state)
+        return shown
+    end
+    equal(fight("Aspect of the Hawk"), false, "a combat aspect up: hidden for the fight")
+    equal(bar.shown, false, "after combat: hidden, Hawk is still up")
+    equal(fight(nil), true, "no aspect: shown")
+    equal(fight("Aspect of the Cheetah"), true, "Cheetah: shown, to swap")
+    equal(bar.shown, false, "after combat: hidden, Cheetah is up")
+    state.units.player.buffs = {}
+    state.buff("player", "Aspect of the Hawk")
     state.update("UNIT_AURA", "player")
-    equal(bar.shown, true, "no change in combat")
-    leaveCombat(state)
-    equal(bar.shown, false, "after combat: hidden again, Hawk is still up")
     -- A secret read counts as no aspect up.
     state.units.player.secretAuras = true
     state.update("UNIT_AURA", "player")
@@ -7828,7 +7848,7 @@ end
 
 sectionTest("sections: DBR registers reminders, chimes, procs, and the Drain Life flash at ADDON_LOADED", function()
     local state = fixture({class = "MAGE", known = {[INTELLECT] = true}})
-    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "aspectBar,chimes,consumables,drainLife,procs,reminders")
+    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "aspectBar,chimes,consumables,drainLife,petTaunt,procs,reminders")
     -- An older toolkit: nothing registered, no error.
     state.toolkit.SETTINGS_SECTIONS_VERSION = nil
     equal(state.dbr.RegisterSettingsSections(), false)
@@ -8217,6 +8237,50 @@ test("Pet taunt with Dyre's Threat and Combat Tools: it warns, DBR stays quiet, 
     equal(own.dbr.PetTauntOwner(), nil, "DBR itself: DBR warns")
 end)
 
+
+-- Dyre, 2026-12-16: "the setting should be settable in both places".
+test("Pet taunt with Dyre's Threat and Combat Tools: DBR's switch is that AddOn's switch, both ways", function()
+    local state = fixture({class = "HUNTER", known = {[883] = true}, lateClaim = true})
+    local theirs = {petTaunt = true, group = true}
+    local function Setting(variable, key)
+        state.env.Settings.RegisterProxySetting({}, variable, "boolean", variable, true,
+            function() return theirs[key] end, function(value) theirs[key] = value end)
+    end
+    Setting("DYRE_PET_TAUNT", "petTaunt")
+    Setting("DYRE_GROUP_WARNINGS", "group")
+    local mine = state.settings.DBR_WARN_HUNTERPETTAUNT
+    mine:SetValue(false)
+    equal(theirs.petTaunt, true, "no owner: only DBR's own value")
+    mine:SetValue(true)
+    state.toolkit.ClaimOwner("warn:petTaunt", "DyresCombatTools", 50)
+    state.advance(1)
+    local row, live = petTauntSwitch(state)
+    equal(live, true, "not greyed")
+    contains(row.tooltip(), "This is the same switch as in Dyre's Threat and Combat Tools.")
+    mine:SetValue(false)
+    equal(theirs.petTaunt, false, "off here: off there")
+    equal(state.dbr.db.warnings.hunterPetTaunt, false, "DBR's own value follows")
+    theirs.petTaunt = true
+    equal(mine:GetValue(), true, "on there: on here")
+    theirs.group = false
+    row, live = petTauntSwitch(state)
+    equal(live, true, "Group Warnings off there: not greyed, the tooltip says it")
+    contains(row.tooltip(), "It won't warn you while Group Warnings is off in Dyre's Threat and Combat Tools.")
+    equal(row.predicate(), true, "not under DBR's Enable")
+    state.settings.DBR_ENABLED:SetValue(false)
+    equal(row.predicate(), true, "DBR's Enable off: their switch still works")
+    state.toolkit.SetOwnerEnabled("warn:petTaunt", "DyresCombatTools", false)
+    equal(row.predicate(), false, "DBR's own warning follows DBR's Enable")
+end)
+
+test("Pet taunt: a section of its own tells a host that DBR's row works; a class without it gets none", function()
+    local state = fixture({class = "HUNTER", known = {[883] = true}})
+    local found = false
+    for _, key in ipairs(state.toolkit.SettingsSections(ADDON)) do found = found or key == "petTaunt" end
+    equal(found, true)
+    equal(hostSection(state, "HunterToolsForever", "petTaunt"), "rows")
+    equal(hostSection(fixture({class = "ROGUE"}), "HunterToolsForever", "petTaunt"), "link")
+end)
 
 -- Dyre, 2026-11-27, layout mode: an empty "Warning messages" outline (DBR's)
 -- beside Dyre's Threat and Combat Tools' one. DBR's box, outline and all,

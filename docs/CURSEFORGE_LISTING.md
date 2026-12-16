@@ -69,7 +69,7 @@ Over time I added the other things I wanted on every character: ammo and reagent
 ### Which buffs
 - Druids get Mark of the Wild, also for the group, and Thorns. In a group with a tank, Thorns watches the tank, and a click casts it on them.
 - Hunters get an **Aspect reminder** that only shows up when something's wrong: no aspect, or Cheetah or Pack up in a fight. One click puts your last combat aspect back up.
-- Hunters also get an **aspect bar** that swaps aspects in one click. It can be a row or a column, and the aspect that's up has a gold border. Set its Show to **When missing** and it hides while you have an aspect up, then shows for every fight. Thanks to Neoila on CurseForge for the idea. A Pet reminder calls or revives your pet.
+- Hunters also get an **aspect bar** that swaps aspects in one click. It can be a row or a column, and the aspect that's up has a gold border. Set its Show to **When missing** and it hides while you have an aspect up, in a fight too. Start a fight with no aspect, or with Cheetah or Pack up, and it's there. Thanks to Neoila on CurseForge for the idea. A Pet reminder calls or revives your pet.
 - Mages get Arcane Intellect, also for group members who use mana, and their armor. Dampen and Amplify Magic are there too, off at first.
 - Paladins get Righteous Fury when they tank, and a message on screen if it's on when they don't. A **seal timer** counts down your seal, also in combat. With no seal in a fight, your last seal pulses, and a click casts it.
 - Priests get Power Word: Fortitude, also for the group, and Inner Fire. Divine Spirit and Shadow Protection are options.

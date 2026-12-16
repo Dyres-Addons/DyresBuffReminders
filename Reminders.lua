@@ -2843,6 +2843,24 @@ function DBR.PetTauntOwnerTitle(owner)
     return DBR.ProcOwnerTitle(owner)
 end
 
+-- The owner's own switch, so DBR's row reads and sets that one (Dyre,
+-- 2026-12-16: "the setting should be settable in both places"). Dyre's Threat
+-- and Combat Tools registers these variables on its own page; looked up each
+-- time, because it can load after DBR. nil: no owner, or no such setting (the
+-- row is greyed then). Second value: false while the owner's Group Warnings
+-- switch, which rules it, is off (the row's tooltip says so).
+function DBR.PetTauntOwnerSetting()
+    if not DBR.PetTauntOwner() or type(Settings) ~= "table" or type(Settings.GetSetting) ~= "function" then
+        return nil
+    end
+    local setting = Settings.GetSetting("DYRE_PET_TAUNT")
+    if type(setting) ~= "table" then
+        return nil
+    end
+    local group = Settings.GetSetting("DYRE_GROUP_WARNINGS")
+    return setting, type(group) ~= "table" or group:GetValue() ~= false
+end
+
 local function Yields(warning)
     return warning.kind == "petTaunt" and DBR.ToolkitOwnsPetTaunt()
 end

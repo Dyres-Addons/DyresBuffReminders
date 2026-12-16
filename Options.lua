@@ -961,7 +961,7 @@ end
 -- The aspect bar's Show (Dyre, 2026-12-04, from Neoila on CurseForge):
 -- "Always" (nil, the default) or "When missing" (hidden while an aspect is
 -- up, out of combat). A checkbox where the client has no dropdown.
-local ASPECT_BAR_SHOW_TOOLTIP = "Show the bar all the time, or only while no aspect is up. In combat it always shows."
+local ASPECT_BAR_SHOW_TOOLTIP = "Show the bar all the time, or only while no aspect is up; a fight that starts with Cheetah or Pack up shows it too."
 
 local function AddAspectBarShow(saved, master, Enabled)
     local function Set(value)
@@ -1339,6 +1339,87 @@ local function GroupTooltip(reminder)
     return "Also remind you when a " .. who .. " lacks " .. reminder.label .. "."
 end
 
+-- One class warning's switch, under `master` (nil without it on the page).
+local function AddWarning(warning, master, Enabled)
+    local text = warning.kind == "fury"
+        and "Warn on screen while Righteous Fury is on in a group where you are not the tank."
+        or "Warn on screen while your pet's taunt is on autocast in a group where you are not the tank."
+    if warning.kind == "petTaunt" then
+        local plain = text
+        text = function()
+            local owner = DBR.PetTauntOwner()
+            if not owner then
+                return plain
+            end
+            local title = DBR.PetTauntOwnerTitle(owner)
+            local setting, live = DBR.PetTauntOwnerSetting()
+            if not setting then
+                return plain .. "\n\nGreyed out: " .. title .. " gives this warning now."
+            elseif not live then
+                return plain .. "\n\nIt won't warn you while Group Warnings is off in " .. title .. "."
+            end
+            return plain .. "\n\nThis is the same switch as in " .. title .. "."
+        end
+    end
+    local switch
+    if warning.kind == "petTaunt" then
+        -- While another AddOn gives the warning, the row is that AddOn's
+        -- switch. DBR's own value is set too, for when DBR warns again.
+        local setting = Register("DBR_WARN_" .. warning.key:upper(), Settings.VarType.Boolean, warning.label, true,
+            function()
+                local shared = DBR.PetTauntOwnerSetting()
+                if shared then
+                    return shared:GetValue()
+                end
+                return DBR.db.warnings[warning.key]
+            end,
+            function(value)
+                DBR.db.warnings[warning.key] = value == true
+                local shared = DBR.PetTauntOwnerSetting()
+                if shared then
+                    shared:SetValue(value == true)
+                end
+                DBR.RefreshReminders()
+            end)
+        switch = Settings.CreateCheckbox(category, setting, text)
+    else
+        switch = Flag("DBR_WARN_" .. warning.key:upper(), warning.label, "warnings", warning.key, true, text,
+            DBR.RefreshReminders)
+    end
+    -- Another AddOn's switch is never greyed by a switch here or there
+    -- (Dyre, 2026-12-16: "The only time a setting like that should be
+    -- grayed out is if the addon that implements the behavior being
+    -- controlled is disabled/removed"); only DBR's own warning follows
+    -- DBR's Enable. Checked each time the page draws: an owner can claim it
+    -- later.
+    local petTaunt = warning.kind == "petTaunt"
+    Nest(switch, master, petTaunt and function() return DBR.ToolkitOwnsPetTaunt() or Enabled() end or Enabled,
+        {"DBR_ENABLED"})
+    if petTaunt and type(switch.AddModifyPredicate) == "function" then
+        switch:AddModifyPredicate(function()
+            return not DBR.ToolkitOwnsPetTaunt() or DBR.PetTauntOwnerSetting() ~= nil
+        end)
+    end
+end
+
+-- The pet taunt warning's switch alone, for a page without DBR's Reminders. A
+-- host also reads from this key that the row in "reminders" works while another
+-- AddOn gives the warning, so it does not show that AddOn's switch as well
+-- (Dyre, 2026-12-16: one switch per page).
+local function AddPetTauntSection()
+    -- DBR's own page has it under Reminders; no top switch.
+    if Own() or Part() == "master" then
+        return false
+    end
+    for _, warning in ipairs(DBR.ClassWarnings()) do
+        if warning.kind == "petTaunt" then
+            AddWarning(warning, nil, function() return DBR.db.enabled end)
+            return true
+        end
+    end
+    return false
+end
+
 -- The buff reminders (section "reminders"): Enable, then each of your
 -- class's buffs (a filter lists reminder keys; "seal" and the warnings' keys
 -- too), then the shared rows those buffs use. On a host's page with nothing
@@ -1421,26 +1502,7 @@ local function AddRemindersSection(filter)
     end
     -- The warnings (on-screen messages), each its own switch.
     for _, warning in ipairs(warnings) do
-        local text = warning.kind == "fury"
-            and "Warn on screen while Righteous Fury is on in a group where you are not the tank."
-            or "Warn on screen while your pet's taunt is on autocast in a group where you are not the tank."
-        if warning.kind == "petTaunt" then
-            local plain = text
-            text = function()
-                local owner = DBR.PetTauntOwner()
-                if owner then
-                    return plain .. "\n\nGreyed out: " .. DBR.PetTauntOwnerTitle(owner) .. " gives this warning now."
-                end
-                return plain
-            end
-        end
-        local switch = Flag("DBR_WARN_" .. warning.key:upper(), warning.label, "warnings", warning.key, true, text,
-            DBR.RefreshReminders)
-        Nest(switch, master, Enabled, {"DBR_ENABLED"})
-        -- Checked each time the page draws: the toolkit can claim it later.
-        if warning.kind == "petTaunt" and type(switch.AddModifyPredicate) == "function" then
-            switch:AddModifyPredicate(function() return not DBR.ToolkitOwnsPetTaunt() end)
-        end
+        AddWarning(warning, master, Enabled)
     end
     -- The shared lead only where a buff uses it (author: a Warrior's Battle
     -- Shout has its own, so a second slider would do nothing); db.leadPercent stays.
@@ -1478,6 +1540,8 @@ local SECTIONS = {
     -- For a Hunter (Dyre, 2026-12-16: Hunter Tools Forever shows it).
     {key = "consumables", title = CONSUMABLES_TITLE, build = AddConsumablesSection},
     {key = "aspectBar", title = ASPECT_BAR_TITLE, build = AddAspectBarSection},
+    -- Last: DBR's own page picks its sections by place, and has no use for this.
+    {key = "petTaunt", title = "Pet Taunt Warning", build = AddPetTauntSection},
 }
 
 -- Builds one section on a page. Every DBR state a row reads exists only

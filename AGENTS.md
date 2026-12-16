@@ -327,10 +327,19 @@ spells that make a warning apply. Ask the author before changing
   is a name other than DBR's folder; `DBR.ToolkitOwnsPetTaunt` is it being
   set, a feature test, not a version test. While true: no DBR pet taunt message,
   chat line, or unlocked sample (a Paladin's Righteous Fury warning stays
-  DBR's), and `DBR_WARN_*PETTAUNT` is greyed (`AddModifyPredicate`, checked
-  each time the page draws; its tooltip, a function, then adds "Greyed
-  out: <title> gives this warning now.", the owner's TOC title, else its
-  folder: `DBR.PetTauntOwnerTitle`).
+  DBR's), and `DBR_WARN_*PETTAUNT` is the owner's switch (after 1.22.0;
+  Dyre, 2026-12-16: "the setting should be settable in both places"): it reads
+  and sets the setting `DYRE_PET_TAUNT` (`DBR.PetTauntOwnerSetting`, through
+  `Settings.GetSetting`) and DBR's own value too. Another AddOn's switch is
+  greyed only when that AddOn is missing (Dyre, 2026-12-16: "The only time a
+  setting like that should be grayed out is if the addon that implements the
+  behavior being controlled is disabled/removed"), so not by DBR's Enable or
+  by `DYRE_GROUP_WARNINGS` off (the tooltip says that it won't warn then).
+  DBR's "petTaunt" settings section is that row alone; Warlock Tools Forever
+  and Hunter Tools Forever leave out Dyre's Threat and Combat Tools' row when
+  DBR has registered it. Its tooltip, a
+  function, names the owner: its TOC title, else its folder
+  (`DBR.PetTauntOwnerTitle`).
   The message box (widget "warnings") hides, frame and all, so the toolkit's
   outline (its child) goes too, while DBR can give no warning: the reminders
   off, or every class warning switched off or given by another AddOn
@@ -653,7 +662,10 @@ spells that make a warning apply. Ask the author before changing
   (PLAYER_CONTROL_LOST, GAINED); asked in combat, it waits for
   PLAYER_REGEN_ENABLED. After a reload in combat, it is made after combat.
   Hidden while dead or on a taxi (a secret answer counts as alive and not on
-  a taxi); mounted: shown. Unlocked: shown, no clicks; with no aspect known,
+  a taxi); mounted: shown. Show "When missing" (`show`): hidden while an
+  aspect is up, and for a fight that starts with a combat aspect up (Dyre,
+  2026-12-16: "Yes, keep it hidden"); a fight that starts with none, Cheetah, or
+  Pack (`travel`) shows it. Unlocked: shown, no clicks; with no aspect known,
   Hawk as a sample. Content size per shown button, 36 and 4 apart, from the
   LEFT edge (vertical: the TOP edge). With Toolkit 2.18.0's button bars
   (`BAR_LAYOUT_VERSION` 1, a feature test, `DBR.AspectBarUsesToolkitLayout`):

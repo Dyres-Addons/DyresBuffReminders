@@ -5,6 +5,11 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.22.1
+### Fixes
+- "Warn: pet taunt on in a group" works from this AddOn's settings again when you also have Dyre's Threat and Combat Tools. Before, it was greyed out and you had to change it there. It's one switch now, and you can flip it in either place.
+- Hunter: with the aspect bar's Show set to "When missing", the bar now stays hidden in a fight when you start it with Hawk, Monkey, or another combat aspect up. Before, it popped up in every fight. Start one with no aspect, or with Cheetah or Pack up, and the bar is there to swap.
+
 ## 1.22.0
 ### Other changes
 - The Aspect bar and Consumables settings can now show up in a class AddOn's settings too, so you can change them there or here.
