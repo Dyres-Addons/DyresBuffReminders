@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.22.0
+### Other changes
+- The Aspect bar and Consumables settings can now show up in a class AddOn's settings too, so you can change them there or here.
+
 ## 1.21.1
 ### Fixes
 - If you played before 1.21.0, the Mage Clearcasting and Nature's Grace arcs stayed off after the update, because your old setting was kept. They're on now, once. If you'd rather not see them, turn them off under Procs and they'll stay off.

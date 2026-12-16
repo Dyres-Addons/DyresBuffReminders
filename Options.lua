@@ -985,25 +985,41 @@ local function AddAspectBarShow(saved, master, Enabled)
         end
         row = Settings.CreateDropdown(category, setting, Choices, ASPECT_BAR_SHOW_TOOLTIP)
     end
-    Nest(row, master, Enabled)
+    Nest(row, master, Enabled, {"DBR_ASPECT_BAR"})
 end
+
+local ASPECT_BAR_TITLE = "Aspect bar"
 
 local function AddAspectBarSection()
     local widget = DBR.AspectBarWidget()
-    if not widget then
-        return
+    -- On a host page only with sections version 2, which maps the size rows'
+    -- variables, so none is registered twice.
+    if not widget or not Own() and (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then
+        return false
     end
-    Heading("Aspect bar")
+    if Own() then
+        Heading(ASPECT_BAR_TITLE)
+    end
     local saved = DBR.db.aspectBar
-    local master = Flag("DBR_ASPECT_BAR", "Enable", "aspectBar", "enabled", true,
-            "Show a bar with a button for each aspect you know; click one to swap to it.", DBR.RefreshAspectBar)
+    local watched = {"DBR_ASPECT_BAR"}
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(ASPECT_BAR_TITLE,
+            "Show a bar with a button for each aspect you know; click one to swap to it.")
+        master = Flag("DBR_ASPECT_BAR", label, "aspectBar", "enabled", true, text, DBR.RefreshAspectBar)
+        if Part() == "master" then
+            return true
+        end
+    end
     local function Enabled() return saved.enabled end
     local skip
     if DBR.AspectBarUsesToolkitLayout() and type(DBR.toolkit.AddBarLayoutSetting) == "function" then
         local row = DBR.toolkit.AddBarLayoutSetting(category, layout, widget,
             {variable = Var, tooltip = "Lay the aspect buttons out in a row or a column.", modify = Enabled,
                 watch = {Var("DBR_ASPECT_BAR")}})
-        Nest(row, master, Enabled)
+        if master then
+            Nest(row, master, Enabled)
+        end
         if type(DBR.toolkit.BAR_OPACITY_VERSION) == "number" then
             skip = {"opacity"}
         end
@@ -1016,11 +1032,12 @@ local function AddAspectBarSection()
             end)
         local row = Settings.CreateCheckbox(category, vertical,
             "Stack the buttons top to bottom instead of left to right.")
-        Nest(row, master, Enabled)
+        Nest(row, master, Enabled, watched)
     end
     AddAspectBarShow(saved, master, Enabled)
     WidgetSettings(widget, {scale = "Aspect bar: size", opacity = "Aspect bar: opacity"},
-        function() return saved.enabled end, {"DBR_ASPECT_BAR"}, skip)
+        function() return saved.enabled end, watched, skip)
+    return true
 end
 
 -- The demon bar (Dyre, 2026-11-29), for a Warlock: the Pet reminder's
@@ -1156,9 +1173,11 @@ local function AddReagent(reagent, master)
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(slider, range)
     end
-    Nest(switch, master, function() return saved.enabled end)
+    Nest(switch, master, function() return saved.enabled end, {"DBR_CONSUMABLES_ENABLED"})
     Nest(slider, switch, function() return saved.enabled and saved.reagents[key].on end)
 end
+
+local CONSUMABLES_TITLE = "Consumables"
 
 local function AddConsumablesSection()
     local list = DBR.ClassConsumables()
@@ -1170,40 +1189,56 @@ local function AddConsumablesSection()
     end
     -- Nothing to count yet (a Mage before Arcane Brilliance): no section.
     if not list or (not list.ammo and #known == 0) then
-        return
+        return false
     end
-    Heading("Consumables")
     local saved = DBR.db.consumables
-    local master = Flag("DBR_CONSUMABLES_ENABLED", "Enable", "consumables", "enabled", true,
-            "Show how much ammo or reagents you have left.", DBR.RefreshConsumables)
+    local watch = {"DBR_CONSUMABLES_ENABLED"}
+    local function On() return saved.enabled end
+    if Own() then
+        Heading(CONSUMABLES_TITLE)
+    end
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(CONSUMABLES_TITLE, "Show how much ammo or reagents you have left.")
+        master = Flag("DBR_CONSUMABLES_ENABLED", label, "consumables", "enabled", true, text, DBR.RefreshConsumables)
+        if Part() == "master" then
+            return true
+        end
+    end
     local onlyLow = Flag("DBR_CONSUMABLES_ONLY_LOW", "Only when low", "consumables", "onlyLow", false,
             "Show an icon only when you are down to its Warn at or fewer.", DBR.RefreshConsumables)
-    Nest(onlyLow, master, function() return saved.enabled end)
+    Nest(onlyLow, master, On, watch)
+    local function WarnAt(variable, key, range, sanitize, tooltip, switch, predicate)
+        local warn = Register(variable, Settings.VarType.Number, "Warn at", range.default,
+            function() return saved[key] end,
+            function(value)
+                saved[key] = sanitize(value)
+                DBR.RefreshConsumables()
+            end)
+        local slider = Settings.CreateSlider(category, warn, SliderOptions(range.min, range.max, range.step), tooltip)
+        if type(DBR.toolkit.AddDefaultTick) == "function" then
+            DBR.toolkit.AddDefaultTick(slider, range)
+        end
+        Nest(slider, switch, predicate)
+    end
     if list.ammo then
         local ammoSwitch = Flag("DBR_CONSUMABLE_AMMO", "Ammo", "consumables", "ammo", true,
                     "Show your equipped arrows or bullets and how many are left.", DBR.RefreshConsumables)
-        Nest(ammoSwitch, master, function() return saved.enabled end)
-        local warn = Register("DBR_AMMO_WARN", Settings.VarType.Number, "Warn at",
-            DBR.DEFAULT_AMMO_WARN, function() return saved.ammoWarn end,
-            function(value)
-                saved.ammoWarn = DBR.SanitizeAmmoWarn(value)
-                DBR.RefreshConsumables()
-            end)
-        local slider = Settings.CreateSlider(category, warn,
-            SliderOptions(DBR.AMMO_WARN_MIN, DBR.AMMO_WARN_MAX, DBR.AMMO_WARN_STEP),
-            "The ammo count that turns red and pulses.")
-        if type(DBR.toolkit.AddDefaultTick) == "function" then
-            DBR.toolkit.AddDefaultTick(slider, {min = DBR.AMMO_WARN_MIN, max = DBR.AMMO_WARN_MAX,
-                default = DBR.DEFAULT_AMMO_WARN})
-        end
-        Nest(slider, ammoSwitch, function() return saved.enabled and saved.ammo end)
+        Nest(ammoSwitch, master, On, watch)
+        WarnAt("DBR_AMMO_WARN", "ammoWarn", {min = DBR.AMMO_WARN_MIN, max = DBR.AMMO_WARN_MAX,
+            step = DBR.AMMO_WARN_STEP, default = DBR.DEFAULT_AMMO_WARN}, DBR.SanitizeAmmoWarn,
+            "The ammo count that turns red and pulses.", ammoSwitch, function() return saved.enabled and saved.ammo end)
     end
     for _, reagent in ipairs(known) do
         AddReagent(reagent, master)
     end
-    -- Its own Size and Opacity here, where you look for them (author).
-    WidgetSettings(DBR.ConsumablesWidget(), {scale = "Consumables: size", opacity = "Consumables: opacity"},
-        function() return saved.enabled end, {"DBR_CONSUMABLES_ENABLED"})
+    -- Its own Size and Opacity here, where you look for them (author). On a host
+    -- page only with sections version 2, which maps their variables.
+    if Own() or (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) >= 2 then
+        WidgetSettings(DBR.ConsumablesWidget(), {scale = "Consumables: size", opacity = "Consumables: opacity"},
+            On, watch)
+    end
+    return true
 end
 
 -- A buff's own "remind before it runs out" (Buffs.lua's lead), under its
@@ -1428,7 +1463,7 @@ end
 -- 2.17.0; Dyre, 2026-11-26: a class AddOn "should surface every setting in
 -- the wrapped addon's settings, and just pass-through the setting"). Each
 -- row reads and writes DBR's own settings, so a change on one page is the
--- change on the other. Sizes, the aspect bar, consumables, and the cast and
+-- change on the other. The reminder sizes and the cast and
 -- combo chimes stay on DBR's page only; the Drain Life flash brings its own
 -- size rows.
 local SECTIONS = {
@@ -1440,6 +1475,9 @@ local SECTIONS = {
     {key = "procs", title = "Procs", build = AddProcsSection},
     -- For a Warlock (Dyre, 2026-12-06: Warlock Tools Forever shows it).
     {key = "drainLife", title = DRAIN_LIFE_TITLE, build = AddDrainLifeSection},
+    -- For a Hunter (Dyre, 2026-12-16: Hunter Tools Forever shows it).
+    {key = "consumables", title = CONSUMABLES_TITLE, build = AddConsumablesSection},
+    {key = "aspectBar", title = ASPECT_BAR_TITLE, build = AddAspectBarSection},
 }
 
 -- Builds one section on a page. Every DBR state a row reads exists only

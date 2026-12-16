@@ -7828,7 +7828,7 @@ end
 
 sectionTest("sections: DBR registers reminders, chimes, procs, and the Drain Life flash at ADDON_LOADED", function()
     local state = fixture({class = "MAGE", known = {[INTELLECT] = true}})
-    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "chimes,drainLife,procs,reminders")
+    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "aspectBar,chimes,consumables,drainLife,procs,reminders")
     -- An older toolkit: nothing registered, no error.
     state.toolkit.SETTINGS_SECTIONS_VERSION = nil
     equal(state.dbr.RegisterSettingsSections(), false)
@@ -7944,6 +7944,28 @@ local function hostPart(state, host, key, part, filter)
     return state.toolkit.AddSettingsSection(page, layout, {addon = ADDON, key = key, host = host, part = part,
         filter = filter, link = {name = "Open Buff Reminders", button = "Open"}}), page
 end
+
+sectionTest("sections: the Aspect bar rows on a host page change DBR's own settings", function()
+    local state = ammoFixture()
+    equal(hostPart(state, "HunterToolsForever", "aspectBar", "master"), "rows")
+    equal(hostPart(state, "HunterToolsForever", "aspectBar", "rest"), "rows")
+    state.settings[hosted("HunterToolsForever", "DBR_ASPECT_BAR")]:SetValue(false)
+    equal(state.dbr.db.aspectBar.enabled, false)
+    equal(#state.toolkit.SettingsSectionFailures(), 0)
+    equal(hostPart(fixture({class = "PRIEST"}), "HunterToolsForever", "aspectBar", "master"), nil)
+end)
+
+sectionTest("sections: the Consumables rows on a host page change DBR's own settings", function()
+    local state = ammoFixture()
+    equal(hostPart(state, "HunterToolsForever", "consumables", "master"), "rows")
+    equal(hostPart(state, "HunterToolsForever", "consumables", "rest"), "rows")
+    state.settings[hosted("HunterToolsForever", "DBR_AMMO_WARN")]:SetValue(300)
+    equal(state.dbr.db.consumables.ammoWarn, 300)
+    state.settings[hosted("HunterToolsForever", "DBR_CONSUMABLES_ENABLED")]:SetValue(false)
+    equal(state.dbr.db.consumables.enabled, false)
+    local priest = fixture({class = "PRIEST"})
+    equal(hostPart(priest, "HunterToolsForever", "consumables", "master"), nil)
+end)
 
 test("greying: Enable off greys every row under it, grandchildren too, and they are told to re-check", function()
     local state = fixture({class = "MAGE", known = {[INTELLECT] = true}})
