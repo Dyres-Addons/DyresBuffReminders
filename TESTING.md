@@ -22,7 +22,7 @@
 
 ```sh
 .tools/luarocks-3.13.0-win32/win32/lua5.1/bin/lua5.1.exe tests/run.lua
-.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
+.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua LowWarnings.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
 # The proc cue tests (1.13.0) need ../DyresToolkit with proc engine 2; with
 # the copy in tests/toolkit they say "skipped" and pass.
 .tools/python-3.13.7/python.exe -m unittest discover -s tests -p 'test_*.py'
@@ -38,8 +38,8 @@ python.org 3.13.7 embeddable archive, and actionlint 1.7.12 under the ignored
 
 - `SECURE_ACTIONS.spell` (Blizzard_FrameXML/SecureTemplates.lua) calls
   `CastSpellByID(spellID, unit)` when the `spell` attribute is a number, else
-  `CastSpellByName(spell, unit)`. Single buffs are cast by name (the client
-  picks your highest rank); group versions by ID, because each rank has its
+  `CastSpellByName(spell, unit)`. Single buffs are cast by your highest known
+  rank's name (the client picks that rank); group versions by ID, because each rank has its
   own reagent.
 - `C_SpellBook.IsSpellKnown(spellID)` returns a bool (`AllowedWhenUntainted`
   arguments). `C_Spell.GetSpellName` and `GetSpellTexture` may return nothing
@@ -184,7 +184,7 @@ TalentsForeverBook names on Forever; none confirmed in client): Arcane
 Concentration 11213, 12574-12577; Nature's Grace 16880; Flurry 12319,
 12971-12974; Nightfall 18094, 18095; Omen of Clarity 16864; Elemental Focus
 16164; from DSU 1.4: Missile Barrage 400588, 1326083; Fingers of Frost
-400647; Decimation 440870. A proc whose talent you have but whose rows do
+400647; Decimation 440870; Heating Up 400624 (buff 400625). A proc whose talent you have but whose rows do
 not show means a wrong talent ID: report it with `/dbr debug`.
 
 ## In-client checklist
@@ -222,6 +222,24 @@ not show means a wrong talent ID: report it with `/dbr debug`.
       rows greyed; on again, each proc as it was. WTF's top page: "Proc arcs
       and sounds"; off there, DBR's Enable is off too.
 
+- [ ] Low mana warning, Forever, a class with mana, `/console scriptErrors 1`:
+      spend mana out of combat to 33% or less: "Low mana" pulses; drink above
+      33%: it goes. `/dbr debug` says `debug lowMana ... readable=` (false if
+      the game hides your mana out of combat).
+- [ ] Low mana sound, Forever, with Dyre's Sounds and a voice set: start a fight
+      at 33% or less: the voice says "Low mana", with no number and no error.
+      Start one above it: silence (proves an empty hidden text says nothing).
+      Leave and enter combat within 10 s: not said again.
+- [ ] Low mana warning, Druid in Cat or Bear Form: it follows mana. A Warrior or
+      Rogue: the rows are greyed. Dead, or on a flight path: hidden.
+- [ ] Low mana, Classic Era: the same, and the sound row has a list; the chosen
+      sound plays, only at or below the level.
+- [ ] Low mana and low health: a new character has both off.
+- [ ] Low health warning, Forever, any class, turned on: drop to 30% or less:
+      "Low health" pulses red; heal above it: it goes. Start a fight that low:
+      the voice says "Low health" once, with no error. Health dropping in a
+      fight: no sound. Both warnings on: they do not overlap.
+- [ ] Low health, Classic Era: the same, and the sound row has a list.
 - [ ] Drain Life flash, Warlock on Forever: channel Drain Life at full health,
       in and out of combat: the icon flashes with its glow, and no Lua error
       with `/console scriptErrors 1` (proves `SetAlpha` takes the curve's
@@ -724,6 +742,12 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       A Hunter: `/dbr show mongoose` shows it green. A Druid: `/dbr show
       clear` and `/dbr show nature's` show the Nature vines in their own
       greens; their Color rows are greyed.
+- [ ] Heating Up, unreleased, a Mage with the talent: `/dbr debug` says `Heating
+      Up: talent known, buff IDs 400625 (named)`. Crit with Fireball or Scorch, or
+      hit with Fire Blast: the left Fire arc and a sound; a second stack: a sound;
+      the third: the right arc too and a sound. Both drain over 20 s and go when
+      Pyroblast uses the buff. The game draws no overlay of its own. `/dbr show
+      heating` shows both. Mage Tools Forever's Procs page has its rows.
 - [ ] Riposte, unreleased, a Rogue with the talent. `/dbr probe on`, then
       parry an attack: a `probe Riposte usable=true` line confirms 14251 and
       the parry trigger on Forever. `/dbr probe off`: on the next parry the

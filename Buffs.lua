@@ -6,8 +6,8 @@ local _, DBR = ...
 -- (author): Dampen and Amplify Magic, and Paladin Blessings.
 --
 -- key: saved per character, unique across classes. spells: the ranks you can
--- cast yourself, lowest first. A click casts spells[1]'s name, which the
--- client casts at your highest rank, unless prefer is given: then a click
+-- cast yourself, lowest first. A click casts your highest known rank's
+-- name (a language can name ranks apart), unless prefer is given: then a click
 -- recasts the one you used last, else the first of prefer you know (for buffs
 -- with several spells, such as a Mage's armors); with best, always the first
 -- of prefer you know, never the last one (Demon Armor). group: the buff also goes on

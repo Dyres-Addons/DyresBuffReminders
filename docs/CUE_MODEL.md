@@ -92,7 +92,7 @@ Notes per family:
 | Seal timer (Paladin) | Upkeep | Clickable; timer bar from your own cast |
 | Ammo and reagents | Counter | A count on an icon; red when low; not clickable |
 | Cooldown chimes | Ready | Timed from your own cast |
-| Procs (1.13.0): Missile Barrage, Fingers of Frost, Nightfall, Decimation, Clearcastings, Nature's Grace, Flurry | Proc | Arcs and sound through the toolkit's proc engine 2; Proc Chimes (sound only) with an older toolkit |
+| Procs (1.13.0): Missile Barrage, Fingers of Frost, Heating Up (2026-12-16), Nightfall, Decimation, Clearcastings, Nature's Grace, Flurry | Proc | Arcs and sound through the toolkit's proc engine 2; Proc Chimes (sound only) with an older toolkit |
 | Procs (1.13.0): Overpower, Revenge; Mongoose Bite (1.13.4) | Window | Usable procs in the same engine: arcs and sound |
 | Combo point chimes (Rogue, Druid) | Counter | Rising notes |
 | Drain Life flash (Warlock) | Counter | While channeling Drain Life with health at or above a set percent (and mana at or below one); step curves into nested alphas, never reading the secret health or mana |

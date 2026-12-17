@@ -747,13 +747,26 @@ local function Carries(item)
     return not DBR.IsSecret(count) and type(count) == "number" and count > 0
 end
 
+-- The name of the highest rank you know, which the client casts at that rank.
+-- Never just rank 1's: a language can name ranks apart (Portuguese: Arcane
+-- Intellect rank 1 is "Inteligência Arcana", as Arcane Brilliance; ranks 2 to
+-- 5 are "Intelecto Arcano"). A pet's spell is not yours to know: its first.
+local function BestName(reminder)
+    for index = #reminder.spells, 1, -1 do
+        local id = reminder.spells[index]
+        if Knows(id) then
+            return C_Spell.GetSpellName(id)
+        end
+    end
+    return C_Spell.GetSpellName(reminder.spells[1])
+end
+
 -- The spell a click casts on you or one member: for buffs with several
 -- spells, the last one you cast, else your best known (always the best known
--- with Buffs.lua's best); else the buff's name, which the client casts at
--- your highest rank.
+-- with Buffs.lua's best); else the buff's name (BestName).
 local function SingleSpell(reminder)
     if not reminder.prefer then
-        return Known(reminder) and C_Spell.GetSpellName(reminder.spells[1]) or nil
+        return Known(reminder) and BestName(reminder) or nil
     end
     -- Only a spell that may be remembered: never a forgotten one (Cheetah).
     local last = not reminder.best and DBR.db.last[reminder.key] or nil

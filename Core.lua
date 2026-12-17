@@ -113,6 +113,10 @@ local REQUIRED_NAMESPACE = {
     "ReportConsumablesDebug", "SanitizeAspectBar", "InitializeAspectBar", "RefreshAspectBar", "AspectBarWidget",
     "ReportAspectBarDebug", "SanitizeDrainLife", "InitializeDrainLife", "RefreshDrainLife", "DrainLifeWidget",
     "DrainLifeKnown", "ReportDrainLifeDebug",
+    "ManaCurve", "PlainManaAlpha", "SanitizeLowMana", "HasMana", "LowManaReadable", "InitializeLowMana",
+    "RefreshLowMana", "PreviewLowMana", "LowManaWidget", "ReportLowManaDebug",
+    "LowHealthCurve", "PlainLowHealthAlpha", "SanitizeLowHealth", "LowHealthReadable", "InitializeLowHealth",
+    "RefreshLowHealth", "PreviewLowHealth", "LowHealthWidget", "ReportLowHealthDebug",
     "ClassChimes", "SoundLibrary", "ReportMissingSounds", "SanitizeChimes", "ImportChimes", "ReportOtherChimes",
     "InitializeChimes", "PreviewChime", "ReportChimesDebug",
     "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc", "ShowProc",
@@ -259,6 +263,10 @@ function DBR.SanitizeDB(db)
     if DBR.SanitizeDrainLife then
         db.drainLife = DBR.SanitizeDrainLife(db.drainLife, SanitizePosition)
     end
+    if DBR.SanitizeLowMana and DBR.SanitizeChimeSound then
+        db.lowMana = DBR.SanitizeLowMana(db.lowMana, SanitizePosition)
+        db.lowHealth = DBR.SanitizeLowHealth(db.lowHealth, SanitizePosition)
+    end
     if DBR.SanitizeChimes and type(DBR.CHIME_SPELLS) == "table" then
         db.chimes = DBR.SanitizeChimes(db.chimes)
     end
@@ -353,6 +361,8 @@ function DBR.ApplyProfile()
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
     DBR.RefreshDrainLife()
+    DBR.RefreshLowMana()
+    DBR.RefreshLowHealth()
     -- The copy wins over a later first-run import from Dyre's Shields Up.
     DBR.db.procCuesImported = true
     DBR.ApplyProcs()
@@ -445,6 +455,8 @@ function DBR.ApplyLocked(locked)
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
     DBR.RefreshDrainLife()
+    DBR.RefreshLowMana()
+    DBR.RefreshLowHealth()
 end
 
 -- /dbr unlock and /dbr lock: one layout mode for every Dyre's AddOn.
@@ -487,6 +499,8 @@ function DBR.ReportDebug()
     DBR.ReportConsumablesDebug()
     DBR.ReportAspectBarDebug()
     DBR.ReportDrainLifeDebug()
+    DBR.ReportLowManaDebug()
+    DBR.ReportLowHealthDebug()
     DBR.ReportChimesDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportProcsDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportCastsDebug(not DBR.IsSecret(class) and class or nil)
@@ -563,6 +577,8 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.InitializeConsumables(class)
     DBR.InitializeAspectBar(class)
     DBR.InitializeDrainLife(class)
+    DBR.InitializeLowMana()
+    DBR.InitializeLowHealth()
     if #DBR.ClassReminders() == 0 then
         DBR.Report("There are no buff reminders for your class yet.")
     end

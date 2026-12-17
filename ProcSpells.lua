@@ -98,7 +98,12 @@ DBR.PROC_SOUNDS = {
 -- Mongoose Bite (1.13.4, usable 1495, as Overpower: no talents, so the engine
 -- shows it once you know the spell itself), and Riposte (1.21.0, usable
 -- 14251, the same way: the engine shows it once you know the spell), and
--- Counterattack (1.21.0, usable 19306, the same). DBR's own
+-- Counterattack (1.21.0, usable 19306, the same). Heating Up (brainsenhh on
+-- CurseForge, 2026-12-16; Forever build 1.60.1.71427's spell data): talent
+-- 400624, buff 400625, 20 s, up to 3 stacks, each a quarter off your next
+-- Pyroblast's cast time; stacks = 3, so the right arc shows at three, and the
+-- sound plays at each stack. Classic Era has the IDs only as Season of
+-- Discovery's Hot Streak (no stacks). DBR's own
 -- Proc Chimes before 1.13.0 (sound only by default, arcOn = false, until
 -- 1.21.0: Mage Clearcasting has its own purple and Nature's Grace its Nature
 -- look, so their arcs start on, Dyre, 2026-12-06; Flurry stays sound only; Dyre's
@@ -166,6 +171,10 @@ DBR.PROC_CUES = {
         talents = {400647}, ids = {400670, 44544}, color = {0.7, 0.95, 1}, sound = "frostyicespell1",
         stacks = 2, look = "frost",
         tooltip = "\n\nWith two charges up, both arcs show; when you use one, the right arc goes."},
+    {key = "heatingup", label = "Heating Up", buff = "Heating Up", class = "MAGE",
+        talents = {400624}, ids = {400625}, color = {1, 0.45, 0.1}, sound = "powerup",
+        stacks = 3, look = "fire",
+        tooltip = "\n\nThe left arc shows from the first stack, and both show at three, when Pyroblast is fastest."},
     {key = "mageclearcasting", label = "Clearcasting", buff = "Clearcasting",
         class = "MAGE", talents = {11213, 12574, 12575, 12576, 12577}, ids = {12536}, color = {0.75, 0.45, 1},
         sound = "magical", soundOn = false,

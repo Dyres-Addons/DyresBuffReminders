@@ -1143,6 +1143,109 @@ local function AddDrainLifeSection()
     return true
 end
 
+-- The low mana and low health warnings (Dyre, 2026-12-16; low mana from
+-- FreedomIsntFree on CurseForge): its switch, the level, the warning and the
+-- sound each with a switch, then its size. Both are off by default. Greyed,
+-- never hidden, where it does not apply (low mana for a class without mana);
+-- no size rows there, as there is no widget. Where the game hides the value
+-- (Forever) the sound is always the game's voice (LowWarnings.lua), so no
+-- choice.
+local LOW_MANA_TITLE = "Low mana warning"
+local LOW_HEALTH_TITLE = "Low health warning"
+
+local function AddLowWarningSection(spec)
+    local sections = tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0
+    if not Own() and sections < 2 then
+        return false
+    end
+    local saved = DBR.db[spec.key]
+    local function On() return saved.enabled and spec.applies() end
+    local prefix = spec.prefix
+    local watch = {prefix}
+    if Own() and Part() == "all" then
+        Heading(spec.title)
+    end
+    local master
+    if Part() ~= "rest" then
+        local label, text = MasterLabel(spec.title, spec.tooltip)
+        master = Flag(prefix, label, spec.key, "enabled", false, text, spec.refresh)
+        if type(master) == "table" and type(master.AddModifyPredicate) == "function" then
+            master:AddModifyPredicate(spec.applies)
+        end
+        if Part() == "master" then
+            return true
+        end
+    end
+    local level = Register(prefix .. "_LEVEL", Settings.VarType.Number, spec.levelLabel, spec.default,
+        function() return saved.level end,
+        function(value)
+            saved.level = spec.sanitizeLevel(value)
+            spec.refresh()
+        end)
+    local slider = Settings.CreateSlider(category, level, SliderOptions(spec.min, spec.max, spec.step, true),
+        spec.levelTooltip)
+    if type(DBR.toolkit.AddDefaultTick) == "function" then
+        DBR.toolkit.AddDefaultTick(slider, {min = spec.min, max = spec.max, default = spec.default})
+    end
+    Nest(slider, master, On, watch)
+    Nest(Flag(prefix .. "_WARNING", "Show it on screen", spec.key, "warning", true,
+        "Show \"" .. spec.text .. "\" on screen while your " .. spec.noun .. " is that low.", spec.refresh),
+        master, On, watch)
+    local label = "Sound when a fight starts"
+    local library = DBR.SoundLibrary()
+    if not library or not spec.readable() or not HasCheckboxDropdown(library) then
+        Nest(Flag(prefix .. "_SOUND", label, spec.key, "sound", true,
+            "Hear \"" .. spec.text .. "\" when a fight starts while your " .. spec.noun .. " is that low.",
+            function() end), master, On, watch)
+    else
+        local switch = Register(prefix .. "_SOUND", Settings.VarType.Boolean, label, true,
+            function() return saved.sound end,
+            function(value) saved.sound = value == true end)
+        local sound = Register(prefix .. "_SOUND_KEY", Settings.VarType.String, "Sound", spec.defaultSound,
+            function() return saved.soundKey end,
+            function(value)
+                local key = library.Resolve(value)
+                if key then
+                    saved.soundKey = key
+                    spec.preview()
+                end
+            end)
+        local row = CreateSettingsCheckboxDropdownInitializer(switch, label,
+            "Play a sound when a fight starts while your " .. spec.noun .. " is that low.", sound, library.Choices(),
+            "Sound", "The sound to play; Text to Speech says \"" .. spec.text .. "\".")
+        layout:AddInitializer(row)
+        library.SetupCheckboxMenu(row)
+        Nest(row, master, On, watch)
+    end
+    if spec.widget() then
+        WidgetSettings(spec.widget(), {scale = spec.title .. ": size", opacity = spec.title .. ": opacity"}, On, watch)
+    end
+    return true
+end
+
+local function AddLowManaSection()
+    return AddLowWarningSection({key = "lowMana", prefix = "DBR_LOW_MANA", title = LOW_MANA_TITLE,
+        tooltip = "Warn you while your mana is low, so you can drink before the next fight.",
+        text = DBR.LOW_MANA_TEXT, noun = "mana", levelLabel = "Mana at or below",
+        levelTooltip = "How low your mana gets before you are warned.",
+        min = DBR.LOW_MANA_MIN, max = DBR.LOW_MANA_MAX, step = DBR.LOW_MANA_STEP, default = DBR.DEFAULT_LOW_MANA,
+        defaultSound = DBR.DEFAULT_LOW_MANA_SOUND, sanitizeLevel = DBR.SanitizeLowManaLevel,
+        applies = DBR.HasMana, readable = DBR.LowManaReadable, refresh = DBR.RefreshLowMana,
+        preview = DBR.PreviewLowMana, widget = DBR.LowManaWidget})
+end
+
+local function AddLowHealthSection()
+    return AddLowWarningSection({key = "lowHealth", prefix = "DBR_LOW_HEALTH", title = LOW_HEALTH_TITLE,
+        tooltip = "Warn you while your health is low, so you can heal up before the next fight.",
+        text = DBR.LOW_HEALTH_TEXT, noun = "health", levelLabel = "Health at or below",
+        levelTooltip = "How low your health gets before you are warned.",
+        min = DBR.LOW_HEALTH_MIN, max = DBR.LOW_HEALTH_MAX, step = DBR.LOW_HEALTH_STEP,
+        default = DBR.DEFAULT_LOW_HEALTH, defaultSound = DBR.DEFAULT_LOW_HEALTH_SOUND,
+        sanitizeLevel = DBR.SanitizeLowHealthLevel, applies = function() return true end,
+        readable = DBR.LowHealthReadable, refresh = DBR.RefreshLowHealth, preview = DBR.PreviewLowHealth,
+        widget = DBR.LowHealthWidget})
+end
+
 -- Consumables (Part B), for a class with any (DBR.CONSUMABLES): Enable, then
 -- Ammo and its Warn at (bow, gun, and crossbow classes), then each reagent
 -- whose spell you know at login, with its own Warn at.
@@ -1540,6 +1643,8 @@ local SECTIONS = {
     -- For a Hunter (Dyre, 2026-12-16: Hunter Tools Forever shows it).
     {key = "consumables", title = CONSUMABLES_TITLE, build = AddConsumablesSection},
     {key = "aspectBar", title = ASPECT_BAR_TITLE, build = AddAspectBarSection},
+    {key = "lowMana", title = LOW_MANA_TITLE, build = AddLowManaSection},
+    {key = "lowHealth", title = LOW_HEALTH_TITLE, build = AddLowHealthSection},
     -- Last: DBR's own page picks its sections by place, and has no use for this.
     {key = "petTaunt", title = "Pet Taunt Warning", build = AddPetTauntSection},
 }
@@ -1609,6 +1714,8 @@ function DBR.InitializeOptions()
     AddAspectBarSection()
     AddDemonBarSection()
     Section(4)
+    Section(7)
+    Section(8)
     AddConsumablesSection()
     Section(2)
     Section(3)

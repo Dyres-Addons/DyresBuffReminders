@@ -5,6 +5,15 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.23.0
+### Features
+- Mage: **Heating Up** is now a proc, with Fire arcs and a sound. The left arc shows from your first stack, and both arcs show at three, when your next Pyroblast is fastest. The sound plays as each stack goes on, and the arcs drain with the time left. It has its own switches, sound, and look under Procs. Thanks to brainsenhh on CurseForge for the idea.
+- **Low mana warning**, for every class with mana. Turn it on under Low mana warning in `/dbr`, and "Low mana" pulses on screen while your mana is at or below 33%, so you notice it before the next pull, not halfway through it. Start a fight that low, and you hear it too. Set your own percent, turn the warning or the sound off, and drag the warning anywhere with `/dbr unlock`. On Forever the sound is always the game's voice saying "Low mana", because the game hides your mana from AddOns. On Classic Era you can pick any sound. Needs Dyre's Sounds for the sound. Thanks to FreedomIsntFree on CurseForge for the idea.
+- **Low health warning**, for every class. It works like the low mana warning: turn it on under Low health warning in `/dbr`, and "Low health" pulses red on screen while your health is at or below 30%. Start a fight that low, and you hear it too.
+
+### Fixes
+- Mage, on a Portuguese client: the Arcane Intellect button now casts your highest rank. The game gives rank 1 the same name as Arcane Brilliance there, so a click could cast the wrong one. Thanks to the CurseForge player who reported it.
+
 ## 1.22.2
 ### Fixes
 - "Warn: pet taunt on in a group" works from this AddOn's settings again when you also have Dyre's Threat and Combat Tools. Before, it was greyed out and you had to change it there. It's one switch now, and you can flip it in either place.

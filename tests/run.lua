@@ -209,6 +209,7 @@ name("Whirlwind", 1680)
 name("Intervene", 3411)
 name("Riposte", 14251)
 name("Counterattack", 19306)
+name("Heating Up", 400624, 400625)
 local BLINK, FROST_NOVA, FROST_NOVA_4, COLD_SNAP, FIREBALL = 1953, 122, 10230, 12472, 133
 local KICK_2, SPRINT, PREPARATION = 1767, 2983, 14185
 local SIBLING_SOUNDS = "../DyresSounds"
@@ -1045,6 +1046,9 @@ local function fixture(options)
             function button:SetDurationBar(region, barOptions)
                 self.display.bar, self.display.barOptions = region, barOptions
             end
+            function button:SetApplicationBar(region, barOptions)
+                self.display.stackGate, self.display.stackOptions = region, barOptions
+            end
             slotOptions.initializeFrame(button)
             self.slots = self.slots or {}
             self.slots[#self.slots + 1] = {key = key, filter = filter, button = button,
@@ -1235,8 +1239,8 @@ local function fixture(options)
     end
     env.DyresBuffRemindersDB = options.db
     state.env = env
-    -- options.beforeLogin(env): a test's change to the globals before startup.
-    if options.beforeLogin then options.beforeLogin(env) end
+    -- options.beforeLogin(env, state): a test's change to the globals before startup.
+    if options.beforeLogin then options.beforeLogin(env, state) end
     state.emit("ADDON_LOADED", "DyresToolkit")
     state.emit("ADDON_LOADED", ADDON)
     state.emit("PLAYER_LOGIN")
@@ -1337,7 +1341,7 @@ end
 test("the TOC loads every runtime file in order, with the release metadata", function()
     equal(table.concat(RUNTIME_FILES, ","),
         "Commands.lua,Core.lua,Buffs.lua,Reminders.lua,AuraEngine.lua,Seals.lua,Consumables.lua,AspectBar.lua,"
-            .. "DrainLife.lua,ChimeSpells.lua,"
+            .. "DrainLife.lua,LowWarnings.lua,ChimeSpells.lua,"
             .. "Chimes.lua,"
             .. "ProcSpells.lua,Procs.lua,Probe.lua,Options.lua")
     local state = fixture()
@@ -1393,11 +1397,11 @@ test("a mixed install stays off and says what to do", function()
     local noBuffs = fixture({files = {"Commands.lua", "Core.lua", "Reminders.lua", "Seals.lua", "Options.lua"}})
     contains(noBuffs.last(), "missing Buffs.lua, Seals.lua, ChimeSpells.lua, or ProcSpells.lua")
     local noChimes = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
         "Options.lua"}})
     contains(noChimes.last(), "missing ClassChimes")
     local noProcs = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
         "Options.lua"}})
     contains(noProcs.last(), "missing ClassProcs")
 end)
@@ -1508,7 +1512,7 @@ test("a class without buffs loads, says so once, and shows nothing", function()
     contains(state.last(), "no buff reminders for your class yet")
     equal(state.widget("arcaneIntellect"), nil)
     equal(state.icon("arcaneIntellect"), nil)
-    equal(#state.toolkit.Widgets(ADDON), 1, "only the Consumables bar (any class may carry a gun)")
+    equal(#state.toolkit.Widgets(ADDON), 2, "the Consumables bar (any class may carry a gun) and the low health warning")
     equal(state.env.DyresBuffRemindersConsumables.shown, false, "hidden without an ammo weapon")
     equal(state.page() ~= nil, true, "the settings page still opens")
     state.clear()
@@ -1640,6 +1644,70 @@ test("a secret range answer counts as in range; no range API means in range", fu
     noRange.buff("player", "Arcane Intellect")
     noRange.party({{name = "Healy", class = "PRIEST"}})
     equal(noRange.icon("arcaneIntellect").attributes.unit1, "party1")
+end)
+-- The Portuguese client (SpellName, builds 1.60.1 and 1.15.9) names Arcane Intellect rank 1 as Arcane
+-- Brilliance, "Inteligência Arcana", and ranks 2 to 5 "Intelecto Arcano" (a CurseForge report, 2026-12-16).
+test("Portuguese names: a click casts your own rank's name, never rank 1's, which is also Arcane Brilliance's", function()
+    local saved = {}
+    for _, id in ipairs({1459, 1460, 1461, 10156, 10157, BRILLIANCE}) do
+        saved[id] = SPELLS[id]
+        SPELLS[id] = "Intelecto Arcano"
+    end
+    SPELLS[1459], SPELLS[BRILLIANCE] = "Inteligência Arcana", "Inteligência Arcana"
+    local ok, message = pcall(function()
+        for _, case in ipairs({
+            {known = {[1459] = true}, spell = "Inteligência Arcana", id = 1459, what = "rank 1 only"},
+            {known = {[1460] = true}, spell = "Intelecto Arcano", id = 1460, what = "only the trained rank known"},
+            {known = {[1459] = true, [1460] = true}, spell = "Intelecto Arcano", id = 1460, what = "ranks 1 and 2"},
+            {known = {[1459] = true, [10157] = true, [BRILLIANCE] = true}, spell = "Intelecto Arcano", id = 10157,
+                what = "Brilliance known"},
+        }) do
+            local state = fixture({known = case.known})
+            local icon = state.icon("arcaneIntellect")
+            equal(icon.attributes.spell1, case.spell, case.what .. ": on you")
+            equal(icon.texture.texture, 2000 + case.id, case.what .. ": that rank's picture")
+            state.buff("player", "Inteligência Arcana")
+            state.party({{name = "Healy", class = "PRIEST"}})
+            equal(icon.attributes.unit1, "party1", case.what .. ": either name counts as the buff")
+            equal(icon.attributes.spell1, case.spell, case.what .. ": on a member")
+            icon.scripts.OnEnter(icon)
+            equal(state.tooltip[3], "Click: " .. case.spell .. " on Healy.", case.what .. ": the tooltip")
+            state.buff("party1", "Intelecto Arcano")
+            state.update("UNIT_AURA", "party1")
+            equal(icon.attributes.spell1, case.spell, case.what .. ": armed for combat")
+        end
+        local group = fixture({known = {[10157] = true, [BRILLIANCE] = true}, carried = {[ARCANE_POWDER] = 5}})
+        group.carried[ARCANE_POWDER] = 5
+        group.party({{name = "Healy", class = "PRIEST"}})
+        equal(group.icon("arcaneIntellect").attributes.spell1, BRILLIANCE, "two missing: Brilliance, by ID")
+    end)
+    for id, text in pairs(saved) do SPELLS[id] = text end
+    equal(ok, true, tostring(message))
+end)
+test("every buff cast by name uses the name of the highest rank you know", function()
+    local probe = fixture({known = {[INTELLECT] = true}})
+    local checked = 0
+    for class, list in pairs(probe.dbr.BUFFS) do
+        for _, reminder in ipairs(list) do
+            if #reminder.spells > 1 and not reminder.prefer and not reminder.petSpell then
+                local low, high = reminder.spells[1], reminder.spells[#reminder.spells]
+                local saved = SPELLS[low]
+                SPELLS[low] = "Another name"
+                local ok, message = pcall(function()
+                    local state = fixture({class = class, known = {[low] = true, [high] = true},
+                        db = {spells = {[reminder.key] = true}}})
+                    local icon = state.icon(reminder.key)
+                    local cast = icon.attributes.spell1 or icon.attributes.macrotext1
+                    contains(cast, SPELLS[high], reminder.key)
+                    equal(cast:find("Another name", 1, true), nil, reminder.key)
+                end)
+                SPELLS[low] = saved
+                equal(ok, true, reminder.key .. ": " .. tostring(message))
+                checked = checked + 1
+            end
+        end
+    end
+    equal(checked, 8, "Intellect, Battle Shout, Mark, Thorns, and four Priest buffs")
 end)
 test("with two or more missing, Arcane Brilliance if you know it and carry Arcane Powder", function()
     local state = fixture({known = {[INTELLECT] = true, [BRILLIANCE] = true}})
@@ -2471,7 +2539,7 @@ test("sizes sit in their sections: the reminder icons', then the seal timer's, a
     equal(sealAt > iconsAt, true, "then the seal timer's")
     local headings = {}
     for _, row in ipairs(state.headings) do headings[#headings + 1] = row.heading end
-    equal(table.concat(headings, "|"), "Reminders|Chimes", "no Size and Opacity section")
+    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Chimes", "no Size and Opacity section")
     local _, chimesAt = state.row("DBR_CHIMES_ENABLED")
     equal(sealAt < chimesAt, true)
 end)
@@ -4492,7 +4560,7 @@ test("the settings page lists your class's buffs, each group switch under its bu
     local names = {}
     for _, row in ipairs(page.initializers) do
         if row.setting then
-            if row.setting.variable == "DBR_CHIMES_ENABLED" then break end
+            if row.setting.variable == "DBR_LOW_MANA" then break end
             names[#names + 1] = row.setting.name
         end
     end
@@ -5340,9 +5408,10 @@ test("the settings page: a Chimes section with its own switch, lead, and spells"
     equal(state.headings[1].heading, "Reminders")
     equal(state.settings.DBR_ENABLED.name, "Enable", "the page already says Buff Reminders")
     equal(state.settings.DBR_CHIMES_ENABLED.name, "Enable")
-    equal(state.headings[2].heading, "Chimes", "a Mage has no consumables; sizes sit in their sections")
+    equal(state.headings[3].heading, "Low health warning")
+    equal(state.headings[4].heading, "Chimes", "a Mage has no consumables; sizes sit in their sections")
     local switch, switchAt = state.row("DBR_CHIMES_ENABLED")
-    equal(page.initializers[switchAt - 1], state.headings[2], "the section starts with its heading")
+    equal(page.initializers[switchAt - 1], state.headings[4], "the section starts with its heading")
     local _, leadAt = state.row("DBR_LEAD")
     equal(leadAt < switchAt, true, "after the buff reminders")
     local lead = state.row("DBR_CHIME_LEAD")
@@ -5390,7 +5459,7 @@ test("the settings page: a Chimes section with its own switch, lead, and spells"
         equal(oldDropdown.predicate(), false)
     end
     local knight = fixture({class = "DEATHKNIGHT"})
-    equal(knight.headings[3].heading, "Your class has no chime spells yet.")
+    equal(knight.headings[5].heading, "Your class has no chime spells yet.")
 end)
 test("without Dyre's Sounds chimes are timed, nothing plays, and DBR says so once", function()
     local state = fixture({sounds = "none", db = {chimes = {sounds = {blink = "effectmagical"}}}})
@@ -5699,7 +5768,7 @@ test("procs: the settings page has a Procs section, one row per proc, aura sound
     local state = fixture({class = "DRUID"})
     local headings = {}
     for _, heading in ipairs(state.headings) do headings[#headings + 1] = heading.heading end
-    equal(table.concat(headings, "|"), "Reminders|Chimes|Procs|Cast Chimes|Combo Point Chimes",
+    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Chimes|Procs|Cast Chimes|Combo Point Chimes",
         "no Consumables before Rebirth; Combo Point Chimes last")
     equal(state.settings.DBR_PROCS_ENABLED.name, "Enable")
     local switch, switchAt = state.row("DBR_PROCS_ENABLED")
@@ -6085,7 +6154,7 @@ test("toolkit: every DBR frame is a widget; DBR never moves, scales, or saves on
     local widgets = state.toolkit.Widgets(ADDON)
     local keys = {}
     for _, widget in ipairs(widgets) do keys[#keys + 1] = widget.dyre.widgetKey end
-    equal(table.concat(keys, ","), "buff_righteousFury,warnings,seal",
+    equal(table.concat(keys, ","), "buff_righteousFury,warnings,seal,lowMana,lowHealth",
         "a Paladin has no consumables; its warnings' message box is a widget")
     local fury, seal = state.icon("righteousFury"), state.env.DyresBuffRemindersSeal
     equal(fury.scripts.OnMouseWheel, nil, "no wheel resize of DBR's own")
@@ -6498,7 +6567,7 @@ test("Aspect bar: its settings, and a default place clear of every other DBR wid
     local widgets = state.toolkit.Widgets(ADDON)
     local keys = {}
     for _, widget in ipairs(widgets) do keys[#keys + 1] = widget.dyre.widgetKey end
-    equal(table.concat(keys, ","), "buff_aspect,buff_hunterPet,warnings,consumables,aspectBar")
+    equal(table.concat(keys, ","), "buff_aspect,buff_hunterPet,warnings,consumables,aspectBar,lowMana,lowHealth")
     clear(widgets)
     -- Vertical keeps the top edge, so it grows down, away from the reminders.
     setVertical(state, true)
@@ -7043,7 +7112,7 @@ test("proc looks: each look's two textures ship, 256 x 512, 32-bit, top-left ori
         end
     end
     equal(table.concat(defaults, ","),
-        "fingersoffrost=frost,nightfall=shadow,decimation=fire,druidclearcasting=nature,naturesgrace=nature,"
+        "fingersoffrost=frost,heatingup=fire,nightfall=shadow,decimation=fire,druidclearcasting=nature,naturesgrace=nature,"
             .. "flurry=fire,"
             .. "overpower=steel,revenge=steel,"
             .. "mongoosebite=steel,counterattack=steel,riposte=steel,quickstrikes=steel")
@@ -7159,6 +7228,39 @@ engineTest("proc cues: Riposte has Steel arcs and sound once the Rogue knows it;
     equal(state.played[1].speech, "Riposte")
     local early = fixture({class = "ROGUE", procEngine = true, known = {}})
     equal(early.dbr.ProcCuesHandle().Known("riposte"), false, "no talent yet: no cue")
+end)
+
+-- Heating Up (brainsenhh on CurseForge, 2026-12-16): three stacks, so the right arc waits for the third.
+engineTest("proc cues: Heating Up: Fire arcs, the right one at three stacks, a sound at each stack", function()
+    local state = fixture({class = "MAGE", procEngine = true, known = {[400624] = true}})
+    local handle = state.dbr.ProcCuesHandle()
+    equal(handle.Known("heatingup"), true)
+    equal(state.toolkit.KindOwner("proc:heatingup"), "DyresBuffReminders")
+    equal(state.dbr.db.procCues.arc.heatingup, true, "arcs on")
+    equal(state.dbr.db.procCues.sound.heatingup, true, "sound on")
+    if type(handle.Look) == "function" then
+        equal(handle.Look("heatingup"), "fire")
+    end
+    local left = handle.Container("heatingup", "left").slots[1]
+    local right = handle.Container("heatingup", "right").slots[1]
+    equal(left.ids[400625], true, "the buff")
+    equal(left.ids[400624], nil, "never the talent, which has the same name")
+    equal(left.button.display.stackGate, nil, "the left arc: from the first stack")
+    equal(right.button.display.stackOptions.minApplications, 3, "the right arc: at three")
+    local triggers = {}
+    for _, entry in pairs(state.auraSounds) do
+        if entry.info.spellID == 400625 then triggers[entry.trigger] = true end
+    end
+    equal(triggers[0], true, "a sound for the first stack")
+    equal(triggers[1], true, "and for each one after it")
+    equal(type(cueRow(state, "heatingup", "arc")), "table", "its own rows")
+    equal(type(cueRow(state, "heatingup", "sound")), "table")
+    state.slash("show heat")
+    if type(handle.Sample) == "function" then
+        equal(handle.Sample(), "heatingup")
+    end
+    equal(fixture({class = "MAGE", procEngine = true, known = {}}).dbr.ProcCuesHandle().Known("heatingup"), false,
+        "no talent: no cue")
 end)
 
 engineTest("proc cues: Mage Clearcasting's arcs start on (1.21.0, purple), its sound off", function()
@@ -7848,7 +7950,7 @@ end
 
 sectionTest("sections: DBR registers reminders, chimes, procs, and the Drain Life flash at ADDON_LOADED", function()
     local state = fixture({class = "MAGE", known = {[INTELLECT] = true}})
-    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "aspectBar,chimes,consumables,drainLife,petTaunt,procs,reminders")
+    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "aspectBar,chimes,consumables,drainLife,lowHealth,lowMana,petTaunt,procs,reminders")
     -- An older toolkit: nothing registered, no error.
     state.toolkit.SETTINGS_SECTIONS_VERSION = nil
     equal(state.dbr.RegisterSettingsSections(), false)
@@ -7916,6 +8018,16 @@ sectionTest("sections: Proc Chimes on a host, filtered to Nightfall; a Mage has 
     equal(state.settings.DBR_PROC_NIGHTFALL:GetValue(), true, "DBR's page shows it")
     local mage = fixture({class = "MAGE", known = {[INTELLECT] = true}, newerSounds = SOUNDS})
     equal(hostSection(mage, "MageToolsForever", "procs", {"nightfall"}), "link", "a Mage has no Nightfall")
+end)
+
+sectionTest("sections: Heating Up's rows show on Mage Tools Forever's Procs page, with no filter", function()
+    local state = fixture({class = "MAGE", procEngine = true, known = {[400624] = true}})
+    if not state.dbr.procEngine or (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then return end
+    equal(hostSection(state, "MageToolsForever", "procs"), "rows")
+    local arc = state.settings[hosted("MageToolsForever", "DYRE_DYRESBUFFREMINDERS_PROC_HEATINGUP_ARC")]
+    equal(type(arc), "table")
+    arc:SetValue(false)
+    equal(state.dbr.db.procCues.arc.heatingup, false, "the same setting")
 end)
 
 sectionTest("sections: proc cues on a host need sections 2; the toolkit's rows get the host's names", function()
@@ -9037,20 +9149,22 @@ do
     local function warlock(options)
         options = options or {}
         local box = {curves = {}}
-        local state = fixture({class = "WARLOCK", known = options.known or {[DRAIN_LIFE] = true}, db = options.db,
-            beforeLogin = function(env)
+        local state = fixture({class = options.class or "WARLOCK", known = options.known or {[DRAIN_LIFE] = true},
+            db = options.db, beforeLogin = function(env, early)
                 env.Enum.LuaCurveType = not options.noCurveEnum and {Linear = 0, Step = 1, Cosine = 2, Cubic = 3}
                     or nil
                 env.UnitHealthMax = function() return box.state.hpMax end
                 env.UnitHealth = function()
-                    local state = box.state
+                    -- The settings ask whether it is readable at login.
+                    local state = box.state or early
                     if state.secretPlain or not options.plain then return state.secret() end
-                    return state.hp * state.hpMax
+                    return (state.hp or 1) * (state.hpMax or 4000)
                 end
                 local comboPower, comboMax = env.UnitPower, env.UnitPowerMax
                 env.UnitPower = function(unit, power)
                     if power ~= 0 then return comboPower(unit, power) end
                     local state = box.state
+                    if not state then return 0 end -- the settings ask whether it is readable at login
                     if state.secretPlain or not options.plain then return state.secret() end
                     return state.mana * state.manaMax
                 end
@@ -9060,6 +9174,7 @@ do
                 end
                 if options.plain then return end
                 env.C_CurveUtil = curveAPI(box)
+                env.C_Secrets = {ShouldUnitPowerBeSecret = function(_, power) return power == 0 end}
                 env.UnitHealthPercent = function(unit, usePredicted, curve)
                     local state = box.state
                     equal(unit, "player")
@@ -9360,6 +9475,327 @@ do
         contains(table.concat(health.watched or {}, ","), hosted("WarlockToolsForever", "DBR_DRAIN_LIFE"))
         other.settings.DBR_DRAIN_LIFE:SetValue(false)
         equal(active(health), false, "greyed while the switch is off")
+    end)
+
+    -- The low mana warning (Dyre, 2026-12-16, from FreedomIsntFree on CurseForge) ------------
+    -- The same mocks, for any class. The string functions take a secret and
+    -- give a secret, as the pinned StringUtilDocumentation.lua says.
+    local function caster(options)
+        options = options or {}
+        options.class, options.known = options.class or "MAGE", options.known or {[INTELLECT] = true}
+        -- Both warnings are off by default (Dyre, 2026-12-16); these tests
+        -- turn low mana on unless they say otherwise. Low health's own tests
+        -- turn it on.
+        if not options.defaults then
+            options.db = options.db or {}
+            for _, key in ipairs({"lowMana"}) do
+                options.db[key] = options.db[key] or {}
+                if options.db[key].enabled == nil then options.db[key].enabled = true end
+            end
+        end
+        local state = warlock(options)
+        state.mana, state.voice = options.mana or 0.8, true
+        if not options.plain and not options.noStrings then
+            local function read(value)
+                equal(state.env.issecretvalue(value), true, "only ever fed a secret")
+                return state.revealed[value]
+            end
+            state.env.C_StringUtil = {
+                TruncateWhenZero = function(number)
+                    local value = math.floor(read(number))
+                    return hidden(state, value == 0 and "" or tostring(value))
+                end,
+                WrapString = function(infix, prefix, suffix)
+                    local text = read(infix)
+                    return hidden(state, text == "" and "" or prefix .. text .. suffix)
+                end,
+                StripHyperlinks = function(text)
+                    return hidden(state, (read(text):gsub("|H.-|h", ""):gsub("|h", "")))
+                end,
+            }
+        end
+        state.emit("PLAYER_ENTERING_WORLD")
+        return state
+    end
+    local function warned(state)
+        local frame = state.env.DyresBuffRemindersLowMana
+        if not frame.shown then return 0 end
+        return alphaOf(state, frame.children[1])
+    end
+    local function fight(state)
+        state.combat = true
+        state.emit("PLAYER_REGEN_DISABLED")
+        state.combat = false
+        state.emit("PLAYER_REGEN_ENABLED")
+    end
+    local function said(state)
+        local last = state.played[#state.played]
+        if not last then return nil end
+        if state.env.issecretvalue(last.speech) then return last.key .. ":" .. state.revealed[last.speech] end
+        return last.key .. ":" .. tostring(last.speech)
+    end
+
+    test("low mana: shown at or below the level, in and out of combat, from a secret that only SetAlpha gets", function()
+        local state = caster()
+        equal(state.dbr.db.lowMana.level, 33, "the request's level")
+        equal(warned(state), 0, "80%")
+        setMana(state, 0.33)
+        equal(warned(state), 1, "exactly 33%")
+        setMana(state, 0.34)
+        equal(warned(state), 0, "34%: gone, also while you drink")
+        setMana(state, 0.1)
+        equal(warned(state), 1)
+        state.combat = true
+        state.emit("PLAYER_REGEN_DISABLED")
+        equal(warned(state), 1, "stays in combat")
+        state.combat = false
+        local gate = state.env.DyresBuffRemindersLowMana.children[1]
+        equal(state.env.issecretvalue(gate.alpha), true, "the alpha is the secret itself")
+        state.settings.DBR_LOW_MANA_LEVEL:SetValue(5)
+        equal(warned(state), 0, "a new level applies at once")
+        state.clear()
+        state.slash("debug")
+        contains(state.find("debug lowMana") or "", "hasMana=true level=5")
+        contains(state.find("debug lowMana"), "readable=false")
+    end)
+
+    test("low mana: hidden while dead, a ghost, or on a flight path; unlocked it is a sample to place", function()
+        local state = caster({mana = 0.1})
+        local frame = state.env.DyresBuffRemindersLowMana
+        equal(warned(state), 1)
+        state.units.player.dead = true
+        state.emit("PLAYER_DEAD")
+        equal(frame.shown, false, "dead")
+        fight(state)
+        equal(#state.played, 0, "dead: no sound")
+        state.units.player.dead = false
+        state.emit("PLAYER_UNGHOST")
+        equal(warned(state), 1, "alive")
+        state.taxi = true
+        state.emit("PLAYER_CONTROL_LOST")
+        equal(frame.shown, false, "on a flight path")
+        state.taxi = false
+        state.emit("PLAYER_CONTROL_GAINED")
+        equal(warned(state), 1, "landed")
+        setMana(state, 1)
+        state.toolkit.Unlock()
+        equal(warned(state), 1, "a sample at full mana")
+        equal(frame.mouse, true)
+        state.toolkit.Lock()
+        equal(warned(state), 0)
+        equal(frame.mouse, false, "click-through")
+        equal(frame.protected, nil, "not secure")
+        equal(frame.scripts.OnUpdate, nil)
+        state.settings.DBR_LOW_MANA_WARNING:SetValue(false)
+        setMana(state, 0.1)
+        equal(frame.shown, false, "its own switch")
+    end)
+
+    test("low mana: hidden mana: the voice gets a hidden text, empty above the level, whatever sound is saved", function()
+        local state = caster({mana = 0.2, db = {lowMana = {soundKey = "magical"}}})
+        local reads = state.env.UnitPower
+        state.env.UnitPower = function(unit, power)
+            if power == 0 and state.combat then error("mana read for the sound") end
+            return reads(unit, power)
+        end
+        fight(state)
+        equal(said(state), "voice:Low mana")
+        equal(state.env.issecretvalue(state.played[1].speech), true, "DBR never knows it")
+        state.now = state.now + 30
+        setMana(state, 0.9)
+        fight(state)
+        equal(said(state), "voice:", "above the level: the voice has nothing to say")
+        local row = state.row("DBR_LOW_MANA_SOUND")
+        equal(row.setting.name, "Sound when a fight starts")
+        equal(state.settings.DBR_LOW_MANA_SOUND_KEY, nil, "no sound to choose where only the voice can play")
+        -- Without the string functions: no sound, no error.
+        local bare = caster({mana = 0.2, noStrings = true})
+        fight(bare)
+        equal(#bare.played, 0)
+    end)
+
+    test("low mana: readable mana (Classic Era): the chosen sound, only at or below the level", function()
+        local state = caster({plain = true, mana = 0.5})
+        equal(warned(state), 0)
+        fight(state)
+        equal(#state.played, 0, "50%: silent")
+        setMana(state, 0.33)
+        equal(warned(state), 1)
+        fight(state)
+        equal(said(state), "voice:Low mana", "the voice by default; a silent start does not hold it back")
+        state.now = state.now + 30
+        state.settings.DBR_LOW_MANA_SOUND_KEY:SetValue("magical")
+        equal(said(state), "magical:Low mana", "a preview of the choice")
+        local count = #state.played
+        fight(state)
+        equal(#state.played, count + 1)
+        equal(state.played[count + 1].key, "magical")
+        state.settings.DBR_LOW_MANA_SOUND:SetValue(false)
+        state.now = state.now + 30
+        fight(state)
+        equal(#state.played, count + 1, "its own switch")
+        -- A secret where no curve exists: no warning, no sound, no error.
+        state.settings.DBR_LOW_MANA_SOUND:SetValue(true)
+        state.secretPlain = true
+        setMana(state, 0.1)
+        equal(warned(state), 0)
+        fight(state)
+        equal(#state.played, count + 1)
+    end)
+
+    test("low mana: in and out of combat quickly sounds once; a new fight after the gap sounds again", function()
+        for _, plain in ipairs({false, true}) do
+            local state = caster({plain = plain, mana = 0.1})
+            fight(state)
+            state.now = state.now + 3
+            fight(state)
+            state.now = state.now + 6
+            fight(state)
+            equal(#state.played, 1, "within 10 s of the first")
+            state.now = state.now + 2
+            fight(state)
+            equal(#state.played, 2, "11 s after it")
+            state.settings.DBR_LOW_MANA:SetValue(false)
+            state.now = state.now + 30
+            fight(state)
+            equal(#state.played, 2, "switched off")
+            equal(state.env.DyresBuffRemindersLowMana.shown, false)
+        end
+    end)
+
+    test("low mana settings: rows and defaults; greyed for a class without mana; a Druid counts in any form", function()
+        local state = caster({defaults = true})
+        equal(state.dbr.db.lowMana.enabled, false, "off by default (Dyre, 2026-12-16)")
+        equal(state.env.DyresBuffRemindersLowMana.shown, false)
+        equal(state.row("DBR_LOW_MANA").setting.name, "Enable")
+        equal(state.row("DBR_LOW_MANA").setting:GetValue(), false)
+        equal(active(state.row("DBR_LOW_MANA")), true)
+        equal(state.row("DBR_LOW_MANA_LEVEL").setting.name, "Mana at or below")
+        equal(state.row("DBR_LOW_MANA_LEVEL").setting:GetValue(), 33)
+        equal(state.row("DBR_LOW_MANA_WARNING").setting:GetValue(), true)
+        equal(state.row("DBR_LOW_MANA_SOUND").setting:GetValue(), true)
+        equal(state.settings.DYRE_DYRESBUFFREMINDERS_LOWMANA_SCALE.name, "Low mana warning: size")
+        for _, class in ipairs({"WARRIOR", "ROGUE"}) do
+            local none = fixture({class = class})
+            equal(none.env.DyresBuffRemindersLowMana, nil, class .. ": no widget")
+            equal(active(none.row("DBR_LOW_MANA")), false, class .. ": greyed, not hidden")
+            equal(active(none.row("DBR_LOW_MANA_LEVEL")), false)
+            none.emit("PLAYER_REGEN_DISABLED")
+            equal(#none.played, 0)
+            none.slash("debug")
+            contains(none.find("debug lowMana"), "hasMana=false")
+        end
+        local druid = caster({class = "DRUID", known = {[MARK] = true}, mana = 0.2})
+        druid.form = 2
+        druid.emit("UPDATE_SHAPESHIFT_FORM")
+        setMana(druid, 0.2)
+        equal(warned(druid), 1, "Cat Form: mana, not energy")
+        local repaired = caster({db = {lowMana = {level = "x", enabled = 0, warning = false, soundKey = 5}}}).dbr.db.lowMana
+        equal(repaired.level, 33)
+        equal(repaired.enabled, false, "only true turns it on")
+        equal(repaired.warning, false)
+        equal(repaired.soundKey, "voice")
+        equal(caster({db = {lowMana = {level = 200}}}).dbr.db.lowMana.level, 90)
+    end)
+
+    sectionTest("sections: a host can show the low mana warning's rows, on DBR's own settings", function()
+        local state = caster()
+        if (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then return end
+        equal(hostSection(state, "MageToolsForever", "lowMana"), "rows")
+        state.settings[hosted("MageToolsForever", "DBR_LOW_MANA_LEVEL")]:SetValue(20)
+        equal(state.dbr.db.lowMana.level, 20)
+    end)
+
+    -- The low health warning (Dyre, 2026-12-16) ----------------------------------------------
+    local function hurt(state)
+        local frame = state.env.DyresBuffRemindersLowHealth
+        if not frame.shown then return 0 end
+        return alphaOf(state, frame.children[1])
+    end
+
+    test("low health: off by default, for every class; on, shown at or below the level from a secret", function()
+        local off = caster({defaults = true, class = "ROGUE", known = {}})
+        equal(off.dbr.db.lowHealth.enabled, false, "off by default")
+        equal(off.dbr.db.lowHealth.level, 30)
+        equal(off.env.DyresBuffRemindersLowHealth.shown, false)
+        equal(active(off.row("DBR_LOW_HEALTH")), true, "a Rogue has health")
+        equal(off.row("DBR_LOW_HEALTH").setting:GetValue(), false)
+        local state = caster({class = "WARRIOR", known = {}, db = {lowHealth = {enabled = true}}})
+        equal(hurt(state), 0, "full health")
+        setHealth(state, 0.3)
+        equal(hurt(state), 1, "exactly 30%")
+        setHealth(state, 0.31)
+        equal(hurt(state), 0)
+        setHealth(state, 0.1)
+        local gate = state.env.DyresBuffRemindersLowHealth.children[1]
+        equal(state.env.issecretvalue(gate.alpha), true, "the alpha is the secret itself")
+        state.combat = true
+        state.emit("PLAYER_REGEN_DISABLED")
+        equal(hurt(state), 1, "stays in combat")
+        state.combat = false
+        state.settings.DBR_LOW_HEALTH_LEVEL:SetValue(5)
+        equal(hurt(state), 0, "a new level applies at once")
+        state.units.player.dead = true
+        state.emit("PLAYER_DEAD")
+        equal(state.env.DyresBuffRemindersLowHealth.shown, false, "dead")
+        state.units.player.dead = false
+        state.emit("PLAYER_UNGHOST")
+        state.settings.DBR_LOW_HEALTH_WARNING:SetValue(false)
+        equal(state.env.DyresBuffRemindersLowHealth.shown, false, "its own switch")
+        state.clear()
+        state.slash("debug")
+        contains(state.find("debug lowHealth") or "", "on=true level=5")
+        contains(state.find("debug lowHealth"), "readable=false")
+    end)
+
+    test("low health: the sound only when a fight starts; hidden health speaks a hidden text", function()
+        local state = caster({mana = 0.9, db = {lowHealth = {enabled = true}}})
+        state.settings.DBR_LOW_MANA:SetValue(false)
+        setHealth(state, 0.2)
+        fight(state)
+        equal(said(state), "voice:Low health")
+        equal(state.env.issecretvalue(state.played[1].speech), true, "DBR never knows it")
+        local count = #state.played
+        setHealth(state, 0.1)
+        equal(#state.played, count, "no sound when health drops in a fight")
+        state.now = state.now + 30
+        setHealth(state, 0.9)
+        fight(state)
+        equal(said(state), "voice:", "above the level: nothing to say")
+        equal(state.settings.DBR_LOW_HEALTH_SOUND_KEY, nil, "no sound to choose where only the voice can play")
+        local plain = caster({plain = true, mana = 0.9, db = {lowHealth = {enabled = true}}})
+        plain.settings.DBR_LOW_MANA:SetValue(false)
+        setHealth(plain, 0.5)
+        fight(plain)
+        equal(#plain.played, 0, "50%: silent")
+        setHealth(plain, 0.25)
+        fight(plain)
+        equal(said(plain), "voice:Low health")
+        plain.now = plain.now + 30
+        plain.settings.DBR_LOW_HEALTH_SOUND_KEY:SetValue("magical")
+        equal(said(plain), "magical:Low health", "a preview of the choice")
+    end)
+
+    test("low health settings: rows, defaults, and repair", function()
+        local state = caster({defaults = true})
+        equal(state.row("DBR_LOW_HEALTH").setting.name, "Enable")
+        equal(state.row("DBR_LOW_HEALTH_LEVEL").setting.name, "Health at or below")
+        equal(state.row("DBR_LOW_HEALTH_LEVEL").setting:GetValue(), 30)
+        equal(state.row("DBR_LOW_HEALTH_WARNING").setting:GetValue(), true)
+        equal(state.row("DBR_LOW_HEALTH_SOUND").setting:GetValue(), true)
+        equal(state.settings.DYRE_DYRESBUFFREMINDERS_LOWHEALTH_SCALE.name, "Low health warning: size")
+        local repaired = caster({db = {lowHealth = {level = 200, enabled = 1, soundKey = 5}}}).dbr.db.lowHealth
+        equal(repaired.level, 90)
+        equal(repaired.enabled, false, "only true turns it on")
+        equal(repaired.soundKey, "voice")
+    end)
+
+    sectionTest("sections: a host can show the low health warning's rows, on DBR's own settings", function()
+        local state = caster()
+        if (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then return end
+        equal(hostSection(state, "MageToolsForever", "lowHealth"), "rows")
+        state.settings[hosted("MageToolsForever", "DBR_LOW_HEALTH_LEVEL")]:SetValue(20)
+        equal(state.dbr.db.lowHealth.level, 20)
     end)
 end
 

@@ -152,27 +152,39 @@ local function HealthPoints(threshold)
     return {{0, 0}, {threshold - 2 * EDGE, 0}, {threshold - EDGE, 1}, {1, 1}}
 end
 
--- 1 at or below the mana threshold (to EDGE over it), 0 above it.
-local function ManaPoints(threshold)
+-- 1 at or below the threshold (to EDGE over it), 0 above it.
+local function BelowPoints(threshold)
     if threshold >= 1 then
         return {{0, 1}, {1, 1}}
     end
     return {{0, 1}, {threshold, 1}, {threshold + EDGE, 0}, {1, 0}}
 end
 
+-- The step curve for mana at or below a percent (1, else 0), or nil without
+-- the curve functions. The low mana warning (LowWarnings.lua) uses it too.
+function DBR.ManaCurve(percent)
+    if not CurveAPI() or type(UnitPowerPercent) ~= "function" then
+        return nil
+    end
+    return StepCurve(BelowPoints(percent / 100))
+end
+
+-- The same for health at or below a percent, for the low health warning.
+function DBR.LowHealthCurve(percent)
+    if not CurveAPI() or type(UnitHealthPercent) ~= "function" then
+        return nil
+    end
+    return StepCurve(BelowPoints(percent / 100))
+end
+
 -- Made again whenever a threshold changes.
 local function BuildCurves()
     local saved = DBR.db.drainLife
-    flash.healthCurve, flash.manaCurve = nil, nil
-    if not CurveAPI() then
-        return
-    end
-    if type(UnitHealthPercent) == "function" then
+    flash.healthCurve = nil
+    if CurveAPI() and type(UnitHealthPercent) == "function" then
         flash.healthCurve = StepCurve(HealthPoints(saved.health / 100))
     end
-    if type(UnitPowerPercent) == "function" then
-        flash.manaCurve = StepCurve(ManaPoints(saved.mana / 100))
-    end
+    flash.manaCurve = DBR.ManaCurve(saved.mana)
 end
 
 -- Classic Era: plain numbers, compared only when readable; unknown is no flash.
@@ -185,7 +197,17 @@ local function PlainHealthAlpha(threshold)
     return health * 100 >= threshold * maximum and 1 or 0
 end
 
-local function PlainManaAlpha(threshold)
+-- Classic Era: 1 at or below the health threshold, else 0; unknown is 0.
+function DBR.PlainLowHealthAlpha(threshold)
+    local health, maximum = UnitHealth("player"), UnitHealthMax("player")
+    if DBR.IsSecret(health) or DBR.IsSecret(maximum) or type(health) ~= "number" or type(maximum) ~= "number"
+            or maximum <= 0 then
+        return 0
+    end
+    return health * 100 <= threshold * maximum and 1 or 0
+end
+
+function DBR.PlainManaAlpha(threshold)
     local mana, maximum = UnitPower("player", MANA), UnitPowerMax("player", MANA)
     if DBR.IsSecret(mana) or DBR.IsSecret(maximum) or type(mana) ~= "number" or type(maximum) ~= "number"
             or maximum <= 0 then
@@ -208,7 +230,7 @@ local function ApplyAlphas()
     elseif flash.manaCurve then
         flash.manaGate:SetAlpha(UnitPowerPercent("player", MANA, false, flash.manaCurve))
     else
-        flash.manaGate:SetAlpha(PlainManaAlpha(saved.mana))
+        flash.manaGate:SetAlpha(DBR.PlainManaAlpha(saved.mana))
     end
 end
 

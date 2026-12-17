@@ -467,7 +467,11 @@ spells that make a warning apply. Ask the author before changing
 - A click casts the buff (`SecureActionButtonTemplate`, `type1` spell,
   `spell1`, `unit1`): you first, then the first member who lacks it and is
   in range (`C_Spell.IsSpellInRange` not false), else the first. Single buffs
-  are cast by name (the highest rank); with two or more missing, the best
+  are cast by the name of the highest rank you know (`BestName`; a CurseForge
+  report, 2026-12-16: ptBR names Arcane Intellect rank 1 "Inteligência
+  Arcana", as Arcane Brilliance, and ranks 2 to 5 "Intelecto Arcano"; SpellName
+  on wago.tools, builds 1.60.1.71427 and 1.15.9.71313, 11 languages: the only
+  such split in Buffs.lua), never `spells[1]`'s; with two or more missing, the best
   group version you know and carry the reagent for, by ID, since each rank
   has its own reagent (`SECURE_ACTIONS.spell` casts a number with
   `CastSpellByID`). Buffs with `prefer` remember the last one you cast
@@ -823,6 +827,64 @@ spells that make a warning apply. Ask the author before changing
   "opacity" (`DYRE_DYRESBUFFREMINDERS_DRAINLIFE_SCALE`, `_OPACITY`) and Reset
   size. Independent of the reminders' Enable.
 
+### The low mana warning (built, unreleased; Dyre, 2026-12-16)
+
+- FreedomIsntFree on CurseForge asked for an audio warning when a fight starts
+  under 33% mana. Dyre: "a more visible low mana warning somewhere the user can
+  put it they will see as well as an audible alarm if they enter combat". Not in
+  scope: comparing a target's health with your mana. LowWarnings.lua.
+- Mana can be secret out of combat too: the pinned SecretPredicatesDocumentation
+  gives `SecretWhenUnitPowerRestricted` no combat condition, and a pet's
+  happiness read as secret out of combat in client. The player's own mana out of
+  combat is not checked in client. So DBR keeps no "last readable mana".
+- The warning: `DBR.ManaCurve(level)` (DrainLife.lua's step curve, shared) through
+  `UnitPowerPercent` straight into a gate frame's `SetAlpha`; plain compare where
+  there is no curve (`DBR.PlainManaAlpha`). In and out of combat (Dyre,
+  2026-12-16, asked if it should hide in fights: "Keep it showing"); hidden while
+  dead, a ghost, or on a flight path; no change while mounted or drinking (it goes
+  once mana is above the level). First drawn at PLAYER_ENTERING_WORLD.
+- The sound, at PLAYER_REGEN_DISABLED, reads mana at that moment, so an opening
+  spell already paid for counts. Readable: the chosen sound when at or below.
+  Secret: the curve's 1 or 0 becomes a secret "Low mana" or an empty text
+  (`C_StringUtil.TruncateWhenZero`, `WrapString`, `StripHyperlinks`, each
+  `AllowedWhenTainted`), and Dyre's Sounds' voice speaks it (`SpeakText`: `text`
+  may be secret, `volume` may not; no other sound function takes a secret). Not
+  `NumericRuleFormatter:FormatNumber` (`AllowedWhenUntainted`). So on Forever the
+  sound is only the voice, and its row has no sound list
+  (`DBR.LowManaReadable`: `C_Secrets.ShouldUnitPowerBeSecret`). Not checked in
+  client.
+- `DBR.LOW_MANA_SOUND_GAP` (10 s) from the last start that asked for the sound.
+  With secret mana DBR cannot know whether that one was heard.
+- Off by default (Dyre, 2026-12-16: "Off by default"; only Dyre had seen it, so
+  `enabled` is true only when saved true).
+- `db.lowMana`: `enabled` (default false), `warning`, `sound` (default true), `level` (5-90
+  step 1, default 33), `soundKey` ("voice"), place, `scale`, `opacity`; in the
+  profile. Widget `lowMana`, CENTER (0, 245). Warriors and Rogues
+  (`DBR.NO_MANA_CLASSES`): no widget, rows greyed.
+- Settings section `lowMana` (below), after the Drain Life flash on DBR's page:
+  `DBR_LOW_MANA`, `_LEVEL`, `_WARNING`, `_SOUND`, `_SOUND_KEY`.
+
+### The low health warning (built, unreleased; Dyre, 2026-12-16)
+
+- Dyre: "a similar 'Low Health' warning too. Optional, off by default, like the
+  low mana one." Every class. LowWarnings.lua builds both warnings from one
+  `NewWarning(spec)`; Options.lua builds both sections from one
+  `AddLowWarningSection(spec)`.
+- Health is always secret on Forever (UnitDocumentation.lua: `UnitHealth` and
+  `UnitHealthPercent` have `SecretReturns`; their `AllowedWhenUntainted` is
+  about secret arguments, and DBR passes none, as the Drain Life flash does).
+  `DBR.LowHealthCurve(level)` through `UnitHealthPercent("player", false,
+  curve)` into the gate's `SetAlpha`; `DBR.PlainLowHealthAlpha` on Classic Era.
+  `DBR.LowHealthReadable`: `UnitHealth("player")` not secret.
+- The sound only at PLAYER_REGEN_DISABLED, as low mana (Dyre chose this over a
+  voice repeated in the fight, which with secret health could not tell when
+  health crossed the level). Same 10 s gap, same hidden-text voice.
+- `db.lowHealth`: as `db.lowMana`; `enabled` default false, `level` (5-90 step
+  1, default 30), red text. Widget `lowHealth`, CENTER (0, 209), under low mana;
+  it shares a place with the Drain Life flash, which shows only at high health.
+- Settings section `lowHealth`, after `lowMana`: `DBR_LOW_HEALTH`, `_LEVEL`,
+  `_WARNING`, `_SOUND`, `_SOUND_KEY`.
+
 ### Consumables: ammo (built, 1.1.0; author-approved, Part B's first item)
 
 - By class since 1.2.0 (author: "only classes that could equip a ranged
@@ -1103,7 +1165,16 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   again before 1.21.1 comes on once), and Mongoose Bite (1.13.4, usable 1495, arcs and
   sound; no talents, so the engine shows it once you know the spell), and Riposte
   (1.21.0, usable 14251, Steel, color 0.85, 0.9, 1: plain steel), and
-  Counterattack (1.21.0, usable 19306, Steel, teal 0.3, 0.85, 0.8). Same keys as Proc Chimes and DSU. Sound
+  Counterattack (1.21.0, usable 19306, Steel, teal 0.3, 0.85, 0.8), and Heating Up
+  (unreleased; brainsenhh on CurseForge, 2026-12-16): talent 400624 (as
+  TalentsForeverBook), buff 400625, 20 s, 3 stacks, each -25% Pyroblast cast time
+  (Forever 1.60.1.71427's Spell, SpellEffect, SpellAuraOptions, SpellMisc on
+  wago.tools); Fire, sound "powerup", `stacks = 3`: the engine's left arc from the
+  first stack, the right one at three, the sound at each stack. Two arcs cannot
+  show two stacks apart from one, and the engine has no sound for the buff's end
+  (`UnitAuraSoundTrigger.Removed` exists): both would be Toolkit changes. The
+  client's data has no SpellActivationOverlay table, so the game draws none.
+  460878, also "Heating Up", is a Molten Core aura. Not confirmed in client. Same keys as Proc Chimes and DSU. Sound
   defaults are Proc Chimes' (Nightfall off; Overpower "talent", Revenge
   "magical"). A proc shows only with its talent known (the engine's rule;
   Proc Chimes had no talent check): the talent IDs are Classic ranks and
@@ -1364,6 +1435,12 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
     The size rows need `SETTINGS_SECTIONS_VERSION` 2 on a host, else false.
     A host calls `AddSettingsSection(category, layout, {addon =
     "DyresBuffReminders", key = "drainLife", host = ..., part = ...})`.
+  - `lowMana` (title "Low mana warning"): its switch (part "master"), then the
+    level, the warning, the sound, and the size rows (part "rest"). Needs
+    `SETTINGS_SECTIONS_VERSION` 2 on a host, else false. MTF, WTF, and HTF
+    show it (Dyre, 2026-12-16).
+  - `lowHealth` (title "Low health warning"): the same rows and parts. MTF,
+    WTF, and HTF show it.
   - A filter is nil (every row of the class), a list of keys, or one key.
     WTF passes none from 1.14.0 (all Warlock reminders, the pet and its taunt
     warning, every chime and proc; tested).
@@ -1449,7 +1526,7 @@ switching; no account table.
   makes it: `enabled`, `spells`, `groups`, `leads`, `leadPercent`,
   `alwaysShow`, `warnings`, `aspectMode`, `combatAspect`, `buffs` and
   `warningPop` (places, sizes, opacity), `seal`, `consumables`,
-  `aspectBar`, `drainLife`, `chimes`, `procs`, `casts`, `combo`.
+  `aspectBar`, `drainLife`, `lowMana`, `lowHealth`, `chimes`, `procs`, `casts`, `combo`.
 - characterKeys (never copied, exported, or imported): `locked` (the
   toolkit's account-wide lock, mirrored), `probe` (a debug switch), `last`
   (the spell each button casts, remembered from your casts, and class
@@ -1519,7 +1596,7 @@ switching; no account table.
 ## Project structure
 
 - Runtime files: DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua,
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, loaded in that order. Commands
@@ -1528,7 +1605,7 @@ switching; no account table.
   conflict reporting, joining Dyre's Toolkit and its profile, the lock, and startup;
   Buffs holds the buff lists; Reminders the bars and icons; Seals the Paladin seal
   timer; Consumables the Consumables bar (ammo); AspectBar the Hunter aspect bar; DrainLife the
-  Warlock's Drain Life flash; ChimeSpells the chime lists; Chimes the chimes and Dyre's Sounds;
+  Warlock's Drain Life flash; LowMana the low mana warning; ChimeSpells the chime lists; Chimes the chimes and Dyre's Sounds;
   ProcSpells the proc lists; Procs the proc sounds and the proc cues; Probe the debug-only
   reactive-ability probe; Options the settings page.
 - artwork/ holds the logo (SVG source, 1024 and 512 PNG renders) and
@@ -1640,7 +1717,7 @@ switching; no account table.
   player-facing changes; the builder puts it at the top of release-notes.md
   and fails without it.
 - Package only DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua,
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,

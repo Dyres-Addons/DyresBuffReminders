@@ -44,6 +44,7 @@ DyresBuffReminders/
     Consumables.lua
     AspectBar.lua
     DrainLife.lua
+    LowWarnings.lua
     ChimeSpells.lua
     Chimes.lua
     ProcSpells.lua

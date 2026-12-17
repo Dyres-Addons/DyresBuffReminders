@@ -93,11 +93,14 @@ A **Consumables bar** counts them, also in combat. When you're low, the count tu
 - Druids see Rebirth's seeds and Gift of the Wild's berries. Mages see Arcane Powder. Warlocks see Infernal Stones and Demonic Figurines. Each one is there once you know its spell.
 - Turn on **Only when low** and an icon shows only once you're down to its warning number, so a full stack of Arcane Powder doesn't sit on your screen all day. Thanks to spacedogscrym and Neoila on CurseForge for asking.
 
+### Low mana and low health warnings
+Turn them on, and "Low mana" or "Low health" pulses on screen while it's at or below a percent you choose, so you can drink or heal up before the next pull. Start a fight that low, and you hear it too. Low mana works for every class with mana, low health for every class, and you can put each warning anywhere. Thanks to FreedomIsntFree on CurseForge for the idea.
+
 ### Cooldown chimes
 A sound plays just before your chosen spells are ready again, for every class and also in combat. Every rank counts, which the Cooldown Manager on Forever can't do. Each spell has its own switch and sound, and you choose how early the chime plays. Mages can add an Ice Lance chime. Text to Speech can say "Blink ready", or any words you type for each chime, like "Lance". Thanks to FlagsForEveryoneBeFairNow on CurseForge for both ideas. The sounds come from Dyre's Sounds.
 
 ### Procs
-While a proc is up, an arc shows on each side of your character, and a sound plays the moment it appears, also in combat. That covers Missile Barrage, Fingers of Frost, Nightfall, Decimation, Clearcasting, Nature's Grace, Flurry, and a Hunter's Deadly Aspects (Quick Shots and Quick Strikes), plus a Warrior's Overpower and Revenge and a Hunter's Mongoose Bite while they're usable.
+While a proc is up, an arc shows on each side of your character, and a sound plays the moment it appears, also in combat. That covers Missile Barrage, Fingers of Frost, Heating Up, Nightfall, Decimation, Clearcasting, Nature's Grace, Flurry, and a Hunter's Deadly Aspects (Quick Shots and Quick Strikes), plus a Warrior's Overpower and Revenge and a Hunter's Mongoose Bite while they're usable.
 
 Every proc of your class is listed and greyed out until you learn its talent. Each one has its own arc and sound switches, and one switch turns them all off. The arcs need Dyre's Toolkit 2.12 or later. With an older one, you get the sounds only.
 
@@ -113,7 +116,7 @@ Type `/dbr unlock` and drag each buff icon, the Consumables bar, the aspect bar,
 Settings are saved per character. With Dyre's Toolkit 2.10 or later, you can copy them from another character or share them as one line of text.
 
 ### Settings in one place
-Each section has its own on/off switch, so you can keep just the parts you want: Reminders, Consumables, Chimes, Procs, and Cast Chimes. With Dyre's Toolkit 2.17 or later, your class's Reminders, Chimes, and Procs also show on the Warlock Tools Forever and Mage Tools Forever pages. They're the same settings, so a change on one page is a change on the other.
+Each section has its own on/off switch, so you can keep just the parts you want: Reminders, Low mana warning, Low health warning, Consumables, Chimes, Procs, and Cast Chimes. With Dyre's Toolkit 2.17 or later, your class's Reminders, Chimes, and Procs also show on the Warlock Tools Forever and Mage Tools Forever pages. They're the same settings, so a change on one page is a change on the other.
 
 ### Commands
 - `/dbr` opens the settings.

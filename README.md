@@ -17,6 +17,9 @@ AddOns → Buff Reminders**, or type `/dbr`. They are saved per character.
 - **Warlock: Drain Life flash.** The Drain Life icon flashes while you
   channel Drain Life with your health full (or above the health you set),
   optionally only while your mana is low too.
+- **Low mana and low health warnings.** "Low mana" or "Low health" on screen
+  while it's low, and a sound when you start a fight like that. Both are off
+  until you turn them on.
 - **Warrior: Battle Shout, Overpower, and Revenge.** A Battle Shout
   reminder, and a sound the moment Overpower or Revenge
   becomes usable, also in combat. A Hunter gets the same for Mongoose Bite
@@ -192,6 +195,32 @@ Life flash: size** and **opacity**. It sits above your buff icons at first;
 move it with `/dbr unlock`. Warlock Tools Forever can show the same settings
 on its own page.
 
+## Low mana warning
+
+"Low mana" pulses on screen while your mana is at or below **Mana at or
+below** (33% at first), so you can drink before the next fight. It goes away
+once your mana is above that. It hides while you are dead or on a flight path.
+
+If a fight starts while your mana is that low, you hear it too. Dropping in and
+out of combat plays it once, not every time: it waits 10 seconds. On Forever
+the game hides your mana from AddOns, so DBR hands the game a rule, and the
+game's voice says "Low mana" when it applies. On Classic Era you can pick any
+sound. The sound needs Dyre's Sounds.
+
+It is off until you turn it on, and greyed for Warriors and Rogues. A Druid's
+mana counts in any form. **Low mana warning** in `/dbr` has the switch, the
+percent, **Show it on screen**, **Sound when a fight starts**, and its size and
+opacity. Move it with `/dbr unlock`.
+
+## Low health warning
+
+The same for your health, for every class. "Low health" pulses red on screen
+while your health is at or below **Health at or below** (30% at first), and you
+hear it when a fight starts that low. It plays only at the start of a fight, not
+when your health drops during one. On Forever the sound is the game's voice; on
+Classic Era you can pick any sound. It is off until you turn it on under **Low
+health warning** in `/dbr`, which has the same rows as the low mana warning.
+
 ## Seal timer (Paladins)
 
 While a seal is up, its icon shows with the time left counting down, and a
@@ -302,7 +331,7 @@ Shields Up, which now shows only shields (1.13.0); this needs Dyre's Toolkit
 
 | Class | Procs |
 |---|---|
-| Mage | **Missile Barrage** and **Fingers of Frost** (both arcs and sound); **Clearcasting** (Arcane Concentration): arcs on, sound off at first (the game already plays one) |
+| Mage | **Missile Barrage** and **Fingers of Frost** (both arcs and sound); **Clearcasting** (Arcane Concentration): arcs on, sound off at first (the game already plays one); **Heating Up**: the left arc from the first stack, both at three, and a sound at each stack |
 | Warlock | **Nightfall** (Shadow Trance: arcs on, sound off at first) and **Decimation** |
 | Druid | **Clearcasting** (Omen of Clarity): arcs on, sound off at first; **Nature's Grace**: arcs and sound |
 | Shaman | **Clearcasting** (Elemental Focus): arcs on, sound off at first |
@@ -396,9 +425,9 @@ page is the change on the other.
 
 | Command | What it does |
 |---|---|
-| `/dbr`, `/dbr options` | Opens the settings (out of combat): Reminders, Aspect bar (Hunters), Drain Life flash (Warlocks), Consumables, Chimes, Procs, and Cast Chimes |
+| `/dbr`, `/dbr options` | Opens the settings (out of combat): Reminders, Aspect bar (Hunters), Drain Life flash (Warlocks), Low mana warning, Low health warning, Consumables, Chimes, Procs, and Cast Chimes |
 | `/dbr unlock`, `/dbr lock` | Unlocks every Dyre's AddOn's frames to drag them, and locks them again |
-| `/dbr reset` | Moves the buff icons, the aspect bar, the Drain Life flash, the Consumables bar, and the seal timer back to their default places |
+| `/dbr reset` | Moves the buff icons, the aspect bar, the Drain Life flash, the low mana and low health warnings, the Consumables bar, and the seal timer back to their default places |
 | `/dbr debug` | Diagnostics: each reminder, who lacks it, what a click casts, and any spell IDs the client does not know; the seal timer; each chime spell, Dyre's Sounds, and the latest chime events; and each proc, its spell IDs, and whether it is confirmed in game |
 | `/dbr probe on`, `/dbr probe off` | A test aid: chat lines when a Warrior's, Rogue's, or Hunter's reactive abilities (Overpower, Revenge, Execute, Riposte, Mongoose Bite, Counterattack) become usable or glow; off by default |
 

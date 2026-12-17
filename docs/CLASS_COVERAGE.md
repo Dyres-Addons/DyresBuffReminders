@@ -127,7 +127,7 @@ changes and limits). Priority: **P1** next release, **P2** soon, **P3** later.
 | Group buff | Arcane Intellect (Brilliance) | — | — |
 | Self buff | Armor (Frost/Ice/Mage) | — | — |
 | Situational | Dampen or Amplify Magic (off; 1.3.0) | — | — |
-| Proc | Clearcasting (off) | **P2** "Heating Up" (renamed Hot Streak, 20 s on Forever [B]) sound | Arcane Blast stacking buff [fan]: probe. |
+| Proc | Clearcasting, Missile Barrage, Fingers of Frost, Heating Up (400625, 20 s, 3 stacks) | — | Arcane Blast stacking buff [fan]: probe. |
 | Cooldown chimes | 15 | **P3** Frost Blast (new, level 24 [fan/B-sum]), Frostfire Bolt (new [fan]) only if they have cooldowns | Combustion has 3 charges [B]. |
 | Consumable | — (MTF handles conjured items, author) | — | Mana gem in MTF. |
 
@@ -173,7 +173,7 @@ changes and limits). Priority: **P1** next release, **P2** soon, **P3** later.
    out of combat only.
 3. **P2:** reactive sounds for Riposte, Mongoose Bite, Counterattack, Hammer
    of Wrath; pet missing reminders (Hunter, Warlock); Priest Shadowform;
-   Druid Omen of Clarity; Paladin Vengeance and Mage Heating Up proc sounds;
+   Druid Omen of Clarity; Paladin Vengeance proc sound;
    Rogue powders and Shaman Ankh counts; chime list updates (Shifting Power,
    Holy Strike, Devouring Plague).
 4. **P3:** class reagent counts for candles, seeds, symbols; Paladin and
