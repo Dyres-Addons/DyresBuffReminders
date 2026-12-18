@@ -125,7 +125,11 @@ local REQUIRED_NAMESPACE = {
     "InitializeCombo", "PreviewCombo", "ReportComboDebug",
     "ReportCastsDebug", "ReportProcsDebug", "OtherProcs", "ReportOtherProcs", "AddOnLoaded",
     "StandsAside", "SetProbe", "ProbeOn", "ProbeOff", "InitializeProbe", "ReportProbeDebug",
+    "StackProbe", "StackProbeWatch", "StackProbeReport", "SetStackProbeWatch", "StackProbeWatching",
     "InitializeOptions", "OpenSettings", "RegisterSettingsSections",
+    "SanitizeStackCounters", "InitializeStackCounters", "RefreshStackCounters", "StackCounterWidget",
+    "StackCountersSupported", "StackCounterApplies", "StackCounterUsable", "ArcaneBlastKnown",
+    "ArcaneBlastNote", "PreviewArcaneBlastNotes", "PlayComboNote", "ReportStackCountersDebug", "ComboStacks", "ComboCounts",
 }
 -- Client APIs the reminders cannot work without. Range checks and reagent
 -- counts are optional: without them, DBR assumes in range and no reagent.
@@ -267,6 +271,9 @@ function DBR.SanitizeDB(db)
         db.lowMana = DBR.SanitizeLowMana(db.lowMana, SanitizePosition)
         db.lowHealth = DBR.SanitizeLowHealth(db.lowHealth, SanitizePosition)
     end
+    if DBR.SanitizeStackCounters and DBR.SanitizeChimeSound then
+        DBR.SanitizeStackCounters(db, SanitizePosition)
+    end
     if DBR.SanitizeChimes and type(DBR.CHIME_SPELLS) == "table" then
         db.chimes = DBR.SanitizeChimes(db.chimes)
     end
@@ -363,6 +370,7 @@ function DBR.ApplyProfile()
     DBR.RefreshDrainLife()
     DBR.RefreshLowMana()
     DBR.RefreshLowHealth()
+    DBR.RefreshStackCounters()
     -- The copy wins over a later first-run import from Dyre's Shields Up.
     DBR.db.procCuesImported = true
     DBR.ApplyProcs()
@@ -501,6 +509,7 @@ function DBR.ReportDebug()
     DBR.ReportDrainLifeDebug()
     DBR.ReportLowManaDebug()
     DBR.ReportLowHealthDebug()
+    DBR.ReportStackCountersDebug()
     DBR.ReportChimesDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportProcsDebug(not DBR.IsSecret(class) and class or nil)
     DBR.ReportCastsDebug(not DBR.IsSecret(class) and class or nil)
@@ -599,6 +608,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.ReportOtherProcs(class)
     DBR.InitializeCasts(class)
     DBR.InitializeCombo(class)
+    DBR.InitializeStackCounters()
     DBR.InitializeProbe()
     DBR.InitializeOptions()
     DBR.toolkit.RegisterAddOn({addon = addonName, title = DEFAULT_TITLE, setLocked = DBR.ApplyLocked,

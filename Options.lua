@@ -162,8 +162,13 @@ end
 
 -- predicate checks the whole chain above the row (every switch, the
 -- section's Enable included). Without the parent on this page (part "rest",
--- or a size row), the predicate alone greys it, re-checked live as watch
--- (a list of setting names) changes.
+-- or a size row), the predicate alone greys it. Either way it is re-checked
+-- live as watch (a list of setting names) changes: Blizzard re-checks a row
+-- only when its direct parent's setting changes (Blizzard_SettingControls.lua,
+-- OnParentSettingValueChanged), so a predicate that reads another setting
+-- (Side reads Theme) needs the watch too (Dyre, 2026-12-17: "The 'side'
+-- doesn't unlock when you pick arc"). SetParentInitializer already adds the
+-- predicate as a modify predicate (Blizzard_SettingControls.lua 139-150).
 local function Nest(child, parent, predicate, watch)
     if type(child) ~= "table" then
         return
@@ -175,6 +180,16 @@ local function Nest(child, parent, predicate, watch)
         local variable = RowVariable(parent)
         if variable then
             parentRows[variable] = parent
+        end
+        -- The parent's own switch needs no watch: Blizzard re-checks for it.
+        local others = {}
+        for _, name in ipairs(watch or {}) do
+            if Var(name) ~= variable then
+                others[#others + 1] = name
+            end
+        end
+        if #others > 0 then
+            Watch(child, others)
         end
     elseif predicate and type(child.AddModifyPredicate) == "function" then
         child:AddModifyPredicate(predicate)
@@ -1624,6 +1639,172 @@ local function AddRemindersSection(filter)
     return true
 end
 
+-- The stack counters (Dyre, 2026-12-17; StackCounters.lua): the Arcane Blast
+-- counter for a Mage on Forever, the combo point counter for a Rogue or a
+-- Druid. Enable, Stack target, Theme, Side (arcs only), Arcane Blast's sound,
+-- then the size rows. Greyed, never hidden, until Dyre's Toolkit can draw
+-- them, and the Arcane Blast rows until you know the spell.
+-- The same names as StackCounters.lua's titles; here too, so a mixed install
+-- without that file still loads this one.
+local ARCANE_BLAST_COUNTER_TITLE = "Arcane Blast counter"
+local COMBO_COUNTER_TITLE = "Combo point counter"
+local NEEDS_TOOLKIT = "\n\nNeeds a newer Dyre's Toolkit."
+local STACK_COUNTER_TOOLTIPS = {
+    arcaneBlastCounter = "Show your Arcane Blast stacks as a row of cells: blue under your target, green at it, "
+        .. "red above it.",
+    comboCounter = "Show your combo points as a row of cells: blue under your target, green at it, red above it.",
+}
+local FALLBACK_THEMES = {{key = "bar", label = "Bar"}, {key = "arcUp", label = "Arc, fills bottom up"},
+    {key = "arcDown", label = "Arc, fills top down"}}
+local FALLBACK_SIDES = {{key = "left", label = "Left"}, {key = "right", label = "Right"}}
+
+local function ListChoices(list)
+    return function()
+        local container = Settings.CreateControlTextContainer()
+        for _, entry in ipairs(list) do
+            container:Add(entry.key, entry.label)
+        end
+        return container:GetData()
+    end
+end
+
+-- A counter's size rows (Toolkit 2.30.0's arc ring; Dyre, 2026-12-17, vmem
+-- #39312): its own Size for the bar, greyed for an arc theme, whose size is
+-- the arc ring's "Arc size" (shown here too, greyed for the bar); Opacity for
+-- both. Own sliders, not AddWidgetSettings, which greys all its rows with one
+-- rule; the same variable names it would give, and no Reset row (the default
+-- tick is there). Each row watches Enable and Theme.
+local function AddCounterSizes(widget, key, title, On, watch)
+    local sizes = widget.dyre and widget.dyre.sizes or {}
+    local function Bar() return On() and DBR.db[key].theme == "bar" end
+    local function Arc() return On() and DBR.db[key].theme ~= "bar" end
+    local tooltips = {scale = "Its size as a bar; an arc uses Arc size.", opacity = "How solid it is."}
+    local labels = {scale = title .. ": size", opacity = title .. ": opacity"}
+    local rules = {scale = Bar, opacity = On}
+    for _, name in ipairs({"scale", "opacity"}) do
+        local range = sizes[name]
+        if range then
+            local variable = ("DYRE_" .. addonName .. "_" .. key .. "_" .. name):upper()
+            local setting = Register(variable, Settings.VarType.Number, labels[name], range.default,
+                function() return widget:GetSetting(name) end,
+                function(value) widget:SetSetting(name, value) end)
+            local slider = Settings.CreateSlider(category, setting,
+                SliderOptions(range.min, range.max, range.step, true), tooltips[name])
+            if type(DBR.toolkit.AddDefaultTick) == "function" then
+                DBR.toolkit.AddDefaultTick(slider, range)
+            end
+            Nest(slider, nil, rules[name], watch)
+        end
+    end
+    if type(DBR.toolkit.AddArcRingSettings) == "function" then
+        local variables = {}
+        for _, name in ipairs(watch) do
+            variables[#variables + 1] = Var(name)
+        end
+        DBR.toolkit.AddArcRingSettings(category, layout, {owner = "DBR_" .. key, variable = Var, modify = Arc,
+            watch = variables})
+    end
+end
+
+local function AddStackCounterSection(key)
+    if not DBR.StackCounterApplies(key) then
+        return false
+    end
+    if not Own() and (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then
+        return false
+    end
+    local spec = DBR.STACK_COUNTERS[key]
+    local saved = DBR.db[key]
+    local prefix = "DBR_" .. key:upper()
+    local function Usable() return DBR.StackCounterUsable(key) end
+    local function On() return saved.enabled and Usable() end
+    local watch = {prefix}
+    if Own() and Part() == "all" then
+        Heading(spec.title)
+    end
+    local master
+    if Part() ~= "rest" then
+        local tooltip = STACK_COUNTER_TOOLTIPS[key] .. (DBR.StackCountersSupported() and "" or NEEDS_TOOLKIT)
+        local label, text = MasterLabel(spec.title, tooltip)
+        master = Flag(prefix, label, key, "enabled", false, text, DBR.RefreshStackCounters)
+        if type(master) == "table" and type(master.AddModifyPredicate) == "function" then
+            master:AddModifyPredicate(Usable)
+        end
+        if Part() == "master" then
+            return true
+        end
+    end
+    local target = Register(prefix .. "_TARGET", Settings.VarType.Number, "Stack target", spec.target,
+        function() return saved.target end,
+        function(value)
+            if type(value) == "number" then
+                saved.target = math.max(1, math.min(spec.cells, math.floor(value + 0.5)))
+                DBR.RefreshStackCounters()
+            end
+        end)
+    local slider = Settings.CreateSlider(category, target, SliderOptions(1, spec.cells, 1),
+        "The count that turns the cells green; past it they turn red.")
+    if type(DBR.toolkit.AddDefaultTick) == "function" then
+        DBR.toolkit.AddDefaultTick(slider, {min = 1, max = spec.cells, default = spec.target})
+    end
+    Nest(slider, master, On, watch)
+    if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function" then
+        local theme = Register(prefix .. "_THEME", Settings.VarType.String, "Theme", "bar",
+            function() return saved.theme end,
+            function(value)
+                saved.theme = value
+                DBR.RefreshStackCounters()
+                Settings.NotifyUpdate(Var(prefix .. "_SIDE"))
+            end)
+        Nest(Settings.CreateDropdown(category, theme, ListChoices(DBR.toolkit.STACK_COUNTER_THEMES or FALLBACK_THEMES),
+            "A bar you can snap to other frames, or an arc beside your character."), master, On, watch)
+        local side = Register(prefix .. "_SIDE", Settings.VarType.String, "Side", "left",
+            function() return saved.side end,
+            function(value)
+                saved.side = value
+                DBR.RefreshStackCounters()
+            end)
+        local function IsArc() return On() and saved.theme ~= "bar" end
+        Nest(Settings.CreateDropdown(category, side, ListChoices(DBR.toolkit.STACK_COUNTER_SIDES or FALLBACK_SIDES),
+            "Which side of your character the arc sits on."), master, IsArc, {prefix, prefix .. "_THEME"})
+    end
+    if spec.sound then
+        -- A rising note per stack, from the combo chimes' note sets.
+        local sound = Flag(prefix .. "_SOUND", "Sound for each stack", key, "sound", true,
+            "Play a rising note each time you gain an Arcane Blast stack.", function() end)
+        Nest(sound, master, On, watch)
+        if type(Settings.CreateDropdown) == "function" and type(Settings.CreateControlTextContainer) == "function" then
+            local notes = Register(prefix .. "_NOTESET", Settings.VarType.String, "Note set",
+                DBR.DEFAULT_ARCANE_BLAST_NOTES, function() return saved.noteSet end,
+                function(value)
+                    if DBR.COMBO_SETS[value] and DBR.COMBO_SETS[value].full then
+                        saved.noteSet = value
+                        DBR.PreviewArcaneBlastNotes()
+                    end
+                end)
+            local choices = {}
+            for _, set in ipairs(DBR.ARCANE_BLAST_NOTE_SETS) do
+                choices[#choices + 1] = {key = set, label = DBR.COMBO_SETS[set].label}
+            end
+            Nest(Settings.CreateDropdown(category, notes, ListChoices(choices), "The notes played for each stack."),
+                sound, function() return On() and saved.sound end)
+        end
+    end
+    local widget = DBR.StackCounterWidget(key)
+    if widget then
+        AddCounterSizes(widget, key, spec.title, On, {prefix, prefix .. "_THEME"})
+    end
+    return true
+end
+
+local function AddArcaneBlastCounterSection()
+    return AddStackCounterSection("arcaneBlastCounter")
+end
+
+local function AddComboCounterSection()
+    return AddStackCounterSection("comboCounter")
+end
+
 -- The sections other Dyre's AddOns can show on their own page (Dyre's Toolkit
 -- 2.17.0; Dyre, 2026-11-26: a class AddOn "should surface every setting in
 -- the wrapped addon's settings, and just pass-through the setting"). Each
@@ -1645,6 +1826,9 @@ local SECTIONS = {
     {key = "aspectBar", title = ASPECT_BAR_TITLE, build = AddAspectBarSection},
     {key = "lowMana", title = LOW_MANA_TITLE, build = AddLowManaSection},
     {key = "lowHealth", title = LOW_HEALTH_TITLE, build = AddLowHealthSection},
+    -- For a Mage (MTF shows it) and for a Rogue or a Druid (Dyre, 2026-12-17).
+    {key = "arcaneBlastCounter", title = ARCANE_BLAST_COUNTER_TITLE, build = AddArcaneBlastCounterSection},
+    {key = "comboCounter", title = COMBO_COUNTER_TITLE, build = AddComboCounterSection},
     -- Last: DBR's own page picks its sections by place, and has no use for this.
     {key = "petTaunt", title = "Pet Taunt Warning", build = AddPetTauntSection},
 }
@@ -1716,6 +1900,8 @@ function DBR.InitializeOptions()
     Section(4)
     Section(7)
     Section(8)
+    Section(9)
+    Section(10)
     AddConsumablesSection()
     Section(2)
     Section(3)

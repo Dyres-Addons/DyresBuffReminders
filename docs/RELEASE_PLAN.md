@@ -49,6 +49,7 @@ DyresBuffReminders/
     Chimes.lua
     ProcSpells.lua
     Procs.lua
+    StackCounters.lua
     Probe.lua
     Options.lua
     LICENSE

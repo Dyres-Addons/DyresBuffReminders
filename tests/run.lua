@@ -87,6 +87,27 @@ local HAS_PROC_ENGINE = (function()
     end
     return found
 end)()
+-- Stack counters (Toolkit 2.30.0, STACK_COUNTER_VERSION in StackCounter.lua);
+-- the copy in tests/toolkit has none, so those tests run only beside
+-- ../DyresToolkit with it.
+local TOOLKIT_STACK_COUNTER = "StackCounter.lua"
+local HAS_STACK_COUNTER = (function()
+    local file = io.open(TOOLKIT_DIR .. TOOLKIT_STACK_COUNTER, "rb")
+    if not file then
+        return false
+    end
+    local found = file:read("*a"):match("STACK_COUNTER_VERSION = (%d+)") ~= nil
+    file:close()
+    for _, path in ipairs(TOOLKIT_ENGINE_FILES) do
+        local engine = io.open(TOOLKIT_DIR .. path, "rb")
+        if engine then
+            engine:close()
+        else
+            found = false
+        end
+    end
+    return found
+end)()
 local PAGE = "Buff Reminders"
 
 -- Classic spell names for the IDs in Buffs.lua, as the client would name them.
@@ -427,6 +448,7 @@ local function fixture(options)
         if a == "target" and target and target.is then a = target.is end
         return a == b
     end
+    env.UnitCanAttack = function(_, unit) return state.units[unit] ~= nil and state.units[unit].hostile == true end
     env.UnitCanAssist = function(_, unit) return state.units[unit] ~= nil and state.units[unit].friend == true end
     env.UnitIsDeadOrGhost = function(unit) return state.units[unit] ~= nil and state.units[unit].dead == true end
     env.UnitIsConnected = function(unit) return state.units[unit] ~= nil and state.units[unit].offline ~= true end
@@ -461,7 +483,11 @@ local function fixture(options)
         end}
     end
     env.C_Spell = {
-        GetSpellName = function(id) if SPELLS[id] then return SPELLS[id] end end,
+        GetSpellName = function(id)
+            if SPELLS[id] then return SPELLS[id] end
+            -- Forever's Arcane Blast (options.arcaneBlast); Classic Era has none.
+            if id == 1239696 and options.arcaneBlast then return "Arcane Blast" end
+        end,
         GetSpellTexture = function(id) return 2000 + id end,
         -- state.usable[name] is {usable, noMana}, or "secret" for secret answers.
         IsSpellUsable = function(spell)
@@ -1159,6 +1185,15 @@ local function fixture(options)
             setfenv(chunk, env)
             chunk("DyresToolkit", state.toolkitNS)
         end
+        -- The arc ring (Toolkit 2.30.0's ArcRing.lua, before Procs.lua and
+        -- StackCounter.lua, which draw in its lanes), when the folder has it.
+        local arcRing = io.open(TOOLKIT_DIR .. "ArcRing.lua", "rb")
+        if arcRing then
+            arcRing:close()
+            local chunk = assert(loadfile(TOOLKIT_DIR .. "ArcRing.lua"))
+            setfenv(chunk, env)
+            chunk("DyresToolkit", state.toolkitNS)
+        end
         -- An older toolkit had no Profile section either: its Core (2.16.0) calls
         -- Profiles.lua's AddProfileSettings at login.
         if options.toolkitBefore210 then
@@ -1193,6 +1228,59 @@ local function fixture(options)
         if options.toolkitBefore219 then
             env.DyresToolkit.BAR_OPACITY_VERSION = nil
             env.DyresToolkit.AddBarOpacitySettings = nil
+        end
+        -- options.stackCounter: Toolkit 2.30.0's stack counters (StackCounter.lua,
+        -- with Units.lua and Auras.lua, which its aura feed draws with), when
+        -- the toolkit folder has them. state.counters[key] records what DBR asks
+        -- of each counter.
+        state.counters = {}
+        if options.stackCounter and HAS_STACK_COUNTER then
+            if not (options.procEngine and HAS_PROC_ENGINE) then
+                for _, path in ipairs(TOOLKIT_ENGINE_FILES) do
+                    local chunk = assert(loadfile(TOOLKIT_DIR .. path))
+                    setfenv(chunk, env)
+                    chunk("DyresToolkit", state.toolkitNS)
+                end
+            end
+            local chunk = assert(loadfile(TOOLKIT_DIR .. TOOLKIT_STACK_COUNTER))
+            setfenv(chunk, env)
+            chunk("DyresToolkit", state.toolkitNS)
+            local create = env.DyresToolkit.CreateStackCounter
+            env.DyresToolkit.CreateStackCounter = function(spec)
+                local counter, missing = create(spec)
+                if not counter then
+                    return counter, missing
+                end
+                local record = {spec = spec, counter = counter, values = {}, active = {}, timers = {}, rebuilds = 0,
+                    enabled = {}}
+                state.counters[spec.key] = record
+                local setValue, setActive, startTimer, rebuild = counter.SetValue, counter.SetActive,
+                    counter.StartTimer, counter.Rebuild
+                function counter.SetValue(value)
+                    record.values[#record.values + 1] = value
+                    return setValue(value)
+                end
+                function counter.SetActive(on)
+                    record.active[#record.active + 1] = on
+                    return setActive(on)
+                end
+                function counter.StartTimer(seconds, start)
+                    record.timers[#record.timers + 1] = {seconds = seconds, start = start}
+                    return startTimer(seconds, start)
+                end
+                function counter.Rebuild()
+                    record.rebuilds = record.rebuilds + 1
+                    return rebuild()
+                end
+                local setEnabled = counter.SetEnabled
+                if setEnabled then
+                    function counter.SetEnabled(on)
+                        record.enabled[#record.enabled + 1] = on
+                        return setEnabled(on)
+                    end
+                end
+                return counter
+            end
         end
         state.toolkit = env.DyresToolkit
         -- A class Tools AddOn plays a proc through the proc engine: it joins
@@ -1343,7 +1431,7 @@ test("the TOC loads every runtime file in order, with the release metadata", fun
         "Commands.lua,Core.lua,Buffs.lua,Reminders.lua,AuraEngine.lua,Seals.lua,Consumables.lua,AspectBar.lua,"
             .. "DrainLife.lua,LowWarnings.lua,ChimeSpells.lua,"
             .. "Chimes.lua,"
-            .. "ProcSpells.lua,Procs.lua,Probe.lua,Options.lua")
+            .. "ProcSpells.lua,Procs.lua,StackCounters.lua,Probe.lua,Options.lua")
     local state = fixture()
     equal(state.toc.Category, "Buffs & Debuffs")
     equal(state.toc.Author, "Dyre")
@@ -1416,7 +1504,8 @@ test("commands are one word (or show and a proc), and anything else shows the us
         state.clear()
         state.slash(text)
         equal(state.last(), "DBR: Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), "
-            .. "/dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, or /dbr probe on|off.")
+            .. "/dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe "
+            .. "[watch].")
     end
     state.slash("")
     equal(state.opened, "id:" .. PAGE)
@@ -5768,8 +5857,8 @@ test("procs: the settings page has a Procs section, one row per proc, aura sound
     local state = fixture({class = "DRUID"})
     local headings = {}
     for _, heading in ipairs(state.headings) do headings[#headings + 1] = heading.heading end
-    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Chimes|Procs|Cast Chimes|Combo Point Chimes",
-        "no Consumables before Rebirth; Combo Point Chimes last")
+    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Combo point counter|Chimes|Procs|Cast Chimes|"
+        .. "Combo Point Chimes", "no Consumables before Rebirth; Combo Point Chimes last")
     equal(state.settings.DBR_PROCS_ENABLED.name, "Enable")
     local switch, switchAt = state.row("DBR_PROCS_ENABLED")
     local _, chimesAt = state.row("DBR_CHIMES_ENABLED")
@@ -7126,10 +7215,17 @@ engineTest("proc looks: with engine 3, a Look and a Color row; Arcane takes a co
         return
     end
     equal(#handle.Looks(), 6)
-    -- 256 x 512 art at 178/236 units per texel: 1.5 times as tall, 1.1 times as far out.
-    local frame = handle.Frame()
-    equal(math.floor(frame.dyre.contentHeight + 0.5), 386, "the arcs' height")
-    equal(math.floor(frame.dyre.contentWidth + 0.5), 362, "both arcs, the ring center between them")
+    -- Toolkit 2.30.0: the proc arcs draw in the arc ring's procs lane, with
+    -- the ring's one place and size (no "procarcs" widget of their own).
+    if type(state.toolkit.ArcRingReport) == "function" then
+        equal(handle.Widget().dyre.widgetKey, "arcring", "the ring is the proc arcs' widget")
+        contains(state.toolkit.ArcRingReport(), "procs on", "a proc arc on: its lane on")
+    else
+        -- 256 x 512 art at 178/236 units per texel: 1.5 times as tall, 1.1 times as far out.
+        local frame = handle.Frame()
+        equal(math.floor(frame.dyre.contentHeight + 0.5), 386, "the arcs' height")
+        equal(math.floor(frame.dyre.contentWidth + 0.5), 362, "both arcs, the ring center between them")
+    end
     equal(handle.Look("nightfall"), "shadow", "Nightfall's default")
     equal(handle.Tinted("nightfall"), false)
     local look, color = cueRow(state, "nightfall", "look"), cueRow(state, "nightfall", "color")
@@ -7950,7 +8046,7 @@ end
 
 sectionTest("sections: DBR registers reminders, chimes, procs, and the Drain Life flash at ADDON_LOADED", function()
     local state = fixture({class = "MAGE", known = {[INTELLECT] = true}})
-    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "aspectBar,chimes,consumables,drainLife,lowHealth,lowMana,petTaunt,procs,reminders")
+    equal(table.concat(state.toolkit.SettingsSections(ADDON), ","), "arcaneBlastCounter,aspectBar,chimes,comboCounter,consumables,drainLife,lowHealth,lowMana,petTaunt,procs,reminders")
     -- An older toolkit: nothing registered, no error.
     state.toolkit.SETTINGS_SECTIONS_VERSION = nil
     equal(state.dbr.RegisterSettingsSections(), false)
@@ -9798,6 +9894,420 @@ do
         equal(state.dbr.db.lowHealth.level, 20)
     end)
 end
+
+-- Stack counters (Dyre, 2026-12-17; StackCounters.lua) -------------------------
+
+local ARCANE_BLAST, ARCANE_BLAST_AURA = 1239696, 400573
+local function predicatesPass(row)
+    if not row then return nil end
+    for _, predicate in ipairs(row.modifyPredicates or {}) do
+        if not predicate() then return false end
+    end
+    return true
+end
+local function last(list) return list[#list] end
+-- A row's state: its parent's predicate (the mock keeps it apart) and its own.
+local function rowLive(row)
+    return (row.predicate == nil or row.predicate() == true) and predicatesPass(row)
+end
+local function counterTest(name, body)
+    test(name, function()
+        if not HAS_STACK_COUNTER then
+            io.write("# skipped (no StackCounter.lua in ", TOOLKIT_DIR, "): ", name, "\n")
+            return
+        end
+        body()
+    end)
+end
+
+test("stack counters: saved settings are repaired; both start off", function()
+    local state = fixture({class = "ROGUE", db = {comboCounter = {enabled = "yes", target = 9, theme = "round",
+        side = "up", opacity = 50}, arcaneBlastCounter = {enabled = true, target = 0, theme = "arcDown",
+        side = "right", sound = false, soundKey = "bassoon3", noteSet = "full"}}})
+    local combo, arcane = state.dbr.db.comboCounter, state.dbr.db.arcaneBlastCounter
+    equal(combo.enabled, false, "only true turns it on")
+    equal(combo.target, 5, "at most the 5 cells")
+    equal(combo.theme, "bar")
+    equal(combo.side, "left")
+    equal(combo.opacity, 50, "the widget's own repair keeps it")
+    equal(arcane.enabled, true)
+    equal(arcane.target, 1, "at least 1")
+    equal(arcane.theme, "arcDown")
+    equal(arcane.side, "right")
+    equal(arcane.sound, false)
+    equal(arcane.soundKey, nil, "the aura sound's key is dropped")
+    equal(arcane.noteSet, "bassoon", "Bassoon or Sax only; else the default")
+    local fresh = fixture({class = "ROGUE"})
+    equal(fresh.dbr.db.comboCounter.enabled, false, "off by default")
+    equal(fresh.dbr.db.comboCounter.target, 5, "Rogue and Druid: 5 by default")
+    equal(fresh.dbr.db.arcaneBlastCounter.target, 2, "Mage: 2 by default")
+end)
+
+counterTest("stack counters: a Rogue's combo counter, its rows, and when it shows", function()
+    local state = fixture({class = "ROGUE", stackCounter = true, newerSounds = SOUNDS})
+    local headings = {}
+    for _, heading in ipairs(state.headings) do headings[#headings + 1] = heading.heading end
+    contains(table.concat(headings, "|"), "Combo point counter")
+    local master = state.row("DBR_COMBOCOUNTER")
+    equal(master.setting.name, "Enable")
+    equal(master.setting:GetValue(), false)
+    equal(predicatesPass(master), true, "the toolkit draws it: not greyed")
+    equal(state.row("DBR_COMBOCOUNTER_TARGET").setting.default, 5)
+    equal(state.row("DBR_COMBOCOUNTER_TARGET").options.maxValue or state.row("DBR_COMBOCOUNTER_TARGET").options[2]
+        or 5, 5)
+    equal(state.row("DBR_COMBOCOUNTER_THEME").setting.default, "bar")
+    equal(state.row("DBR_COMBOCOUNTER_SOUND"), nil, "the combo chimes are its sounds")
+    local record = state.counters.comboCounter
+    equal(record.spec.cells, 5)
+    equal(record.spec.power.powerType, 4)
+    equal(state.dbr.db.comboCounter.theme, "bar", "a bar by default")
+    local place = record.spec.point
+    equal(place.relativeTo, "DyresCombatToolsSwingTimer", "on the swing timer when it is there")
+    equal(place.point, "BOTTOM", "its bottom edge")
+    equal(place.relativePoint, "TOP", "on the swing timer's top edge")
+    equal(place.y, 0)
+    equal(record.counter.widget:IsShown(), false, "off: hidden")
+    state.settings.DBR_COMBOCOUNTER:SetValue(true)
+    equal(record.counter.widget:IsShown(), true)
+    -- No target, out of combat: not shown.
+    state.comboPoints = 3
+    state.emit("UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+    equal(last(record.active), false)
+    -- A hostile target: shown, with the count.
+    state.units.target = {name = "Mob", hostile = true}
+    state.emit("PLAYER_TARGET_CHANGED")
+    equal(last(record.active), true)
+    equal(last(record.values), 3)
+    -- A friendly target: not shown; in combat it is.
+    state.units.target = {name = "Pal", friend = true}
+    state.emit("PLAYER_TARGET_CHANGED")
+    equal(last(record.active), false)
+    state.emit("PLAYER_REGEN_DISABLED")
+    equal(last(record.active), true, "in combat")
+    state.comboPoints = 5
+    state.emit("UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+    equal(last(record.values), 5)
+    state.emit("PLAYER_REGEN_ENABLED")
+    equal(last(record.active), false, "out of combat with a friendly target")
+    -- A new target value rebuilds the counter.
+    local before = record.rebuilds
+    state.settings.DBR_COMBOCOUNTER_TARGET:SetValue(3)
+    equal(state.dbr.db.comboCounter.target, 3)
+    equal(record.rebuilds, before + 1)
+    state.settings.DBR_COMBOCOUNTER_TARGET:SetValue(9)
+    equal(state.dbr.db.comboCounter.target, 5, "at most the cells")
+    -- The side is greyed for the bar, live for an arc.
+    local side = state.row("DBR_COMBOCOUNTER_SIDE")
+    equal(side.predicate(), false, "the bar has no side")
+    -- Blizzard re-checks a row only when its parent (Enable) changes, so the
+    -- row also watches Theme (Dyre, 2026-12-17: "The 'side' doesn't unlock
+    -- when you pick arc").
+    local watched = {}
+    for _, variable in ipairs(side.watched or {}) do watched[variable] = true end
+    equal(watched.DBR_COMBOCOUNTER_THEME, true, "Side re-checks when Theme changes")
+    equal(side.parentInitializer, state.row("DBR_COMBOCOUNTER"), "still nested under Enable")
+    state.settings.DBR_COMBOCOUNTER_THEME:SetValue("arcUp")
+    equal(rowLive(side), true, "an arc: Side is live")
+    equal(side.predicate(), true)
+    state.settings.DBR_COMBOCOUNTER:SetValue(false)
+    equal(record.counter.widget:IsShown(), false)
+end)
+
+counterTest("stack counters: the arc ring: SetEnabled from Enable, Side Both, and Size or Arc size by theme", function()
+    local state = fixture({class = "ROGUE", stackCounter = true})
+    local record = state.counters.comboCounter
+    if type(record.counter.SetEnabled) ~= "function" or type(state.toolkit.ArcRingReport) ~= "function" then
+        io.write("# Toolkit in ", TOOLKIT_DIR, " has no arc ring: skipped\n")
+        return
+    end
+    equal(last(record.enabled), false, "made off: SetEnabled(false)")
+    state.settings.DBR_COMBOCOUNTER:SetValue(true)
+    equal(last(record.enabled), true, "Enable on: SetEnabled(true)")
+    equal(record.counter.widget:IsShown(), true, "a bar: its own widget")
+    -- Side lists the Toolkit's Both.
+    local sides = {}
+    for _, choice in ipairs(state.row("DBR_COMBOCOUNTER_SIDE").choices()) do sides[#sides + 1] = choice.value end
+    equal(table.concat(sides, ","), "left,right,both")
+    -- The bar: its own Size live, Arc size greyed; Opacity live.
+    local size = state.row("DYRE_DYRESBUFFREMINDERS_COMBOCOUNTER_SCALE")
+    local opacity = state.row("DYRE_DYRESBUFFREMINDERS_COMBOCOUNTER_OPACITY")
+    local arcSize = state.row("DYRE_DYRESTOOLKIT_ARCRING_SCALE_DBR_COMBOCOUNTER")
+    equal(arcSize ~= nil, true, "the ring's Arc size row on the counter's page")
+    contains(size.tooltip, "Arc size")
+    equal(rowLive(size), true)
+    equal(rowLive(opacity), true)
+    equal(rowLive(arcSize), false)
+    for _, row in ipairs({size, arcSize}) do
+        contains(table.concat(row.watched or {}, ","), "DBR_COMBOCOUNTER_THEME", "re-checks when Theme changes")
+    end
+    contains(state.toolkit.ArcRingReport(), "counter off", "a bar takes no lane")
+    -- An arc: Size greyed, Arc size live, the counter's lane on, its own widget hidden.
+    state.settings.DBR_COMBOCOUNTER_THEME:SetValue("arcUp")
+    equal(rowLive(size), false)
+    equal(rowLive(arcSize), true)
+    equal(rowLive(opacity), true)
+    equal(record.counter.widget:IsShown(), false, "an arc draws in the ring")
+    contains(state.toolkit.ArcRingReport(), "counter on")
+    state.settings.DBR_COMBOCOUNTER_SIDE:SetValue("both")
+    equal(state.dbr.db.comboCounter.side, "both")
+    -- Off: SetEnabled(false) frees the lane.
+    state.settings.DBR_COMBOCOUNTER:SetValue(false)
+    equal(last(record.enabled), false)
+    contains(state.toolkit.ArcRingReport(), "counter off", "off frees its lane")
+    equal(rowLive(arcSize), false, "greyed while off")
+end)
+
+counterTest("stack counters: a secret count goes to the Toolkit as is; DBR never reads it", function()
+    local state = fixture({class = "ROGUE", stackCounter = true, remove = {"GetComboPoints"},
+        db = {comboCounter = {enabled = true}}})
+    local record = state.counters.comboCounter
+    state.comboSecret = true
+    state.emit("PLAYER_REGEN_DISABLED")
+    equal(last(record.active), true)
+    equal(state.secrets[last(record.values)], true, "the game's secret value, passed on")
+end)
+
+counterTest("stack counters: a Druid's combo counter shows only in Cat Form", function()
+    local state = fixture({class = "DRUID", stackCounter = true, db = {comboCounter = {enabled = true}}})
+    local record = state.counters.comboCounter
+    state.emit("PLAYER_REGEN_DISABLED")
+    equal(last(record.active), false, "not in Cat Form")
+    state.formID = 1
+    state.emit("UPDATE_SHAPESHIFT_FORM")
+    equal(last(record.active), true, "Cat Form")
+end)
+
+counterTest("stack counters: Arcane Blast for a Mage on Forever: greyed until known, the timer, the sound", function()
+    local state = fixture({class = "MAGE", stackCounter = true, arcaneBlast = true, newerSounds = SOUNDS})
+    local master = state.row("DBR_ARCANEBLASTCOUNTER")
+    equal(master.setting:GetValue(), false, "off by default")
+    equal(predicatesPass(master), false, "greyed until you know Arcane Blast")
+    state.known[ARCANE_BLAST] = true
+    equal(predicatesPass(master), true)
+    equal(state.row("DBR_ARCANEBLASTCOUNTER_TARGET").setting.default, 2)
+    local record = state.counters.arcaneBlastCounter
+    equal(record.spec.cells, 4)
+    equal(record.spec.point, nil, "Arcane Blast keeps the Toolkit's place")
+    equal(record.spec.aura.filter, "HARMFUL|PLAYER")
+    equal(record.spec.aura.candidateFilters.maxDuration, 18)
+    local function notes()
+        local keys = {}
+        for _, entry in ipairs(state.played) do keys[#keys + 1] = entry.key end
+        return table.concat(keys, ",")
+    end
+    local function cast(id)
+        state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", id or ARCANE_BLAST)
+    end
+    state.played = {}
+    cast()
+    equal(notes(), "", "off: no note")
+    state.now = state.now + 20
+    state.settings.DBR_ARCANEBLASTCOUNTER:SetValue(true)
+    equal(state.soundIDs(), "", "no aura sound is registered")
+    equal(state.auraSoundCount, 0, "AddAuraSound is never called")
+    -- The first cast of a round starts 18 s and note 1; later casts rise.
+    state.played = {}
+    local timers = #record.timers
+    cast()
+    equal(#record.timers, timers + 1)
+    equal(last(record.timers).seconds, 18)
+    equal(last(record.timers).start, state.now)
+    state.now = state.now + 2
+    cast()
+    state.now = state.now + 2
+    cast()
+    state.now = state.now + 2
+    cast()
+    equal(notes(), "bassoon1,bassoon2,bassoon3,bassoon8", "1, 2, 3, then the held note at 4")
+    equal(#record.timers, timers + 1, "later casts in the round start no timer")
+    cast()
+    equal(notes(), "bassoon1,bassoon2,bassoon3,bassoon8", "a 5th cast: no new stack, no note")
+    cast(state.secret())
+    equal(notes(), "bassoon1,bassoon2,bassoon3,bassoon8", "a secret spell ID plays nothing")
+    -- A cast after the round ends starts at note 1 again.
+    state.now = state.now + 13
+    cast()
+    equal(last(state.played).key, "bassoon1")
+    equal(#record.timers, timers + 2, "a new round")
+    -- Sax, and the preview of its held note.
+    state.played = {}
+    state.settings.DBR_ARCANEBLASTCOUNTER_NOTESET:SetValue("sax")
+    equal(notes(), "sax8", "a pick plays its held note")
+    state.played = {}
+    state.now = state.now + 2
+    cast()
+    equal(notes(), "sax2")
+    -- The switch.
+    state.settings.DBR_ARCANEBLASTCOUNTER_SOUND:SetValue(false)
+    state.played = {}
+    state.now = state.now + 2
+    cast()
+    equal(notes(), "", "Sound for each stack off")
+    equal(state.dbr.db.arcaneBlastCounter.sound, false)
+    equal(state.auraSoundCount, 0, "still no AddAuraSound")
+end)
+
+test("stack counters: no Arcane Blast rows on Classic Era, and none for other classes", function()
+    local era = fixture({class = "MAGE", stackCounter = true})
+    equal(era.row("DBR_ARCANEBLASTCOUNTER"), nil, "no Arcane Blast on this client")
+    equal(era.row("DBR_COMBOCOUNTER"), nil, "a Mage has no combo counter")
+    local warrior = fixture({class = "WARRIOR", stackCounter = true, arcaneBlast = true})
+    equal(warrior.row("DBR_ARCANEBLASTCOUNTER"), nil)
+    equal(warrior.row("DBR_COMBOCOUNTER"), nil)
+end)
+
+test("stack counters: with an older Dyre's Toolkit the rows stay, greyed, and say why", function()
+    local state = fixture({class = "ROGUE"})
+    state.toolkit.STACK_COUNTER_VERSION = nil
+    local master = state.row("DBR_COMBOCOUNTER")
+    if HAS_STACK_COUNTER and state.dbr.StackCountersSupported() then return end
+    equal(predicatesPass(master), false, "greyed")
+    contains(master.tooltip, "Needs a newer Dyre's Toolkit.")
+    equal(state.row("DBR_COMBOCOUNTER_TARGET") ~= nil, true, "the rows stay")
+end)
+
+sectionTest("sections: on a host's page, Side re-checks when Theme changes", function()
+    if not HAS_STACK_COUNTER then return end
+    local state = fixture({class = "ROGUE", stackCounter = true})
+    if (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then return end
+    equal(hostSection(state, "DyresCombatTools", "comboCounter"), "rows")
+    state.settings[hosted("DyresCombatTools", "DBR_COMBOCOUNTER")]:SetValue(true)
+    local side = state.row(hosted("DyresCombatTools", "DBR_COMBOCOUNTER_SIDE"))
+    local watched = {}
+    for _, variable in ipairs(side.watched or {}) do watched[variable] = true end
+    equal(watched[hosted("DyresCombatTools", "DBR_COMBOCOUNTER_THEME")], true, "the host's Theme variable")
+    equal(rowLive(side), false, "the bar")
+    state.settings[hosted("DyresCombatTools", "DBR_COMBOCOUNTER_THEME")]:SetValue("arcDown")
+    equal(rowLive(side), true, "an arc")
+end)
+
+sectionTest("sections: a host can show the Arcane Blast counter's rows, on DBR's own settings", function()
+    if not HAS_STACK_COUNTER then return end
+    local state = fixture({class = "MAGE", stackCounter = true, arcaneBlast = true,
+        known = {[INTELLECT] = true, [ARCANE_BLAST] = true}, newerSounds = SOUNDS})
+    if (tonumber(state.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2 then return end
+    equal(hostSection(state, "MageToolsForever", "arcaneBlastCounter"), "rows")
+    state.settings[hosted("MageToolsForever", "DBR_ARCANEBLASTCOUNTER_TARGET")]:SetValue(3)
+    equal(state.dbr.db.arcaneBlastCounter.target, 3)
+end)
+
+-- The stack probe (`/dbr sprobe`; Dyre, 2026-12-17) ----------------------------
+
+local function sprobeFixture(options)
+    options = options or {}
+    local auras = options.auras or {}
+    options.beforeLogin = function(env, state)
+        env.GetBuildInfo = function() return "1.60.1", "70450", "Dec 1 2026", 16001 end
+        env.C_Spell.GetSpellInfo = function(name)
+            if name == "Arcane Blast" then return {name = name, spellID = 1239696} end
+        end
+        env.C_Spell.GetSpellDescription = function(id)
+            if id == 1239696 then return "Blasts the target." end
+        end
+        env.C_UnitAuras.GetAuraDataByIndex = function(unit, index, filter)
+            equal(unit, "player")
+            local list = auras[filter] or {}
+            local entry = list[index]
+            if type(entry) == "function" then return entry(state) end
+            return entry
+        end
+    end
+    return fixture(options)
+end
+local function sprobeFrame(state)
+    for _, frame in ipairs(state.frames) do
+        if frame.unitEvents.UNIT_AURA == "player" and frame.events.PLAYER_TARGET_CHANGED then return frame end
+    end
+end
+local function noSecretPrinted(state)
+    for _, message in ipairs(state.messages) do
+        equal(type(message), "string", "every line is text")
+        equal(state.secrets[message], nil, "no secret printed")
+    end
+end
+
+test("sprobe: the report says the client, the engine, Arcane Blast, your auras, and combo points", function()
+    local state = sprobeFixture({class = "MAGE", arcaneBlast = true, known = {[1239696] = true},
+        auras = {HARMFUL = {{name = "Arcane Blast", spellId = 400573, applications = 3, duration = 18}},
+            HELPFUL = {{name = "Clearcasting", spellId = 12536, applications = 0, duration = 15},
+                {name = "Arcane Intellect", spellId = 10157, applications = 0, duration = 3600}}}})
+    state.clear()
+    state.slash("sprobe")
+    equal(state.messages[1], "DBR: sprobe client 1.60.1 build 70450 interface 16001, out of combat")
+    contains(state.find("sprobe aura engine:"), "engine")
+    equal(state.find("sprobe Arcane Blast "), "DBR: sprobe Arcane Blast 1239696: name Arcane Blast, known true")
+    equal(state.find("sprobe by name"), "DBR: sprobe by name \"Arcane Blast\": 1239696")
+    equal(state.find("says:"), "DBR: sprobe 1239696 says: Blasts the target.")
+    equal(state.find("HARMFUL aura"), "DBR: sprobe HARMFUL aura: Arcane Blast id 400573 stacks 3 duration 18")
+    equal(state.find("HELPFUL aura"), "DBR: sprobe HELPFUL aura: Clearcasting id 12536 stacks 0 duration 15")
+    equal(state.find("Arcane Intellect id"), nil, "no long buffs")
+    equal(state.find("arcane charges"), nil, "no Arcane Charges line")
+    equal(state.find("sprobe combo points"), "DBR: sprobe combo points: now 0, most 5")
+    equal(state.last(), "DBR: sprobe watch off")
+end)
+
+test("sprobe: a secret value is shown as <secret>, never printed; in combat no aura reads", function()
+    local state = sprobeFixture({class = "ROGUE", remove = {"GetComboPoints"},
+        auras = {HARMFUL = {function(s) return {name = s.secret(), spellId = s.secret(), applications = s.secret(),
+            duration = s.secret()} end}}})
+    state.comboSecret = true
+    state.clear()
+    state.slash("sprobe")
+    equal(state.find("HARMFUL aura"), "DBR: sprobe HARMFUL aura: <secret> id <secret> stacks <secret> duration <secret>")
+    equal(state.find("sprobe combo points"), "DBR: sprobe combo points: now <secret>, most 5")
+    noSecretPrinted(state)
+    state.combat = true
+    state.clear()
+    state.slash("sprobe")
+    equal(state.find("sprobe auras:"), "DBR: sprobe auras: read out of combat only")
+    contains(state.messages[1], "in combat")
+    noSecretPrinted(state)
+end)
+
+test("sprobe watch: registers its events on, unregisters them off; one line per kind and state", function()
+    local state = sprobeFixture({class = "ROGUE", remove = {"GetComboPoints"}})
+    equal(sprobeFrame(state), nil, "off at login")
+    state.clear()
+    state.slash("sprobe watch")
+    equal(state.last(), "DBR: sprobe watch on: one line per kind as it happens")
+    local frame = sprobeFrame(state)
+    equal(frame ~= nil, true)
+    equal(frame.unitEvents.UNIT_SPELLCAST_SUCCEEDED, "player")
+    equal(frame.unitEvents.UNIT_POWER_UPDATE, "player")
+    equal(frame.events.PLAYER_REGEN_ENABLED ~= nil, true)
+    -- Casts: readable out of combat, secret in combat, each said once.
+    state.clear()
+    state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", 1752)
+    state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", 1752)
+    equal(state.count("your cast's spell ID is readable, out of combat"), 1)
+    state.emit("PLAYER_REGEN_DISABLED")
+    state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", state.secret())
+    equal(state.count("your cast's spell ID is secret, in combat"), 1)
+    -- The combo count, secret in combat.
+    state.comboSecret = true
+    state.emit("UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+    state.emit("UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+    equal(state.count("combo count is secret, in combat"), 1)
+    -- A new aura, by ID; a secret ID in combat.
+    state.emit("UNIT_AURA", "player", {addedAuras = {{name = "Arcane Blast", spellId = 400573, applications = 1,
+        duration = 18, isHarmful = true}}})
+    equal(state.count("new aura on you: Arcane Blast id 400573 stacks 1 duration 18 (debuff)"), 1)
+    state.emit("UNIT_AURA", "player", {addedAuras = {{spellId = state.secret()}}})
+    equal(state.count("a new aura's ID is secret, in combat"), 1)
+    -- Out of combat: the report again.
+    state.emit("PLAYER_REGEN_ENABLED")
+    equal(state.count("sprobe client "), 1)
+    noSecretPrinted(state)
+    -- Off: every event unregistered.
+    state.slash("sprobe watch")
+    equal(state.last(), "DBR: sprobe watch off")
+    for _, event in ipairs({"UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_POWER_UPDATE"}) do
+        equal(frame.unitEvents[event], nil, event)
+    end
+    for _, event in ipairs({"PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED"}) do
+        equal(frame.events[event], nil, event)
+    end
+end)
 
 for index, entry in ipairs(tests) do
     local ok, message = xpcall(entry.body, debug.traceback)

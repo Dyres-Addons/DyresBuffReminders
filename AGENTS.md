@@ -885,6 +885,85 @@ spells that make a warning apply. Ask the author before changing
 - Settings section `lowHealth`, after `lowMana`: `DBR_LOW_HEALTH`, `_LEVEL`,
   `_WARNING`, `_SOUND`, `_SOUND_KEY`.
 
+### Stack counters (built, unreleased; Dyre, 2026-12-17, vmem #39290)
+
+- Dyre asked for a hard-to-miss Arcane Blast counter for Mages, and the same
+  for Rogue and Druid (Cat Form) combo points. Dyre's Toolkit 2.30.0 draws
+  them (`StackCounter.lua`, `STACK_COUNTER_VERSION` 1; its AGENTS.md "Stack
+  counters"); DBR owns the features, settings, and sound (StackCounters.lua).
+- Colors fixed for now (Dyre: "build and get it functional, and then we can
+  spice it up"): blue under the target, green at it, red above it.
+- `db.arcaneBlastCounter` (cells 4, target 2) and `db.comboCounter` (cells 5,
+  target 5): `enabled` (default false), `target`, `theme` ("bar", "arcUp",
+  "arcDown"), `side` ("left", "right"), and the widget's `position`, `scale`,
+  `opacity`; Arcane Blast also `sound` (default true) and `noteSet`
+  ("bassoon" or "sax", default "bassoon"; the aura sound's `soundKey` is
+  dropped on load). Repaired with the Toolkit's `SanitizeStackCounter` when there.
+  In the profile. One key per feature: a character is one class.
+- Arcane Blast (Forever only; spell 1239696, Forever's own; Classic Era has no
+  such spell, so no rows, `DBR.StackCounterApplies`). Facts from Dyre's Stack
+  Probe (vmem #39293): the stacks are the harmful aura 400573 on the player, up
+  to 4, 18 s from the first cast, never refreshed. The aura feed takes
+  "HARMFUL|PLAYER" with `candidateFilters = {maxDuration = 18}`: the engine
+  refuses spell IDs for a harmful aura on you. The aura's own duration
+  restarts with each stack, so DBR starts the timer: on
+  UNIT_SPELLCAST_SUCCEEDED, the spell's name equal to 1239696's name (any
+  rank), when no round runs, `StartTimer(18, now)`; later casts in the round do
+  not. After a /reload mid-round the timer waits for the next round. Known
+  gap: if the stacks end early, a cast before the old round's 18 s starts no
+  timer.
+- Arcane Blast's notes (Dyre, 2026-12-17, after testing the first build:
+  "The audible chimes do not 'ascend' as you build stacks. Chime one plays
+  every time. That won't work."). `C_UnitAuras.AddAuraSound` has no stack
+  condition, so ApplicationsIncreased played one file on every stack (the
+  same limit as Dyre's Debuff Tracker's Winter's Chill chime); that path is
+  gone, and DBR registers no aura sound. DBR counts its own casts in the
+  timer's round: 1 at the first cast, +1 per cast, at most 4 (the cells),
+  reset when the round ends. Each counted cast plays the combo chimes' note
+  set's note n (`DBR.ArcaneBlastNote`), the held "full" note at 4, through
+  `DBR.PlayComboNote` (Procs.lua's player, with its sax fallback for an older
+  Dyre's Sounds). A cast at 4 stacks plays nothing; a secret spell ID plays
+  nothing. Known gap: after a /reload mid-round the count starts again at the
+  next fresh round.
+- Combo points (Rogue, Druid in Cat Form; both clients): the value feed with
+  `power = {unit = "player", powerType = ComboPoints}`, fed from the combo
+  chimes' reading (`DBR.ComboStacks`, `DBR.ComboCounts` in Procs.lua: the
+  higher of UnitPower and GetComboPoints on the target; a secret count is the
+  game's own value, passed on unread). Shown (`SetActive`) in combat
+  (PLAYER_REGEN_DISABLED/ENABLED, tracked) or with a hostile target
+  (`UnitCanAttack`; a secret answer is no). The combo chimes are its sounds.
+- Settings sections `arcaneBlastCounter` (title "Arcane Blast counter"; MTF
+  shows it) and `comboCounter` ("Combo point counter"), after `lowHealth`:
+  `DBR_<KEY>` (Enable), `_TARGET`, `_THEME`, `_SIDE` (greyed for the bar; it also watches `_THEME`, since Blizzard
+  re-checks a nested row only when its parent changes: Options.lua `Nest`
+  watches every listed setting but the parent's own; Dyre, 2026-12-17: "The
+  'side' doesn't unlock when you pick arc"),
+  Arcane Blast's `_SOUND` ("Sound for each stack") and `_NOTESET` ("Note set":
+  Bassoon, Sax; a pick plays its held note), then the size rows. Greyed, never
+  hidden, until the Toolkit has `STACK_COUNTER_VERSION` (the Enable tooltip
+  then adds "Needs a newer Dyre's Toolkit."), and Arcane Blast's until the
+  character knows 1239696 (by ID or spellbook name).
+- The arc ring (Toolkit 2.30.0, ArcRing.lua; Dyre, 2026-12-17, vmem #39312):
+  an arc theme draws in the ring's counter lane, with the ring's one place and
+  size, and the counter's own widget hides. DBR calls `counter.SetEnabled(on)`
+  (DBR's Enable and the counter's) when it makes a counter and at each
+  refresh (settings and profile copy only, never a fight's events): off hides
+  it and frees its lane. Its own widget shows only for an enabled bar. Side
+  takes the Toolkit's list (Left, Right, Both). Size rows (`AddCounterSizes`,
+  own sliders with AddWidgetSettings' variable names and no Reset row, as
+  AddWidgetSettings greys all its rows with one rule): the counter's Size,
+  greyed for an arc ("Its size as a bar; an arc uses Arc size."), Opacity for
+  both, and the ring's "Arc size" (`AddArcRingSettings`, owner
+  `DBR_<KEY>`, `variable = Var`), greyed for the bar; each watches Enable and
+  Theme.
+- The proc arcs draw in the ring's procs lane; their "procarcs" widget is
+  gone, and `AddProcSettings` shows "Arc size" for "Proc arc size". The tests
+  load ArcRing.lua when ../DyresToolkit has it (before Procs.lua and
+  StackCounter.lua).
+- Not yet seen in game: the arc themes, the timer crescent, the target mark on
+  the arc, the arc ring, and the curve feed for secret combo points (the
+  Toolkit's).
+
 ### Consumables: ammo (built, 1.1.0; author-approved, Part B's first item)
 
 - By class since 1.2.0 (author: "only classes that could equip a ranged
@@ -1339,6 +1418,32 @@ no `COMBAT_LOG_EVENT_UNFILTERED` at all now; every feature gates only on APIs.
 - A recast that cancels an aspect may also chime: the event cannot tell (to
   confirm in client).
 
+### Stack probe (debug only; Dyre, 2026-12-17)
+
+- `/dbr sprobe` and `/dbr sprobe watch` (Probe.lua, after the reactive-ability
+  probe): the useful parts of the throwaway Dyre's Stack Probe, which found the
+  stack counters' facts (vmem #39293). John asked to fold it into DBR. Both run
+  also while DBR is unavailable. Lines start "DBR: sprobe". A secret value is
+  never compared or printed: `Show` prints "<secret>".
+- The report: client version, build, and interface, and the combat state; the
+  aura engine kind (the Toolkit's, else DBR's); Arcane Blast 1239696's name
+  and `C_SpellBook.IsSpellKnown`; `C_Spell.GetSpellInfo` by that name in the
+  client's language (so another rank's ID shows); its description; out of
+  combat only, every HARMFUL aura on you and every HELPFUL one of 60 s or less
+  (name, ID, stacks, duration), so a new rank's stack debuff shows; combo
+  points now (`DBR.ComboStacks`, the chimes' reading) and most. No Arcane
+  Charges line (power 16 read 0/0 on Forever).
+- Watch (a toggle, off at login, not saved): registers PLAYER_REGEN_DISABLED,
+  PLAYER_REGEN_ENABLED, PLAYER_TARGET_CHANGED, and the player's UNIT_AURA,
+  UNIT_SPELLCAST_SUCCEEDED, and UNIT_POWER_UPDATE; off unregisters each. One
+  line per kind and state (`Once`, reset when watch turns on): a new aura's ID
+  (or "secret"), your cast's spell ID readable or secret, the combo count
+  readable or secret, each in or out of combat (tracked from the REGEN events,
+  as InCombatLockdown is still false at PLAYER_REGEN_DISABLED).
+  PLAYER_REGEN_ENABLED prints the report again.
+- Left out on purpose: the probe's test bars, colored markers, saved IDs, and
+  chime test (the stack counters replace them).
+
 ### Reactive-ability probe (debug only; author-approved for a test)
 
 - `/dbr probe on|off` (saved per character as `db.probe`, off by default; no
@@ -1441,6 +1546,9 @@ settings stay on DBR's own page. Dyre's Toolkit 2.17.0's settings sections
     show it (Dyre, 2026-12-16).
   - `lowHealth` (title "Low health warning"): the same rows and parts. MTF,
     WTF, and HTF show it.
+  - `arcaneBlastCounter` (title "Arcane Blast counter") and `comboCounter`
+    ("Combo point counter"): the stack counters' rows, the same parts. MTF
+    shows the Arcane Blast counter (Dyre, 2026-12-17).
   - A filter is nil (every row of the class), a list of keys, or one key.
     WTF passes none from 1.14.0 (all Warlock reminders, the pet and its taunt
     warning, every chime and proc; tested).
@@ -1599,7 +1707,7 @@ switching; no account table.
   Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua,
   ChimeSpells.lua,
   Chimes.lua,
-  ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, loaded in that order. Commands
+  ProcSpells.lua, Procs.lua, StackCounters.lua, Probe.lua, Options.lua, loaded in that order. Commands
   parses `/dbr`; Core owns saved
   settings and their repair, the login banner, install and API checks, slash
   conflict reporting, joining Dyre's Toolkit and its profile, the lock, and startup;
@@ -1720,7 +1828,7 @@ switching; no account table.
   Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua,
   ChimeSpells.lua,
   Chimes.lua,
-  ProcSpells.lua, Procs.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,
+  ProcSpells.lua, Procs.lua, StackCounters.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,
   Textures/ArcaneArcLeft.tga, the Fire, Frost, and Shadow arcs and their Left
   mirrors (Textures/FireArc.tga, ...), and LICENSE under the top-level
   `DyresBuffReminders/` folder, named `DyresBuffReminders-<version>-forever.zip`,

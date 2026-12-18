@@ -5,6 +5,11 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.24.0
+### Features
+- **Stack counters** for Mages, Rogues, and Druids. Pick a stack target, and a row of cells shows your stacks: blue under your target, green at it, and red past it. Mages on Forever get an **Arcane Blast counter** with an 18-second timer from your first cast, and a note for each stack that rises as they build, if you want one. Rogues, and Druids in Cat Form, get a **Combo point counter** in combat or while you target an enemy. If you have Dyre's Threat and Combat Tools, the combo point bar starts right on top of your swing timer and moves with it until you drag it somewhere else. Choose a bar you can snap to other frames, like a swing timer, or an arc on the left, right, or both sides of your character, then set its size and opacity. Both are off until you turn them on under Arcane Blast counter or Combo point counter in `/dbr`. They need the newest Dyre's Toolkit.
+- **One ring for every arc.** With the newest Dyre's Toolkit, the proc arcs and an arc counter sit in one ring around your character, each in its own lane, so they never overlap. You move and size them together as one Arcs box with `/dbr unlock`, and **Arc size** replaces Proc arc size. A counter you turn off makes room for the rest.
+
 ## 1.23.0
 ### Features
 - Mage: **Heating Up** is now a proc, with Fire arcs and a sound. The left arc shows from your first stack, and both arcs show at three, when your next Pyroblast is fastest. The sound plays as each stack goes on, and the arcs drain with the time left. It has its own switches, sound, and look under Procs. Thanks to brainsenhh on CurseForge for the idea.

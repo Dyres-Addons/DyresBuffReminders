@@ -96,6 +96,9 @@ A **Consumables bar** counts them, also in combat. When you're low, the count tu
 ### Low mana and low health warnings
 Turn them on, and "Low mana" or "Low health" pulses on screen while it's at or below a percent you choose, so you can drink or heal up before the next pull. Start a fight that low, and you hear it too. Low mana works for every class with mana, low health for every class, and you can put each warning anywhere. Thanks to FreedomIsntFree on CurseForge for the idea.
 
+### Stack counters
+Pick a stack target, and a row of cells shows your stacks as they build: blue under your target, green at it, and red past it. Mages on Forever get an Arcane Blast counter with an 18-second timer and a note for each stack that rises as they build. Rogues, and Druids in Cat Form, get a combo point counter. Choose a bar that snaps to other frames, like a swing timer, or an arc beside your character. Both are off until you turn them on.
+
 ### Cooldown chimes
 A sound plays just before your chosen spells are ready again, for every class and also in combat. Every rank counts, which the Cooldown Manager on Forever can't do. Each spell has its own switch and sound, and you choose how early the chime plays. Mages can add an Ice Lance chime. Text to Speech can say "Blink ready", or any words you type for each chime, like "Lance". Thanks to FlagsForEveryoneBeFairNow on CurseForge for both ideas. The sounds come from Dyre's Sounds.
 
@@ -116,7 +119,7 @@ Type `/dbr unlock` and drag each buff icon, the Consumables bar, the aspect bar,
 Settings are saved per character. With Dyre's Toolkit 2.10 or later, you can copy them from another character or share them as one line of text.
 
 ### Settings in one place
-Each section has its own on/off switch, so you can keep just the parts you want: Reminders, Low mana warning, Low health warning, Consumables, Chimes, Procs, and Cast Chimes. With Dyre's Toolkit 2.17 or later, your class's Reminders, Chimes, and Procs also show on the Warlock Tools Forever and Mage Tools Forever pages. They're the same settings, so a change on one page is a change on the other.
+Each section has its own on/off switch, so you can keep just the parts you want: Reminders, Low mana warning, Low health warning, Arcane Blast counter, Combo point counter, Consumables, Chimes, Procs, and Cast Chimes. With Dyre's Toolkit 2.17 or later, your class's Reminders, Chimes, and Procs also show on the Warlock Tools Forever and Mage Tools Forever pages. They're the same settings, so a change on one page is a change on the other.
 
 ### Commands
 - `/dbr` opens the settings.

@@ -240,6 +240,35 @@ not show means a wrong talent ID: report it with `/dbr debug`.
       the voice says "Low health" once, with no error. Health dropping in a
       fight: no sound. Both warnings on: they do not overlap.
 - [ ] Low health, Classic Era: the same, and the sound row has a list.
+- [ ] Stack counters, Mage on Forever with Arcane Blast known (Toolkit 2.30.0):
+      turn on Arcane Blast counter: cast Arcane Blast 1 to 4 times: one cell
+      per stack, blue under the target (2), green at it, red past it; the
+      timer starts at the first cast, runs 18 s, and later casts do not
+      restart it; notes rise with each stack (1, 2, 3, then the held note at
+      4), in combat too; a 5th cast plays nothing; Note set Sax plays the sax
+      notes. Try Bar, both arcs,
+      and both sides. No Lua error with `/console scriptErrors 1`.
+- [ ] Stack counters, Rogue (Forever and Classic Era): turn on Combo point
+      counter: target an enemy: the counter shows; build points: cells fill;
+      a friendly target out of combat: hidden; in combat: shown. Check
+      whether the count is secret on Forever (`/dbr debug`, "debug combo").
+- [ ] Stack counters, Druid: shows only in Cat Form.
+- [ ] Arc ring (Toolkit 2.30.0; restart the game fully, new textures):
+      `/dbr unlock` shows one Arcs box, not one for the proc arcs and one for
+      the counter. A proc arc and an arc counter each draw in their own
+      ring, never on top of each other. Side Both draws the counter on both
+      sides. Arc size on the counter page resizes all arcs; the counter's
+      own Size is greyed for an arc and live for the bar; Opacity is live
+      for both. Turn the counter off: the proc arcs move in to its room.
+- [ ] `/dbr sprobe`, Mage on Forever, out of combat after 2 Arcane Blasts:
+      the report lists the Arcane Blast debuff (400573, stacks 2), and no
+      line prints a raw secret. In combat: "auras: read out of combat only".
+- [ ] `/dbr sprobe watch`, then a fight: one line each for your cast's spell
+      ID, the combo count (Rogue), and a new aura, in and out of combat; the
+      report again when combat ends. `/dbr sprobe watch` again: "watch off",
+      and no more lines.
+- [ ] Stack counters: Bar snaps beside Dyre's Threat and Combat Tools' swing
+      timer with `/dbr unlock`.
 - [ ] Drain Life flash, Warlock on Forever: channel Drain Life at full health,
       in and out of combat: the icon flashes with its glow, and no Lua error
       with `/console scriptErrors 1` (proves `SetAlpha` takes the curve's
@@ -762,7 +791,8 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       the game client fully after installing; a `/reload` does not load new
       files of this kind, and the arcs then show as plain crescents or not
       at all. `/dbr` shows a "Procs" section: per proc of your class, its
-      arc switch, sound switch, and sound, then "Proc arc size"; no "Proc
+      arc switch, sound switch, and sound, then "Arc size" (Toolkit 2.30.0;
+      "Proc arc size" before it); no "Proc
       Chimes" section. Get each proc in combat: the arcs show while it is
       up and go when you use it, and its sound plays once if switched on.
       Warrior: Overpower and Revenge arcs while usable, dimmed short of

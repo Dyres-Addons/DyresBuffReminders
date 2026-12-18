@@ -20,6 +20,9 @@ AddOns → Buff Reminders**, or type `/dbr`. They are saved per character.
 - **Low mana and low health warnings.** "Low mana" or "Low health" on screen
   while it's low, and a sound when you start a fight like that. Both are off
   until you turn them on.
+- **Stack counters for Mages, Rogues, and Druids.** Your Arcane Blast stacks
+  (Forever) or your combo points as a row of cells: blue under the target you
+  pick, green at it, red past it. Both are off until you turn them on.
 - **Warrior: Battle Shout, Overpower, and Revenge.** A Battle Shout
   reminder, and a sound the moment Overpower or Revenge
   becomes usable, also in combat. A Hunter gets the same for Mongoose Bite
@@ -221,6 +224,38 @@ when your health drops during one. On Forever the sound is the game's voice; on
 Classic Era you can pick any sound. It is off until you turn it on under **Low
 health warning** in `/dbr`, which has the same rows as the low mana warning.
 
+## Stack counters (Mages, Rogues, and Druids)
+
+A row of cells that fills as your stacks build, hard to miss in a fight. Pick a
+**Stack target**: cells under it are blue, at it green, and past it red, with a
+gold mark at the target.
+
+- **Arcane Blast counter** (Mages, Forever only): your Arcane Blast stacks, up
+  to 4 (target 2 at first). A timer runs 18 seconds from the first cast of a
+  round, as the stacks last that long from the first cast. After a `/reload`
+  mid-round, the timer comes back with the next round. **Sound for each
+  stack** plays a note per stack that rises as they build, with a held note
+  at 4, also in combat; **Note set** picks Bassoon or Sax, the combo point
+  chimes' notes. After a `/reload` mid-round, the notes start again with the
+  next round. The rows are
+  greyed until you learn Arcane Blast. Classic Era has no Arcane Blast, so no
+  rows there.
+- **Combo point counter** (Rogues, and Druids in Cat Form; Forever and
+  Classic Era): your combo points, up to 5 (target 5 at first), shown in
+  combat or while you target an enemy. The combo point chimes are its sounds.
+
+**Theme** is a **Bar**, which snaps to other frames such as Dyre's Threat and
+Combat Tools' swing timer, or an arc around your character inside the proc
+arcs, filling bottom up or top down, on the **Side** you pick: Left, Right,
+or Both. The bar has its own size; the arcs share one place and one size
+with the proc arcs (see below), and **Arc size** shows here too. Opacity is
+for both. Move the bar, or the arcs as one box, with `/dbr unlock`. A counter
+you turn off makes room for the arcs around it. Both are
+off until you turn them on under **Arcane Blast counter** or **Combo point
+counter** in `/dbr`. They need Dyre's Toolkit 2.30.0 or later; with an older
+one the rows are greyed. Mage Tools Forever can show the Arcane Blast
+counter's rows on its own page.
+
 ## Seal timer (Paladins)
 
 While a seal is up, its icon shows with the time left counting down, and a
@@ -349,7 +384,10 @@ Shields Up, which now shows only shields (1.13.0); this needs Dyre's Toolkit
 - DBR starts from Classic's spell IDs and checks them in game: the first
   time a proc's buff is on you out of combat (for example right after a
   fight), DBR reads its real ID and uses it from then on.
-- **Proc arc size** sets how big the arcs are; `/dbr unlock` moves them.
+- **Arc size** sets how big the arcs are; `/dbr unlock` moves them. With
+  Dyre's Toolkit 2.30.0 or later, every arc around your character (the proc
+  arcs and an arc counter) sits in one ring, each in its own lane, with one
+  place and one size.
 - Once, on the first login with this version, DBR copies your proc choices
   from Dyre's Shields Up (arcs, sounds, the arcs' place and size) and keeps
   its own Proc Chimes sounds where you had set them. Chat says so.
@@ -425,10 +463,11 @@ page is the change on the other.
 
 | Command | What it does |
 |---|---|
-| `/dbr`, `/dbr options` | Opens the settings (out of combat): Reminders, Aspect bar (Hunters), Drain Life flash (Warlocks), Low mana warning, Low health warning, Consumables, Chimes, Procs, and Cast Chimes |
+| `/dbr`, `/dbr options` | Opens the settings (out of combat): Reminders, Aspect bar (Hunters), Drain Life flash (Warlocks), Low mana warning, Low health warning, Arcane Blast counter (Mages), Combo point counter (Rogues and Druids), Consumables, Chimes, Procs, and Cast Chimes |
 | `/dbr unlock`, `/dbr lock` | Unlocks every Dyre's AddOn's frames to drag them, and locks them again |
 | `/dbr reset` | Moves the buff icons, the aspect bar, the Drain Life flash, the low mana and low health warnings, the Consumables bar, and the seal timer back to their default places |
 | `/dbr debug` | Diagnostics: each reminder, who lacks it, what a click casts, and any spell IDs the client does not know; the seal timer; each chime spell, Dyre's Sounds, and the latest chime events; and each proc, its spell IDs, and whether it is confirmed in game |
+| `/dbr sprobe`, `/dbr sprobe watch` | A test aid for the stack counters: a report of Arcane Blast, your short auras, and your combo points; watch adds a chat line as each kind of event first happens, and turns off with the same command |
 | `/dbr probe on`, `/dbr probe off` | A test aid: chat lines when a Warrior's, Rogue's, or Hunter's reactive abilities (Overpower, Revenge, Execute, Riposte, Mongoose Bite, Counterattack) become usable or glow; off by default |
 
 `/buffreminders` works the same, in case another AddOn uses `/dbr`.

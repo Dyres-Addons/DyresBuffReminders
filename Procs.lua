@@ -964,6 +964,9 @@ local function PlayCombo(key, speech)
     Log("play " .. tostring(key) .. " fallback=" .. tostring(library.Play(DBR.DEFAULT_CHIME_SOUND, speech)))
 end
 
+-- Also the Arcane Blast counter's notes (StackCounters.lua), with the same fallback.
+DBR.PlayComboNote = PlayCombo
+
 -- Notes play in order, one gap apart, by C_Timer (no OnUpdate).
 local function PlayNext()
     local note = table.remove(combo.queue, 1)
@@ -1050,6 +1053,21 @@ local function ReadCount()
         most = rawget(_G, "MAX_COMBO_POINTS") or 5
     end
     return type(count) == "number" and count or nil, most
+end
+
+-- For the combo point counter (StackCounters.lua): whether the points count
+-- now (a Druid only in Cat Form), and the count as the chimes read it. A
+-- secret count comes back as the game's own secret value, which only the
+-- Toolkit's curves read; nil when there is none.
+DBR.ComboCounts = Counts
+
+function DBR.ComboStacks()
+    local count = ReadCount()
+    if count ~= "secret" then
+        return count
+    end
+    local power = type(Enum) == "table" and Enum.PowerType and Enum.PowerType.ComboPoints
+    return power and UnitPower("player", power) or nil
 end
 
 -- The note for reaching count of most: the most plays Full's sound; below

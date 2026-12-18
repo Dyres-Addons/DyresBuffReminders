@@ -22,7 +22,7 @@ from pathlib import Path
 ADDON = "DyresBuffReminders"
 RUNTIME_FILES = ("Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua", "AuraEngine.lua", "Seals.lua", "Consumables.lua",
                  "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua",
-                 "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua", "Procs.lua", "Probe.lua",
+                 "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua", "Procs.lua", "StackCounters.lua", "Probe.lua",
                  "Options.lua")
 TEXT_FILES = (ADDON + ".toc",) + RUNTIME_FILES + ("LICENSE",)
 # Runtime textures shipped in the package: the proc arcs (1.13.0, from Dyre's
