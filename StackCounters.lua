@@ -4,7 +4,7 @@ local addonName, DBR = ...
 -- Mage's Arcane Blast stacks, and of a Rogue's or a Druid's (Cat Form) combo
 -- points. Dyre's Toolkit 2.30.0 draws them (StackCounter.lua there,
 -- STACK_COUNTER_VERSION 1); DBR owns the features, their settings, and the
--- Arcane Blast notes. Both are off until you turn them on.
+-- Arcane Blast notes. Both are on until you turn them off.
 --
 -- Arcane Blast (Forever only; Classic Era has no such spell, so no rows):
 --   - The stacks are a harmful aura on you (400573, up to 4, 18 s from the
@@ -126,7 +126,8 @@ local function SanitizeOne(saved, spec, sanitizePosition)
             target = Whole(saved.target, 1, spec.cells, spec.target)}
     end
     -- The toolkit clamps the sizes when it makes the widget.
-    local repaired = {enabled = saved.enabled == true, theme = result.theme, side = result.side,
+    -- On unless turned off (Dyre, 2026-12-18: "Both on by default").
+    local repaired = {enabled = saved.enabled ~= false, theme = result.theme, side = result.side,
         target = result.target, position = sanitizePosition(saved.position), scale = saved.scale,
         opacity = saved.opacity}
     if spec.sound then
@@ -140,6 +141,16 @@ end
 
 -- Repairs both counters' saved settings in db.
 function DBR.SanitizeStackCounters(db, sanitizePosition)
+    -- 1.24.0 started both counters off and saved that at the first login.
+    -- Turn them on once, so the new default reaches those characters too.
+    if db.stackCountersOn ~= true then
+        for _, key in ipairs(DBR.STACK_COUNTER_ORDER) do
+            if type(db[key]) == "table" then
+                db[key].enabled = nil
+            end
+        end
+        db.stackCountersOn = true
+    end
     for _, key in ipairs(DBR.STACK_COUNTER_ORDER) do
         db[key] = SanitizeOne(db[key], DBR.STACK_COUNTERS[key], sanitizePosition)
     end

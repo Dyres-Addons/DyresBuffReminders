@@ -9920,12 +9920,12 @@ local function counterTest(name, body)
     end)
 end
 
-test("stack counters: saved settings are repaired; both start off", function()
+test("stack counters: saved settings are repaired; both start on", function()
     local state = fixture({class = "ROGUE", db = {comboCounter = {enabled = "yes", target = 9, theme = "round",
         side = "up", opacity = 50}, arcaneBlastCounter = {enabled = true, target = 0, theme = "arcDown",
         side = "right", sound = false, soundKey = "bassoon3", noteSet = "full"}}})
     local combo, arcane = state.dbr.db.comboCounter, state.dbr.db.arcaneBlastCounter
-    equal(combo.enabled, false, "only true turns it on")
+    equal(combo.enabled, true, "only false turns it off")
     equal(combo.target, 5, "at most the 5 cells")
     equal(combo.theme, "bar")
     equal(combo.side, "left")
@@ -9938,7 +9938,17 @@ test("stack counters: saved settings are repaired; both start off", function()
     equal(arcane.soundKey, nil, "the aura sound's key is dropped")
     equal(arcane.noteSet, "bassoon", "Bassoon or Sax only; else the default")
     local fresh = fixture({class = "ROGUE"})
-    equal(fresh.dbr.db.comboCounter.enabled, false, "off by default")
+    equal(fresh.dbr.db.comboCounter.enabled, true, "on by default")
+    equal(fresh.dbr.db.arcaneBlastCounter.enabled, true, "on by default")
+    equal(fresh.dbr.db.stackCountersOn, true)
+    -- 1.24.0 saved both off at the first login: they turn on once, then a
+    -- player's off stays off.
+    local old = fixture({class = "DRUID", db = {comboCounter = {enabled = false},
+        arcaneBlastCounter = {enabled = false}}})
+    equal(old.dbr.db.comboCounter.enabled, true, "1.24.0's saved off is turned on once")
+    equal(old.dbr.db.arcaneBlastCounter.enabled, true)
+    local chosen = fixture({class = "DRUID", db = {stackCountersOn = true, comboCounter = {enabled = false}}})
+    equal(chosen.dbr.db.comboCounter.enabled, false, "after the update, off stays off")
     equal(fresh.dbr.db.comboCounter.target, 5, "Rogue and Druid: 5 by default")
     equal(fresh.dbr.db.arcaneBlastCounter.target, 2, "Mage: 2 by default")
 end)
@@ -9950,7 +9960,8 @@ counterTest("stack counters: a Rogue's combo counter, its rows, and when it show
     contains(table.concat(headings, "|"), "Combo point counter")
     local master = state.row("DBR_COMBOCOUNTER")
     equal(master.setting.name, "Enable")
-    equal(master.setting:GetValue(), false)
+    equal(master.setting:GetValue(), true, "on by default")
+    equal(master.setting.default, true)
     equal(predicatesPass(master), true, "the toolkit draws it: not greyed")
     equal(state.row("DBR_COMBOCOUNTER_TARGET").setting.default, 5)
     equal(state.row("DBR_COMBOCOUNTER_TARGET").options.maxValue or state.row("DBR_COMBOCOUNTER_TARGET").options[2]
@@ -9966,6 +9977,7 @@ counterTest("stack counters: a Rogue's combo counter, its rows, and when it show
     equal(place.point, "BOTTOM", "its bottom edge")
     equal(place.relativePoint, "TOP", "on the swing timer's top edge")
     equal(place.y, 0)
+    state.settings.DBR_COMBOCOUNTER:SetValue(false)
     equal(record.counter.widget:IsShown(), false, "off: hidden")
     state.settings.DBR_COMBOCOUNTER:SetValue(true)
     equal(record.counter.widget:IsShown(), true)
@@ -10020,7 +10032,9 @@ counterTest("stack counters: the arc ring: SetEnabled from Enable, Side Both, an
         io.write("# Toolkit in ", TOOLKIT_DIR, " has no arc ring: skipped\n")
         return
     end
-    equal(last(record.enabled), false, "made off: SetEnabled(false)")
+    equal(last(record.enabled), true, "on by default: SetEnabled(true)")
+    state.settings.DBR_COMBOCOUNTER:SetValue(false)
+    equal(last(record.enabled), false, "Enable off: SetEnabled(false)")
     state.settings.DBR_COMBOCOUNTER:SetValue(true)
     equal(last(record.enabled), true, "Enable on: SetEnabled(true)")
     equal(record.counter.widget:IsShown(), true, "a bar: its own widget")
@@ -10080,7 +10094,7 @@ end)
 counterTest("stack counters: Arcane Blast for a Mage on Forever: greyed until known, the timer, the sound", function()
     local state = fixture({class = "MAGE", stackCounter = true, arcaneBlast = true, newerSounds = SOUNDS})
     local master = state.row("DBR_ARCANEBLASTCOUNTER")
-    equal(master.setting:GetValue(), false, "off by default")
+    equal(master.setting:GetValue(), true, "on by default")
     equal(predicatesPass(master), false, "greyed until you know Arcane Blast")
     state.known[ARCANE_BLAST] = true
     equal(predicatesPass(master), true)
@@ -10098,6 +10112,7 @@ counterTest("stack counters: Arcane Blast for a Mage on Forever: greyed until kn
     local function cast(id)
         state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", id or ARCANE_BLAST)
     end
+    state.settings.DBR_ARCANEBLASTCOUNTER:SetValue(false)
     state.played = {}
     cast()
     equal(notes(), "", "off: no note")

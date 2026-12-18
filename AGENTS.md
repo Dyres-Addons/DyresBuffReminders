@@ -894,7 +894,9 @@ spells that make a warning apply. Ask the author before changing
 - Colors fixed for now (Dyre: "build and get it functional, and then we can
   spice it up"): blue under the target, green at it, red above it.
 - `db.arcaneBlastCounter` (cells 4, target 2) and `db.comboCounter` (cells 5,
-  target 5): `enabled` (default false), `target`, `theme` ("bar", "arcUp",
+  target 5): `enabled` (default true: Dyre, 2026-12-18, "Both on by default";
+  1.24.0 started them off, so `db.stackCountersOn`, set once, clears a saved
+  false from before it), `target`, `theme` ("bar", "arcUp",
   "arcDown"), `side` ("left", "right"), and the widget's `position`, `scale`,
   `opacity`; Arcane Blast also `sound` (default true) and `noteSet`
   ("bassoon" or "sax", default "bassoon"; the aura sound's `soundKey` is

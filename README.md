@@ -22,7 +22,7 @@ AddOns → Buff Reminders**, or type `/dbr`. They are saved per character.
   until you turn them on.
 - **Stack counters for Mages, Rogues, and Druids.** Your Arcane Blast stacks
   (Forever) or your combo points as a row of cells: blue under the target you
-  pick, green at it, red past it. Both are off until you turn them on.
+  pick, green at it, red past it. Both are on until you turn them off.
 - **Warrior: Battle Shout, Overpower, and Revenge.** A Battle Shout
   reminder, and a sound the moment Overpower or Revenge
   becomes usable, also in combat. A Hunter gets the same for Mongoose Bite
@@ -251,7 +251,7 @@ or Both. The bar has its own size; the arcs share one place and one size
 with the proc arcs (see below), and **Arc size** shows here too. Opacity is
 for both. Move the bar, or the arcs as one box, with `/dbr unlock`. A counter
 you turn off makes room for the arcs around it. Both are
-off until you turn them on under **Arcane Blast counter** or **Combo point
+on until you turn them off under **Arcane Blast counter** or **Combo point
 counter** in `/dbr`. They need Dyre's Toolkit 2.30.0 or later; with an older
 one the rows are greyed. Mage Tools Forever can show the Arcane Blast
 counter's rows on its own page.

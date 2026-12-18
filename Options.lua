@@ -1726,7 +1726,7 @@ local function AddStackCounterSection(key)
     if Part() ~= "rest" then
         local tooltip = STACK_COUNTER_TOOLTIPS[key] .. (DBR.StackCountersSupported() and "" or NEEDS_TOOLKIT)
         local label, text = MasterLabel(spec.title, tooltip)
-        master = Flag(prefix, label, key, "enabled", false, text, DBR.RefreshStackCounters)
+        master = Flag(prefix, label, key, "enabled", true, text, DBR.RefreshStackCounters)
         if type(master) == "table" and type(master.AddModifyPredicate) == "function" then
             master:AddModifyPredicate(Usable)
         end

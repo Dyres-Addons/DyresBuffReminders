@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.24.1
+### Fixes
+- The **Arcane Blast counter** and the **Combo point counter** are on now, as they should have been from the start. If you'd rather not see one, turn it off under its name in `/dbr`.
+
 ## 1.24.0
 ### Features
 - **Stack counters** for Mages, Rogues, and Druids. Pick a stack target, and a row of cells shows your stacks: blue under your target, green at it, and red past it. Mages on Forever get an **Arcane Blast counter** with an 18-second timer from your first cast, and a note for each stack that rises as they build, if you want one. Rogues, and Druids in Cat Form, get a **Combo point counter** in combat or while you target an enemy. If you have Dyre's Threat and Combat Tools, the combo point bar starts right on top of your swing timer and moves with it until you drag it somewhere else. Choose a bar you can snap to other frames, like a swing timer, or an arc on the left, right, or both sides of your character, then set its size and opacity. Both are off until you turn them on under Arcane Blast counter or Combo point counter in `/dbr`. They need the newest Dyre's Toolkit.
