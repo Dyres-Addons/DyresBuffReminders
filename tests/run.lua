@@ -1767,8 +1767,8 @@ test("Portuguese names: a click casts your own rank's name, never rank 1's, whic
         end
         local group = fixture({known = {[10157] = true, [BRILLIANCE] = true}, carried = {[ARCANE_POWDER] = 5}})
         group.carried[ARCANE_POWDER] = 5
-        group.party({{name = "Healy", class = "PRIEST"}})
-        equal(group.icon("arcaneIntellect").attributes.spell1, BRILLIANCE, "two missing: Brilliance, by ID")
+        group.party({{name = "Healy", class = "PRIEST"}, {name = "Zappy", class = "MAGE"}})
+        equal(group.icon("arcaneIntellect").attributes.spell1, BRILLIANCE, "three missing: Brilliance, by ID")
     end)
     for id, text in pairs(saved) do SPELLS[id] = text end
     equal(ok, true, tostring(message))
@@ -1798,8 +1798,30 @@ test("every buff cast by name uses the name of the highest rank you know", funct
     end
     equal(checked, 8, "Intellect, Battle Shout, Mark, Thorns, and four Priest buffs")
 end)
+test("Arcane Brilliance once 3 lack it, you included, by default; the setting moves that", function()
+    -- Dyre, 2026-12-18: "I'd only consider casting AB if I needed to put it on
+    -- myself plus at least 2 more people. Otherwise I'd do AI".
+    local state = fixture({known = {[INTELLECT] = true, [BRILLIANCE] = true}})
+    equal(state.dbr.db.groupAt.arcaneIntellect, 3, "3 by default")
+    local intellect = state.icon("arcaneIntellect")
+    state.carried[ARCANE_POWDER] = 5
+    state.update("BAG_UPDATE_DELAYED")
+    state.party({{name = "Healy", class = "PRIEST"}})
+    equal(intellect.attributes.spell1, "Arcane Intellect", "you and one more: Arcane Intellect")
+    state.party({{name = "Healy", class = "PRIEST"}, {name = "Zappy", class = "MAGE"}})
+    equal(intellect.attributes.spell1, BRILLIANCE, "you and two more: Arcane Brilliance")
+    state.dbr.db.groupAt.arcaneIntellect = 4
+    state.update("BAG_UPDATE_DELAYED")
+    equal(intellect.attributes.spell1, "Arcane Intellect", "set to 4: three is not enough")
+    equal(state.dbr.SanitizeGroupAt(1), 2)
+    equal(state.dbr.SanitizeGroupAt(99), 10)
+    equal(state.dbr.SanitizeGroupAt("x"), 3)
+    local saved = fixture({db = {groupAt = {arcaneIntellect = 5}}})
+    equal(saved.dbr.db.groupAt.arcaneIntellect, 5, "a saved choice is kept")
+end)
 test("with two or more missing, Arcane Brilliance if you know it and carry Arcane Powder", function()
     local state = fixture({known = {[INTELLECT] = true, [BRILLIANCE] = true}})
+    state.dbr.db.groupAt.arcaneIntellect = 2
     local intellect = state.icon("arcaneIntellect")
     state.party({{name = "Healy", class = "PRIEST"}})
     equal(intellect.attributes.spell1, "Arcane Intellect", "no Arcane Powder")
@@ -2133,6 +2155,7 @@ test("Druid: role and roster changes in combat apply after combat", function()
 end)
 test("Druid: Gift of the Wild casts the best rank you carry the reagent for", function()
     local state = fixture({class = "DRUID", known = {[MARK] = true, [GIFT_1] = true, [GIFT_2] = true}})
+    state.dbr.db.groupAt.markOfTheWild = 2
     local mark = state.icon("markOfTheWild")
     state.party({{name = "Tanky", class = "WARRIOR"}})
     equal(mark.attributes.spell1, "Mark of the Wild", "no reagent")
@@ -2150,6 +2173,7 @@ end)
 
 test("Druid: in a form, a click leaves it first, then casts", function()
     local state = fixture({class = "DRUID", known = {[MARK] = true, [GIFT_1] = true}})
+    state.dbr.db.groupAt.markOfTheWild = 2
     local mark = state.icon("markOfTheWild")
     equal(mark.attributes.type1, "spell", "not in a form: a plain cast")
     state.form = 1
@@ -2189,6 +2213,7 @@ test("Priest: Fortitude and Inner Fire on by default; the others are options", f
 end)
 test("Priest: Prayer of Fortitude rank 1 with Holy Candles", function()
     local state = fixture({class = "PRIEST", known = {[FORTITUDE] = true, [PRAYER_1] = true, [PRAYER_2] = true}})
+    state.dbr.db.groupAt.fortitude = 2
     state.carried[HOLY_CANDLE] = 3
     state.party({{name = "Tanky", class = "WARRIOR"}})
     equal(state.icon("fortitude").attributes.spell1, PRAYER_1, "rank 2 needs Sacred Candles")
@@ -4654,8 +4679,9 @@ test("the settings page lists your class's buffs, each group switch under its bu
         end
     end
     equal(table.concat(names, "|"), "Enable|Power Word: Fortitude|Power Word: Fortitude: also your group|"
-        .. "Show only when needed|Inner Fire|Show only when needed|Divine Spirit|Divine Spirit: also your group|"
-        .. "Show only when needed|Shadow Protection|Shadow Protection: also your group|Show only when needed|"
+        .. "Prayer of Fortitude at|Show only when needed|Inner Fire|Show only when needed|Divine Spirit|"
+        .. "Divine Spirit: also your group|Prayer of Spirit at|Show only when needed|Shadow Protection|"
+        .. "Shadow Protection: also your group|Prayer of Shadow Protection at|Show only when needed|"
         .. "Remind before a buff runs out|Visibility when not needed|Missing buff|"
         .. "Reminder icons: size|Reminder icons: opacity", "a Priest has no consumables: no section, no bar")
     local group = state.row("DBR_GROUP_FORTITUDE")

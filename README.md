@@ -107,9 +107,10 @@ group switch, and your last armor) once; icon places start fresh.
   has a switch to remind you only about yourself.
 - **Click an icon to cast the buff.** It goes to you first, then to the next
   group member in range who lacks it, so each click moves down the list. With
-  two or more missing, it casts the group version instead (Arcane Brilliance,
-  Gift of the Wild, Prayer of Fortitude, Prayer of Spirit, or Prayer of Shadow
-  Protection) if you know it and carry its reagent.
+  three or more missing, you included, it casts the group version instead
+  (Arcane Brilliance, Gift of the Wild, Prayer of Fortitude, Prayer of Spirit,
+  or Prayer of Shadow Protection) if you know it and carry its reagent. Set
+  how many (2 to 10) under each buff's "also your group" switch.
 - **Before it runs out:** a share of the buff's own length before it ends,
   its border turns yellow and flashes, so you can recast it in time: 10% at
   first, so 3 minutes before a 30-minute buff ends and 1 minute before a

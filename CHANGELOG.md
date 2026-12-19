@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.24.2
+### Features
+- Group buffs save your reagents now. A click casts the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, only once three or more people, you included, are missing the buff. Before, it took just two. For a smaller group you get the single-target buff, one click per person. Set your own number, from 2 to 10, under each buff's **also your group** switch in `/dbr`.
+
 ## 1.24.1
 ### Fixes
 - The **Arcane Blast counter** and the **Combo point counter** are on now, as they should have been from the start. If you'd rather not see one, turn it off under its name in `/dbr`.

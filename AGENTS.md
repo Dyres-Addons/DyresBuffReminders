@@ -471,7 +471,9 @@ spells that make a warning apply. Ask the author before changing
   report, 2026-12-16: ptBR names Arcane Intellect rank 1 "Inteligência
   Arcana", as Arcane Brilliance, and ranks 2 to 5 "Intelecto Arcano"; SpellName
   on wago.tools, builds 1.60.1.71427 and 1.15.9.71313, 11 languages: the only
-  such split in Buffs.lua), never `spells[1]`'s; with two or more missing, the best
+  such split in Buffs.lua), never `spells[1]`'s; with `db.groupAt[key]` or more
+  missing, you included (2-10, default 3; 2 before 1.24.2; Dyre, 2026-12-18:
+  "The reagents are expensive", so the group version only for 3+), the best
   group version you know and carry the reagent for, by ID, since each rank
   has its own reagent (`SECURE_ACTIONS.spell` casts a number with
   `CastSpellByID`). Buffs with `prefer` remember the last one you cast

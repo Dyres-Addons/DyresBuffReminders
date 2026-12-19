@@ -26,7 +26,7 @@ local addonName, DBR = ...
 --
 -- Clicking an icon casts the missing buff: on you first, then the first group
 -- member in range who lacks it, so each click moves down the list as the buff
--- lands; the group-wide version instead when two or more lack it, you know it,
+-- lands; the group-wide version instead when db.groupAt or more lack it (3 by default), you know it,
 -- and you carry its reagent. Buffs with several spells (armors) recast the
 -- last one you used, else your best. The buff lists are in Buffs.lua.
 --
@@ -105,7 +105,20 @@ local DIM_ALPHA = 0.4
 local NO_MANA = {WARRIOR = true, ROGUE = true}
 local MAX_PARTY = 4
 local MAX_RAID = 40
-local GROUP_SPELL_AT = 2
+-- How many must lack a group buff, you included, before a click casts the
+-- group version (Dyre, 2026-12-18: "I'd only consider casting AB if I needed
+-- to put it on myself plus at least 2 more people"; "this could/should be a
+-- setting"). Saved per reminder in db.groupAt; 2 before 1.24.2.
+DBR.GROUP_AT_MIN = 2
+DBR.GROUP_AT_MAX = 10
+DBR.DEFAULT_GROUP_AT = 3
+
+function DBR.SanitizeGroupAt(value)
+    if type(value) ~= "number" or value ~= value then
+        return DBR.DEFAULT_GROUP_AT
+    end
+    return math.max(DBR.GROUP_AT_MIN, math.min(DBR.GROUP_AT_MAX, math.floor(value + 0.5)))
+end
 -- Aura changes come in bursts (a group buff lands on five people at once):
 -- one refresh this long after the first covers each burst.
 local REFRESH_DELAY = 0.2
@@ -320,6 +333,8 @@ end
 function DBR.SanitizeReminders(db, sanitizePosition)
     local spells = type(db.spells) == "table" and db.spells or {}
     local groups = type(db.groups) == "table" and db.groups or {}
+    local groupAt = type(db.groupAt) == "table" and db.groupAt or {}
+    db.groupAt = {}
     local last = type(db.last) == "table" and db.last or {}
     local bars = type(db.bars) == "table" and db.bars or {}
     local buffs = type(db.buffs) == "table" and db.buffs or {}
@@ -403,6 +418,7 @@ function DBR.SanitizeReminders(db, sanitizePosition)
             end
             if reminder.group then
                 db.groups[key] = groups[key] ~= false
+                db.groupAt[key] = DBR.SanitizeGroupAt(groupAt[key])
             end
             if DBR.CanShowOnlyWhenNeeded(reminder) then
                 local value = needed[key]
@@ -804,7 +820,7 @@ local function ClickAction(reminder, missing)
     if #missing == 0 then
         return nil
     end
-    if #missing >= GROUP_SPELL_AT then
+    if #missing >= DBR.SanitizeGroupAt(DBR.db.groupAt and DBR.db.groupAt[reminder.key]) then
         local id = GroupSpell(reminder)
         local name = id and C_Spell.GetSpellName(id)
         if name then

@@ -83,7 +83,7 @@ Every rank counts, and only buffs you know show up. Rogues and Shamans don't hav
 
 ### One click to cast
 - Your first click buffs you, and each click after that buffs the next group member in range who lacks it. The icon shows how many still need it, and the tooltip says who.
-- With two or more missing, it casts the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, if you know it and carry the reagent.
+- With three or more missing, you included, it casts the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, if you know it and carry the reagent. You can change how many.
 - A Druid in a form leaves the form and casts the buff.
 - The game doesn't let AddOns read your group's buffs during a fight, so DBR checks them again when the fight ends.
 
