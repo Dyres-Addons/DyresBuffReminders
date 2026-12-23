@@ -1585,8 +1585,17 @@ local function AddRemindersSection(filter)
             local group = Flag("DBR_GROUP_" .. key:upper(), reminder.label .. ": also your group", "groups", key,
                 true, GroupTooltip(reminder), DBR.RefreshReminders)
             Nest(group, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
-            -- How many must lack it before a click casts the group version (Dyre, 2026-12-18).
             local groupName = C_Spell.GetSpellName(reminder.group.spells[1].spell) or "the group version"
+            local function GroupOn()
+                return DBR.db.enabled and DBR.db.spells[key] and DBR.db.groups[key]
+            end
+            -- Smart group buff (meitran on CurseForge; Dyre, 2026-12-22: on by
+            -- default, greyed until you know the group version).
+            local smart = Flag("DBR_GROUP_SMART_" .. key:upper(), "Smart group buff", "smartGroup", key, true,
+                "Left-click picks " .. reminder.label .. " or " .. groupName .. " by how many people lack it.",
+                DBR.RefreshReminders)
+            Nest(smart, group, function() return GroupOn() and DBR.KnowsGroupSpell(reminder) end)
+            -- How many must lack it before a click casts the group version (Dyre, 2026-12-18).
             local at = Register("DBR_GROUP_AT_" .. key:upper(), Settings.VarType.Number,
                 groupName .. " at", DBR.DEFAULT_GROUP_AT,
                 function() return DBR.db.groupAt[key] end,
@@ -1596,15 +1605,15 @@ local function AddRemindersSection(filter)
                 end)
             local atSlider = Settings.CreateSlider(category, at,
                 SliderOptions(DBR.GROUP_AT_MIN, DBR.GROUP_AT_MAX, 1),
-                "A click casts " .. groupName .. " once this many people, you included, lack "
+                "A left-click casts " .. groupName .. " once this many people, you included, lack "
                     .. reminder.label .. ".")
             if type(DBR.toolkit.AddDefaultTick) == "function" then
                 DBR.toolkit.AddDefaultTick(atSlider, {min = DBR.GROUP_AT_MIN, max = DBR.GROUP_AT_MAX,
                     default = DBR.DEFAULT_GROUP_AT})
             end
-            Nest(atSlider, group, function()
-                return DBR.db.enabled and DBR.db.spells[key] and DBR.db.groups[key]
-            end)
+            Nest(atSlider, smart, function()
+                return GroupOn() and DBR.KnowsGroupSpell(reminder) and DBR.db.smartGroup[key]
+            end, {"DBR_GROUP_" .. key:upper()})
         end
         if reminder.lead then
             AddBuffLead(reminder, buff)

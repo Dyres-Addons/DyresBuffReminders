@@ -111,6 +111,10 @@ group switch, and your last armor) once; icon places start fresh.
   (Arcane Brilliance, Gift of the Wild, Prayer of Fortitude, Prayer of Spirit,
   or Prayer of Shadow Protection) if you know it and carry its reagent. Set
   how many (2 to 10) under each buff's "also your group" switch.
+- **Right-click casts the group version**, however many are missing. Turn
+  off "Smart group buff" under the "also your group" switch and left-click
+  always casts the single-target buff. The setting is greyed until you learn
+  the group version.
 - **Before it runs out:** a share of the buff's own length before it ends,
   its border turns yellow and flashes, so you can recast it in time: 10% at
   first, so 3 minutes before a 30-minute buff ends and 1 minute before a

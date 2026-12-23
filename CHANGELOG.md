@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.25.0
+### Features
+- Right-click a group buff's icon to cast the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, however many people are missing the buff. Left-click works as before. If you'd rather left-click always cast the single-target buff, turn off the new **Smart group buff** setting under the buff's **also your group** switch in `/dbr`. It's greyed out until you learn the group version. Thanks to meitran on CurseForge for the idea!
+
 ## 1.24.2
 ### Features
 - Group buffs save your reagents now. A click casts the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, only once three or more people, you included, are missing the buff. Before, it took just two. For a smaller group you get the single-target buff, one click per person. Set your own number, from 2 to 10, under each buff's **also your group** switch in `/dbr`.

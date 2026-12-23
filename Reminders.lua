@@ -335,6 +335,8 @@ function DBR.SanitizeReminders(db, sanitizePosition)
     local groups = type(db.groups) == "table" and db.groups or {}
     local groupAt = type(db.groupAt) == "table" and db.groupAt or {}
     db.groupAt = {}
+    local smartGroup = type(db.smartGroup) == "table" and db.smartGroup or {}
+    db.smartGroup = {}
     local last = type(db.last) == "table" and db.last or {}
     local bars = type(db.bars) == "table" and db.bars or {}
     local buffs = type(db.buffs) == "table" and db.buffs or {}
@@ -419,6 +421,8 @@ function DBR.SanitizeReminders(db, sanitizePosition)
             if reminder.group then
                 db.groups[key] = groups[key] ~= false
                 db.groupAt[key] = DBR.SanitizeGroupAt(groupAt[key])
+                -- Smart group buff (Dyre, 2026-12-22: on by default).
+                db.smartGroup[key] = smartGroup[key] ~= false
             end
             if DBR.CanShowOnlyWhenNeeded(reminder) then
                 local value = needed[key]
@@ -814,13 +818,54 @@ local function GroupSpell(reminder)
     end
 end
 
--- What a click does now: {cast, spell, unit, name, group}, or nil. cast is
--- what the button casts (a name, or a group version's ID), spell its name.
-local function ClickAction(reminder, missing)
-    if #missing == 0 then
+-- The best group version you know, carried reagent or not, as a spell ID.
+local function KnownGroupSpell(reminder)
+    local spells = reminder.group and reminder.group.spells or {}
+    for index = #spells, 1, -1 do
+        if Knows(spells[index].spell) then
+            return spells[index].spell
+        end
+    end
+end
+
+-- Whether you know a group version: Smart group buff is greyed until then.
+function DBR.KnowsGroupSpell(reminder)
+    return KnownGroupSpell(reminder) ~= nil
+end
+
+-- Right-click (meitran on CurseForge; Dyre, 2026-12-22): always the group
+-- version, while its "also your group" switch is on and you know it. The best
+-- rank you carry the reagent for, else your best: the game then says the
+-- reagent is missing, so the click is never silent.
+local function GroupRightAction(reminder, missing)
+    if not (reminder.group and DBR.db.groups and DBR.db.groups[reminder.key]) then
         return nil
     end
-    if #missing >= DBR.SanitizeGroupAt(DBR.db.groupAt and DBR.db.groupAt[reminder.key]) then
+    local id = GroupSpell(reminder) or KnownGroupSpell(reminder)
+    local name = id and C_Spell.GetSpellName(id)
+    if not name then
+        return nil
+    end
+    for _, entry in ipairs(missing) do
+        if InRange(id, entry.unit) then
+            return {cast = id, spell = name, unit = entry.unit, name = "your group", group = true}
+        end
+    end
+    return {cast = id, spell = name, unit = missing[1].unit, name = "your group", group = true}
+end
+
+-- What a left-click does now: {cast, spell, unit, name, group}, or nil. cast
+-- is what the button casts (a name, or a group version's ID), spell its name.
+-- With Smart group buff off, always the single version.
+local function SmartClick(reminder, missing)
+    if DBR.db.smartGroup and DBR.db.smartGroup[reminder.key] == false then
+        return false
+    end
+    return #missing >= DBR.SanitizeGroupAt(DBR.db.groupAt and DBR.db.groupAt[reminder.key])
+end
+
+local function LeftAction(reminder, missing)
+    if SmartClick(reminder, missing) then
         local id = GroupSpell(reminder)
         local name = id and C_Spell.GetSpellName(id)
         if name then
@@ -841,6 +886,17 @@ local function ClickAction(reminder, missing)
         end
     end
     return {cast = spell, spell = spell, unit = missing[1].unit, name = missing[1].name}
+end
+
+local function ClickAction(reminder, missing)
+    if #missing == 0 then
+        return nil
+    end
+    local action = LeftAction(reminder, missing)
+    if action then
+        action.rightGroup = GroupRightAction(reminder, missing)
+    end
+    return action
 end
 
 -- Whether you are shapeshifted (Bear, Cat, Travel, ...). A secret answer
@@ -918,10 +974,32 @@ local function TankAction(reminder, unit)
     end
 end
 
-local function ApplyClick(icon, reminder, action)
-    -- Right-click (a pet's Revive Pet), or nothing.
+-- Right-click: a pet's Revive Pet, a buff's group version (with /cancelform
+-- for a Druid in a form), or nothing.
+local function ApplyRightClick(icon, reminder, action)
+    local right = action and action.rightGroup
+    icon.rightAction = right
+    icon:SetAttribute("macrotext2", nil)
+    icon:SetAttribute("unit2", nil)
+    if right and reminder.cancelForm and InForm() then
+        right.leavesForm = true
+        icon:SetAttribute("type2", "macro")
+        icon:SetAttribute("macrotext2", "/cancelform\n/use [@" .. right.unit .. "] " .. CastText(right))
+        icon:SetAttribute("spell2", nil)
+        return
+    end
+    if right then
+        icon:SetAttribute("type2", "spell")
+        icon:SetAttribute("spell2", right.cast)
+        icon:SetAttribute("unit2", right.unit)
+        return
+    end
     icon:SetAttribute("type2", action and action.right and "spell" or nil)
     icon:SetAttribute("spell2", action and action.right or nil)
+end
+
+local function ApplyClick(icon, reminder, action)
+    ApplyRightClick(icon, reminder, action)
     if action and action.macro then
         icon.action = action
         icon:SetAttribute("type1", "macro")
@@ -2095,7 +2173,13 @@ local function ShowTooltip(icon)
         if action then
             local whom = (action.group or action.noTarget) and "" or (" on " .. action.name)
             local form = action.leavesForm and " (leaves your form first)" or ""
-            GameTooltip:AddLine("Click: " .. action.spell .. whom .. form .. ".", 0.7, 0.7, 0.7, true)
+            local right = icon.rightAction
+            GameTooltip:AddLine((right and "Left-click: " or "Click: ") .. action.spell .. whom .. form .. ".",
+                0.7, 0.7, 0.7, true)
+            if right then
+                local rightForm = right.leavesForm and " (leaves your form first)" or ""
+                GameTooltip:AddLine("Right-click: " .. right.spell .. rightForm .. ".", 0.7, 0.7, 0.7, true)
+            end
             if icon.recasts then
                 GameTooltip:AddLine("It recasts the " .. icon.recasts .. " you used last. Cast a different "
                     .. icon.recasts .. " to change it.", 0.7, 0.7, 0.7, true)

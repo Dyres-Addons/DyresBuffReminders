@@ -476,7 +476,19 @@ spells that make a warning apply. Ask the author before changing
   "The reagents are expensive", so the group version only for 3+), the best
   group version you know and carry the reagent for, by ID, since each rank
   has its own reagent (`SECURE_ACTIONS.spell` casts a number with
-  `CastSpellByID`). Buffs with `prefer` remember the last one you cast
+  `CastSpellByID`). Smart group buff (meitran on CurseForge; Dyre,
+  2026-12-22: "Setting", on by default; `db.smartGroup[key]`, a row under
+  each "also your group" switch, greyed until a group version is known
+  (`DBR.KnowsGroupSpell`); the "at" slider hangs under it, greyed while it
+  is off): off, left-click always casts the single version. Right-click
+  (`GroupRightAction`, `type2`/`spell2`/`unit2`; Dyre: "right click always
+  casts the group version", in both modes) casts the group version while
+  the group switch is on and one is known: the best rank you carry the
+  reagent for, else your best, so the game says the reagent is missing; a
+  Druid in a form gets `/cancelform` first (`macrotext2`). Only missing
+  icons get it (`ClickAction`), not armed or tank icons. The tooltip then says
+  "Left-click:" and "Right-click:". The pet's Revive Pet right-click is
+  unchanged. Buffs with `prefer` remember the last one you cast
   or, out of combat, the one read up on you (`db.last`). Unlocked icons cast nothing, so dragging is safe. An icon's
   picture is always the spell its click casts (author), also unlocked: the
   action's spell, else the spell a click would cast now.

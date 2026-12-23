@@ -1760,7 +1760,9 @@ test("Portuguese names: a click casts your own rank's name, never rank 1's, whic
             equal(icon.attributes.unit1, "party1", case.what .. ": either name counts as the buff")
             equal(icon.attributes.spell1, case.spell, case.what .. ": on a member")
             icon.scripts.OnEnter(icon)
-            equal(state.tooltip[3], "Click: " .. case.spell .. " on Healy.", case.what .. ": the tooltip")
+            -- Knowing Brilliance adds the right-click line, so the click line says which.
+            local click = case.known[BRILLIANCE] and "Left-click: " or "Click: "
+            equal(state.tooltip[3], click .. case.spell .. " on Healy.", case.what .. ": the tooltip")
             state.buff("party1", "Intelecto Arcano")
             state.update("UNIT_AURA", "party1")
             equal(icon.attributes.spell1, case.spell, case.what .. ": armed for combat")
@@ -1830,7 +1832,7 @@ test("with two or more missing, Arcane Brilliance if you know it and carry Arcan
     equal(intellect.attributes.spell1, BRILLIANCE, "the group version, by ID")
     equal(intellect.texture.texture, 2000 + BRILLIANCE, "the picture is what the click casts")
     intellect.scripts.OnEnter(intellect)
-    equal(state.tooltip[3], "Click: Arcane Brilliance.")
+    equal(state.tooltip[3], "Left-click: Arcane Brilliance.")
     state.buff("player", "Arcane Intellect")
     state.update("UNIT_AURA", "player")
     equal(intellect.attributes.spell1, "Arcane Intellect", "one missing: the single buff")
@@ -1838,7 +1840,50 @@ test("with two or more missing, Arcane Brilliance if you know it and carry Arcan
     equal(intellect.attributes.unit1, "party1")
     intellect.scripts.OnEnter(intellect)
     equal(state.tooltip[2], "Missing: Healy")
-    equal(state.tooltip[3], "Click: Arcane Intellect on Healy.")
+    equal(state.tooltip[3], "Left-click: Arcane Intellect on Healy.")
+    equal(state.tooltip[4], "Right-click: Arcane Brilliance.")
+end)
+-- meitran on CurseForge; Dyre, 2026-12-22: "Smart group buff", on by default.
+-- Off, left-click always casts the single buff; right-click always casts the
+-- group version, whichever way it is set.
+test("right-click always casts the group version; Smart group buff off makes left-click always single", function()
+    local state = fixture({known = {[INTELLECT] = true, [BRILLIANCE] = true}, carried = {[ARCANE_POWDER] = 5}})
+    state.carried[ARCANE_POWDER] = 5
+    local intellect = state.icon("arcaneIntellect")
+    equal(state.dbr.db.smartGroup.arcaneIntellect, true, "on by default")
+    state.party({{name = "Healy", class = "PRIEST"}})
+    equal(intellect.attributes.spell1, "Arcane Intellect", "two lack it: the single buff on left-click")
+    equal(intellect.attributes.type2, "spell")
+    equal(intellect.attributes.spell2, BRILLIANCE, "right-click: Brilliance, below the threshold too")
+    state.party({{name = "Healy", class = "PRIEST"}, {name = "Zappy", class = "MAGE"}})
+    equal(intellect.attributes.spell1, BRILLIANCE, "smart: three lack it, Brilliance on left-click")
+    state.settings["DBR_GROUP_SMART_ARCANEINTELLECT"]:SetValue(false)
+    equal(state.dbr.db.smartGroup.arcaneIntellect, false)
+    equal(intellect.attributes.spell1, "Arcane Intellect", "off: left-click always the single buff")
+    equal(intellect.attributes.spell2, BRILLIANCE, "off: right-click still Brilliance")
+    state.carried[ARCANE_POWDER] = 0
+    state.update("BAG_UPDATE_DELAYED")
+    equal(intellect.attributes.spell2, BRILLIANCE, "no powder: still cast, so the game says why")
+    state.settings["DBR_GROUP_ARCANEINTELLECT"]:SetValue(false)
+    equal(intellect.attributes.type2, nil, "with the group switch off, right-click does nothing")
+    equal(state.dbr.SanitizeReminders and state.dbr.db.smartGroup.arcaneIntellect, false, "saved")
+    local saved = fixture({db = {smartGroup = {arcaneIntellect = false}}})
+    equal(saved.dbr.db.smartGroup.arcaneIntellect, false, "a saved choice is kept")
+end)
+test("Smart group buff is greyed until you know the group version, and the slider follows it", function()
+    local state = fixture({known = {[INTELLECT] = true}})
+    local smart = state.row("DBR_GROUP_SMART_ARCANEINTELLECT")
+    local at = state.row("DBR_GROUP_AT_ARCANEINTELLECT")
+    equal(smart.parentInitializer, state.row("DBR_GROUP_ARCANEINTELLECT"))
+    equal(at.parentInitializer, smart)
+    equal(smart.predicate(), false, "Brilliance not known: greyed")
+    equal(at.predicate(), false)
+    equal(state.icon("arcaneIntellect").attributes.type2, nil, "and no right-click")
+    state.known[BRILLIANCE] = true
+    equal(smart.predicate(), true, "known: usable")
+    equal(at.predicate(), true)
+    state.settings["DBR_GROUP_SMART_ARCANEINTELLECT"]:SetValue(false)
+    equal(at.predicate(), false, "Smart off: the slider is greyed")
 end)
 test("clicking Armor recasts the armor you used last, else your best", function()
     local state = fixture({known = {[FROST_ARMOR] = true, [ICE_ARMOR] = true}})
@@ -2182,7 +2227,7 @@ test("Druid: in a form, a click leaves it first, then casts", function()
     equal(mark.attributes.macrotext1, "/cancelform\n/use [@player] Mark of the Wild", "/use: every character counts")
     equal(mark.attributes.spell1, nil)
     mark.scripts.OnEnter(mark)
-    equal(state.tooltip[3], "Click: Mark of the Wild on you (leaves your form first).")
+    equal(state.tooltip[3], "Left-click: Mark of the Wild on you (leaves your form first).")
     state.buff("player", "Mark of the Wild")
     state.carried[WILD_BERRIES] = 1
     state.party({{name = "Tanky", class = "WARRIOR"}, {name = "Stabby", class = "ROGUE"}})
@@ -4679,9 +4724,10 @@ test("the settings page lists your class's buffs, each group switch under its bu
         end
     end
     equal(table.concat(names, "|"), "Enable|Power Word: Fortitude|Power Word: Fortitude: also your group|"
-        .. "Prayer of Fortitude at|Show only when needed|Inner Fire|Show only when needed|Divine Spirit|"
-        .. "Divine Spirit: also your group|Prayer of Spirit at|Show only when needed|Shadow Protection|"
-        .. "Shadow Protection: also your group|Prayer of Shadow Protection at|Show only when needed|"
+        .. "Smart group buff|Prayer of Fortitude at|Show only when needed|Inner Fire|Show only when needed|"
+        .. "Divine Spirit|Divine Spirit: also your group|Smart group buff|Prayer of Spirit at|"
+        .. "Show only when needed|Shadow Protection|Shadow Protection: also your group|Smart group buff|"
+        .. "Prayer of Shadow Protection at|Show only when needed|"
         .. "Remind before a buff runs out|Visibility when not needed|Missing buff|"
         .. "Reminder icons: size|Reminder icons: opacity", "a Priest has no consumables: no section, no bar")
     local group = state.row("DBR_GROUP_FORTITUDE")
