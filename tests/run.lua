@@ -134,6 +134,7 @@ name("Inferno", 1122)
 name("Ritual of Doom", 18540)
 name("Thorns", 467, 782, 1075, 8914, 9756, 9910)
 name("Fire Shield", 2947, 8316, 8317, 11770, 11771, 27269)
+name("Headmaster's Charge", 18264)
 name("Power Word: Fortitude", 1243, 1244, 1245, 2791, 10937, 10938)
 name("Prayer of Fortitude", 21562, 21564)
 name("Inner Fire", 588, 7128, 602, 1006, 10951, 10952)
@@ -583,6 +584,16 @@ local function fixture(options)
     env.GetInventoryItemID = function(unit, slot)
         equal(unit, "player")
         return state.equipped[slot]
+    end
+    -- state.itemCooldowns[slot] = {start, duration}; none: ready.
+    state.itemCooldowns = {}
+    env.GetInventoryItemCooldown = function(unit, slot)
+        local cooldown = state.itemCooldowns[slot]
+        if cooldown then return cooldown[1], cooldown[2], 1 end
+        return 0, 0, 1
+    end
+    env.GetInventoryItemTexture = function(unit, slot)
+        return state.equipped[slot] and 4242 or nil
     end
     if not options.noAmmoAPI then
         env.GetInventoryItemCount = function(unit, slot)
@@ -1574,10 +1585,12 @@ end)
 test("Buffs.lua: unique keys, and every group version has a reagent", function()
     local state = fixture()
     local keys = {}
-    for class, list in pairs(state.dbr.BUFFS) do
+    for _, list in pairs(state.dbr.BUFFS) do
         for _, reminder in ipairs(list) do
-            equal(keys[reminder.key], nil, "key " .. reminder.key .. " is unique")
-            keys[reminder.key] = class
+            -- A key in several classes' lists is one shared entry (an item buff).
+            equal(keys[reminder.key] == nil or keys[reminder.key] == reminder, true,
+                "key " .. reminder.key .. " is unique")
+            keys[reminder.key] = reminder
             equal(type(reminder.label), "string")
             equal(#reminder.spells > 0, true)
             for _, id in ipairs(reminder.prefer or {}) do
@@ -1960,6 +1973,48 @@ test("Druid: Mark of the Wild for you and the whole group, warriors too", functi
     equal(visible(thorns), false)
     equal(thorns.count.text, "", "no group count on a self buff")
 end)
+test("Headmaster's Charge: only while the staff is equipped; a click uses it; no count; cooldown sweep", function()
+    local STAFF = 13937
+    local state = fixture({class = "PRIEST", known = {[FORTITUDE] = true}})
+    equal(state.dbr.db.spells.headmastersCharge, true, "on by default")
+    local staff = state.icon("headmastersCharge")
+    equal(visible(staff), false, "not equipped: nothing")
+    local function active(row)
+        for _, predicate in ipairs(row.modifyPredicates) do
+            if not predicate() then return false end
+        end
+        return true
+    end
+    equal(active(state.row("DBR_BUFF_HEADMASTERSCHARGE")), false, "its row greyed while not equipped")
+    state.equipped[16] = STAFF
+    state.update("PLAYER_EQUIPMENT_CHANGED")
+    equal(visible(staff), true, "equipped and missing: shown")
+    equal(staff.attributes.type1, "macro")
+    equal(staff.attributes.macrotext1, "/use 16", "uses the main hand")
+    equal(staff.texture.texture, 4242, "the staff's picture")
+    equal(active(state.row("DBR_BUFF_HEADMASTERSCHARGE")), true, "its row active")
+    state.party({{name = "Healy", class = "PRIEST"}, {name = "Stabby", class = "ROGUE"}})
+    equal(staff.count.text, "", "your own buff only, no count")
+    equal(table.concat(staff.missing, ","), "you")
+    local started = state.now - 60
+    state.itemCooldowns[16] = {started, 600}
+    state.update("UNIT_AURA", "player")
+    equal(staff.timeLeft.shown, true, "on cooldown: its sweep")
+    equal(staff.timeLeft.cooldown[1], started)
+    equal(staff.timeLeft.cooldown[2], 600)
+    equal(staff.glow.shown, false, "and no red")
+    state.itemCooldowns[16] = nil
+    state.advance(541)
+    equal(staff.glow.shown, true, "ready again: red")
+    state.buff("player", "Headmaster's Charge")
+    state.update("UNIT_AURA", "player")
+    equal(visible(staff), false, "the buff is up: nothing")
+    state.equipped[16] = nil
+    state.update("PLAYER_EQUIPMENT_CHANGED")
+    equal(state.widget("headmastersCharge").shown, false, "taken off: no widget")
+    local rogue = fixture({class = "ROGUE"})
+    equal(rogue.row("DBR_BUFF_HEADMASTERSCHARGE"), nil, "a Rogue cannot use a staff: no row")
+end)
 local function tooltip(state, icon)
     icon.scripts.OnEnter(icon)
     return table.concat(state.tooltip, "|")
@@ -2006,6 +2061,30 @@ test("Druid: in a group with a tank, Thorns watches the tank and a click casts i
     local secret = fixture({class = "DRUID", known = {[THORNS] = true}})
     secret.party({{name = "Tanky", class = "WARRIOR", role = "TANK", secretRole = true}})
     equal(secret.icon("thorns").attributes.unit1, "player", "a secret role is not read as a tank")
+end)
+test("Druid: Only with a tank is off by default; on, Thorns shows only while the group has a tank", function()
+    local state = fixture({class = "DRUID", known = {[THORNS] = true}})
+    equal(state.dbr.db.withTank.thorns, false, "off by default")
+    local thorns = state.icon("thorns")
+    equal(visible(thorns), true, "off: solo, on you, as before")
+    state.dbr.db.withTank.thorns = true
+    state.dbr.RefreshReminders()
+    equal(visible(thorns), false, "on: solo, nothing")
+    state.party({{name = "Stabby", class = "ROGUE"}, {name = "Healy", class = "PRIEST", role = "HEALER"}})
+    equal(visible(thorns), false, "on: a group with no tank, nothing")
+    state.party({{name = "Stabby", class = "ROGUE"}, {name = "Tanky", class = "WARRIOR", role = "TANK"}})
+    equal(visible(thorns), true, "on: the tank lacks it")
+    equal(thorns.attributes.unit1, "party2")
+    state.units.party2.far = true
+    state.update("UNIT_AURA", "party2")
+    equal(visible(thorns), false, "on: the tank out of reach, nothing, not you")
+    local bear = fixture({class = "DRUID", known = {[THORNS] = true}, db = {withTank = {thorns = true}}})
+    equal(bear.dbr.db.withTank.thorns, true, "a saved choice is kept")
+    bear.party({{name = "Healy", class = "PRIEST", role = "HEALER"}})
+    bear.units.player.role = "TANK"
+    bear.update("PLAYER_ROLES_ASSIGNED")
+    equal(visible(bear.icon("thorns")), true, "you are the group's tank: on you")
+    equal(bear.icon("thorns").attributes.unit1, "player")
 end)
 test("Druid: Thorns up on the tank shows the tank's time left, yellow, then red at its end, also in combat", function()
     local state = fixture({class = "DRUID", known = {[THORNS] = true}, db = {needed = {thorns = false}}})
@@ -3328,7 +3407,7 @@ test("Warrior: Battle Shout has its own lead time, 60 seconds at first; other bu
     mage.update("UNIT_AURA", "player")
     equal(visible(mage.icon("arcaneIntellect")), false, "other buffs: the shared 10% (3 minutes of 30)")
     equal(mage.row("DBR_LEAD_ARCANEINTELLECT"), nil, "no own setting")
-    equal(state.row("DBR_LEAD"), nil, "a Warrior: only Battle Shout's own slider, no shared one")
+    equal(state.row("DBR_LEAD") ~= nil, true, "a Warrior: the shared one too, for Headmaster's Charge")
     equal(mage.row("DBR_LEAD") ~= nil, true, "a Mage: the shared one")
     local db = fixture({class = "WARRIOR", db = {leads = {battleShout = 999, gone = 3}}}).dbr.db
     equal(db.leads.battleShout, 120, "repaired: clamped")
@@ -4592,15 +4671,19 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
     local wanted = {arcaneIntellect = "group", mageArmor = "my", demonArmor = "my",
         markOfTheWild = "group", thorns = "group", righteousFury = "my", fortitude = "group", innerFire = "my",
         divineSpirit = "group", shadowProtection = "group", aspect = "my", battleShout = "group", dampen = "my",
-        hunterPet = "my", warlockPet = "my", demonicSacrifice = "my", soulLink = "my", fireShield = "group"}
-    local count = 0
+        hunterPet = "my", warlockPet = "my", demonicSacrifice = "my", soulLink = "my", fireShield = "group",
+        headmastersCharge = "my"}
+    local count, seen = 0, {}
     for _, list in pairs(state.dbr.BUFFS) do
         for _, reminder in ipairs(list) do
             equal(bar(reminder), wanted[reminder.key], reminder.key)
-            count = count + 1
+            if not seen[reminder.key] then
+                seen[reminder.key] = true
+                count = count + 1
+            end
         end
     end
-    equal(count, 18, "every reminder is listed here")
+    equal(count, 19, "every reminder is listed here")
 end)
 test("always shown: the slot draws a buff that is up, in and out of combat; ours under it, armed", function()
     local state = fixture({known = {[INTELLECT] = true}, db = {needed = {arcaneIntellect = false}}})
@@ -4727,7 +4810,7 @@ test("the settings page lists your class's buffs, each group switch under its bu
         .. "Smart group buff|Prayer of Fortitude at|Show only when needed|Inner Fire|Show only when needed|"
         .. "Divine Spirit|Divine Spirit: also your group|Smart group buff|Prayer of Spirit at|"
         .. "Show only when needed|Shadow Protection|Shadow Protection: also your group|Smart group buff|"
-        .. "Prayer of Shadow Protection at|Show only when needed|"
+        .. "Prayer of Shadow Protection at|Show only when needed|Headmaster's Charge|Show only when needed|"
         .. "Remind before a buff runs out|Visibility when not needed|Missing buff|"
         .. "Reminder icons: size|Reminder icons: opacity", "a Priest has no consumables: no section, no bar")
     local group = state.row("DBR_GROUP_FORTITUDE")
@@ -6728,7 +6811,8 @@ test("Aspect bar: its settings, and a default place clear of every other DBR wid
     local widgets = state.toolkit.Widgets(ADDON)
     local keys = {}
     for _, widget in ipairs(widgets) do keys[#keys + 1] = widget.dyre.widgetKey end
-    equal(table.concat(keys, ","), "buff_aspect,buff_hunterPet,warnings,consumables,aspectBar,lowMana,lowHealth")
+    equal(table.concat(keys, ","),
+        "buff_aspect,buff_hunterPet,buff_headmastersCharge,warnings,consumables,aspectBar,lowMana,lowHealth")
     clear(widgets)
     -- Vertical keeps the top edge, so it grows down, away from the reminders.
     setVertical(state, true)

@@ -528,6 +528,17 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       a role
       change in combat applies after combat. `/dbr debug` shows `click=` the
       unit.
+- [ ] Headmaster's Charge (any staff class): with it in your bags, no icon
+      and its switch greyed; equipped, a missing buff shows its icon (the
+      staff's picture) and a click uses it; with the buff up, nothing; right
+      after use, if the buff drops (cancel it), the icon shows the cooldown
+      and no glow, then glows when it is ready. `/dump C_UnitAuras.
+      GetAuraDataBySpellName("player", "Headmaster's Charge")` shows
+      spellId 18264.
+- [ ] Druid, Thorns with "Only with a tank" on: solo, no icon; in a group
+      with no Tank role set, no icon; with a member as Tank, it watches them;
+      with that tank dead or far away, no icon (not you); with yourself as
+      Tank, it watches you. The same for a Warlock's Fire Shield with the Imp out.
 - [ ] Druid, Thorns on the tank: without Thorns on yourself, give the tank
       Thorns: the icon shows Thorns with the tank's time left and no border
       (not red); a click recasts it on the tank. In a fight it turns yellow

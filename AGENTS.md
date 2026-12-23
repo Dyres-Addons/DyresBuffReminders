@@ -285,7 +285,30 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   in combat restarts both. A dispel on the tank in combat is not seen until
   after. The Thorns switch's tooltip keeps to the key points (author: "Maintains
   Thorns on you or the designated group Tank"); README and this file hold
-  the rest. Priest: Power Word: Fortitude
+  the rest. Only with a tank (odintge on CurseForge; Dyre, 2026-12-23: "an
+  off-by-default option for damage shields"): `db.withTank[key]` for every
+  `tank = true` reminder (Thorns, Fire Shield), default false, in SanitizeDB
+  and the profile; row "Only with a tank" (`DBR_WITH_TANK_<KEY>`) under the
+  buff's switch. On, `Countable` is false unless `HasTank`: in a group, with
+  the role API, and you have the Tank role or `Watched` reaches a tank. So
+  solo, a group with no tank, and a tank out of reach show nothing (not the
+  fall-back to you). Roles only: a raid's main tank assignment does not count.
+  Headmaster's Charge (Dyre, 2026-12-23): Buffs.lua's one shared entry
+  `headmastersCharge` with `item = {id = 13937, slot = 16}`, spell 18264
+  (Wowhead's ID, not checked in client: Dyre, "go with the published wowhead
+  spell id"), on, in the lists of Druid, Hunter, Mage, Priest, Shaman (its
+  only buff), Warlock, and Warrior (Rogues and Paladins cannot use staves).
+  `Known` is `Equipped` (`GetInventoryItemID` of the slot is the ID); the
+  click is the macro "/use 16" (`ApplyClick`, no target); the picture is
+  `GetInventoryItemTexture`; your own buff only (no group, no count: Dyre);
+  `PLAYER_EQUIPMENT_CHANGED` refreshes. Missing while
+  `GetInventoryItemCooldown` runs: the cooldown on `timeLeft`, no red, and
+  `nextCheck` at its end. Its widget sits after its row's others, which keep
+  the places they had (`SetUp` counts only non-item buffs; `SeedFromBar`
+  skips it). Its switch is greyed while the staff is not equipped. A key may
+  be in several classes' lists only as that one shared table (the unique
+  keys test).
+  Priest: Power Word: Fortitude
   (group, everyone; Prayer of Fortitude ranks with Holy or Sacred Candles),
   Inner Fire (self), Divine Spirit (off; group, mana users; Prayer of Spirit),
   Shadow Protection (off; group, everyone; Prayer of Shadow Protection).

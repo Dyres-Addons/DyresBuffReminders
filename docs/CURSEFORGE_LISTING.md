@@ -67,7 +67,7 @@ Over time I added the other things I wanted on every character: ammo and reagent
 - The game hides your buffs from AddOns during a boss encounter. DBR waits for the encounter to end before it checks again, so it won't tell you a buff is missing when you still have it.
 
 ### Which buffs
-- Druids get Mark of the Wild, also for the group, and Thorns. In a group with a tank, Thorns watches the tank, and a click casts it on them.
+- Druids get Mark of the Wild, also for the group, and Thorns. In a group with a tank, Thorns watches the tank, and a click casts it on them. Turn on **Only with a tank** to skip it when you're solo.
 - Hunters get an **Aspect reminder** that only shows up when something's wrong: no aspect, or Cheetah or Pack up in a fight. One click puts your last combat aspect back up.
 - Hunters also get an **aspect bar** that swaps aspects in one click. It can be a row or a column, and the aspect that's up has a gold border. Set its Show to **When missing** and it hides while you have an aspect up, in a fight too. Start a fight with no aspect, or with Cheetah or Pack up, and it's there. Thanks to Neoila on CurseForge for the idea. A Pet reminder calls or revives your pet.
 - Mages get Arcane Intellect, also for group members who use mana, and their armor. Dampen and Amplify Magic are there too, off at first.
@@ -75,11 +75,12 @@ Over time I added the other things I wanted on every character: ammo and reagent
 - Priests get Power Word: Fortitude, also for the group, and Inner Fire. Divine Spirit and Shadow Protection are options.
 - Warlocks get Demon Armor, and Demon Skin counts. When you have no demon out, a **demon bar** shows a button for each demon you know, so one click summons the one you want. It can be a row or a column.
 - Warlocks with the talents also get **Soul Link** and **Demonic Sacrifice** reminders. With a demon out, you see both: pick one and the other goes away. With Demonic Pact, the demon bar also shows after a sacrifice, and the demon you sacrificed is marked red, because summoning it again ends the effect. Thanks to hiddenlol on CurseForge for the idea.
-- Warlocks with an Imp get a **Fire Shield** reminder that works like the Druid's Thorns. In a group with a tank, it watches the tank, and a click has your Imp cast Fire Shield on them. Solo, it watches you. It shows only while your Imp is out and knows Fire Shield, and your Imp always casts its highest rank.
+- Warlocks with an Imp get a **Fire Shield** reminder that works like the Druid's Thorns. In a group with a tank, it watches the tank, and a click has your Imp cast Fire Shield on them. Solo, it watches you, or skips it with **Only with a tank** on. It shows only while your Imp is out and knows Fire Shield, and your Imp always casts its highest rank.
 - Warriors get Battle Shout, which shows only when it's missing or in its last minute.
+- Wield **Headmaster's Charge**? Any class that can use a staff gets a reminder for its Intellect buff, and a click uses the staff. While it's on cooldown, the icon shows the time left.
 - Hunters and Warlocks get a message on screen while the pet's taunt is on autocast in a group where they're not the tank. With Dyre's Threat and Combat Tools installed, that AddOn gives the warning instead, so you never see it twice.
 
-Every rank counts, and only buffs you know show up. Rogues and Shamans don't have buff reminders yet.
+Every rank counts, and only buffs you know show up. Rogues don't have buff reminders yet, and Shamans get only Headmaster's Charge.
 
 ### One click to cast
 - Your first click buffs you, and each click after that buffs the next group member in range who lacks it. The icon shows how many still need it, and the tooltip says who.

@@ -5,6 +5,11 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.26.0
+### Features
+- New **Only with a tank** setting for Thorns and the Imp's Fire Shield. Turn it on, and the reminder shows only while your group has a tank. Solo, or with no tank in reach, it stays quiet. If you're the group's tank, it still reminds you to buff yourself. It's off by default. Thanks to odintge on CurseForge for the idea!
+- Wield **Headmaster's Charge**? DBR now reminds you when its Intellect buff is missing, and a click on the icon uses the staff. While the staff is on cooldown, the icon shows the time left instead of glowing. It's on for every class that can use a staff, and it only shows while the staff is equipped.
+
 ## 1.25.0
 ### Features
 - Right-click a group buff's icon to cast the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, however many people are missing the buff. Left-click works as before. If you'd rather left-click always cast the single-target buff, turn off the new **Smart group buff** setting under the buff's **also your group** switch in `/dbr`. It's greyed out until you learn the group version. Thanks to meitran on CurseForge for the idea!

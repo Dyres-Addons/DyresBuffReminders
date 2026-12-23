@@ -195,6 +195,21 @@ DBR.BUFFS = {
     },
 }
 
+-- Headmaster's Charge (Dyre, 2026-12-23: "a popular staff click-effect";
+-- Wowhead forever item=13937: "Use: Gives 20 additional intellect to party
+-- members within 30 yards. (10 Min Cooldown)"; spell=18264, a 15-minute
+-- buff). item: known only while that item is in that slot, and a click uses
+-- the slot ("/use 16"). Your own buff only, no count (Dyre). The buff's ID is
+-- Wowhead's spell 18264, not checked in client (Dyre: "go with the published
+-- wowhead spell id"). Every class that can use a staff.
+local HEADMASTERS_CHARGE = {key = "headmastersCharge", label = "Headmaster's Charge", on = true,
+    spells = {18264}, item = {id = 13937, slot = 16},
+    tooltip = "Show an icon while you have Headmaster's Charge equipped and lack its buff; click it to use the staff."}
+for _, class in ipairs({"DRUID", "HUNTER", "MAGE", "PRIEST", "SHAMAN", "WARLOCK", "WARRIOR"}) do
+    DBR.BUFFS[class] = DBR.BUFFS[class] or {}
+    table.insert(DBR.BUFFS[class], HEADMASTERS_CHARGE)
+end
+
 -- Warnings, on-screen messages rather than icons (author, 1.5.0: "use the
 -- same mechanism (Message Box on-screen, like DCM) for the taunting-warnings
 -- ... instead of using icons"), for a group or raid where you are not the

@@ -1576,7 +1576,7 @@ local function AddRemindersSection(filter)
                 BuffTooltip(reminder), DBR.RefreshReminders)
             -- A talent's reminder (Demonic Sacrifice, Soul Link) is listed
             -- greyed until you learn it; its saved choice stays.
-            if (reminder.sacrificeCast or reminder.linkCast) and type(buff) == "table" and type(buff.AddModifyPredicate) == "function" then
+            if (reminder.sacrificeCast or reminder.linkCast or reminder.item) and type(buff) == "table" and type(buff.AddModifyPredicate) == "function" then
                 buff:AddModifyPredicate(function() return DBR.ReminderKnown(reminder) end)
             end
         end
@@ -1636,6 +1636,12 @@ local function AddRemindersSection(filter)
             local always = Flag("DBR_ALWAYS_" .. key:upper(), "Always show " .. reminder.label, "alwaysShow", key,
                 false, "Show " .. reminder.label .. " even when you are not tanking.", DBR.RefreshReminders)
             Nest(always, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
+        end
+        if reminder.tank then
+            -- Only with a tank (odintge on CurseForge; Dyre, 2026-12-23: off by default).
+            local withTank = Flag("DBR_WITH_TANK_" .. key:upper(), "Only with a tank", "withTank", key, false,
+                "Shows " .. reminder.label .. " only while your group has a tank.", DBR.RefreshReminders)
+            Nest(withTank, buff, function() return DBR.db.enabled and DBR.db.spells[key] end)
         end
         if reminder.combatAspect then
             AddCombatAspect(buff)

@@ -376,6 +376,8 @@ function DBR.SanitizeReminders(db, sanitizePosition)
     db.leads = {}
     local alwaysShow = type(db.alwaysShow) == "table" and db.alwaysShow or {}
     db.alwaysShow = {}
+    local withTank = type(db.withTank) == "table" and db.withTank or {}
+    db.withTank = {}
     local warned = type(db.warnings) == "table" and db.warnings or {}
     db.warnings = {}
     for _, list in pairs(DBR.WARNINGS or {}) do
@@ -440,6 +442,10 @@ function DBR.SanitizeReminders(db, sanitizePosition)
             if reminder.tankOnly then
                 db.alwaysShow[key] = alwaysShow[key] == true
             end
+            if reminder.tank then
+                -- Only with a tank (odintge on CurseForge; Dyre, 2026-12-23: off by default).
+                db.withTank[key] = withTank[key] == true
+            end
             if reminder.prefer and type(last[key]) == "string" then
                 db.last[key] = last[key]
             end
@@ -479,7 +485,37 @@ local function PetKnows(reminder)
     return false
 end
 
+-- An item buff (Headmaster's Charge): known while that item is in its slot.
+-- A secret or missing answer counts as not equipped.
+local function Equipped(reminder)
+    if type(GetInventoryItemID) ~= "function" then
+        return false
+    end
+    local id = GetInventoryItemID("player", reminder.item.slot)
+    return not DBR.IsSecret(id) and id == reminder.item.id
+end
+
+-- The item's cooldown as start and duration while it runs, else nil. A
+-- secret or missing answer counts as ready.
+local function ItemCooldown(reminder)
+    if type(GetInventoryItemCooldown) ~= "function" then
+        return nil
+    end
+    local start, duration, enable = GetInventoryItemCooldown("player", reminder.item.slot)
+    if DBR.IsSecret(start) or DBR.IsSecret(duration) or DBR.IsSecret(enable) or type(start) ~= "number"
+        or type(duration) ~= "number" or start <= 0 or duration <= 0 or enable == 0 or enable == false then
+        return nil
+    end
+    if start + duration <= GetTime() then
+        return nil
+    end
+    return start, duration
+end
+
 local function Known(reminder)
+    if reminder.item then
+        return Equipped(reminder)
+    end
     if reminder.petSpell then
         return PetKnows(reminder)
     end
@@ -531,6 +567,14 @@ function DBR.ReminderKnown(reminder)
 end
 
 local function BestTexture(reminder)
+    if reminder.item then
+        local texture = type(GetInventoryItemTexture) == "function"
+            and GetInventoryItemTexture("player", reminder.item.slot)
+        if texture and not DBR.IsSecret(texture) then
+            return texture
+        end
+        return C_Spell.GetSpellTexture(reminder.spells[1])
+    end
     for index = #reminder.spells, 1, -1 do
         local id = reminder.spells[index]
         if Knows(id) then
@@ -941,6 +985,9 @@ end
 -- a click would cast now, else your best rank. A name is drawn from your
 -- highest known rank of it.
 local function ClickTexture(reminder, action)
+    if reminder.item then
+        return BestTexture(reminder)
+    end
     local cast = action and action.cast or SingleSpell(reminder)
     if type(cast) == "number" then
         return C_Spell.GetSpellTexture(cast)
@@ -999,6 +1046,10 @@ local function ApplyRightClick(icon, reminder, action)
 end
 
 local function ApplyClick(icon, reminder, action)
+    -- An item buff uses its slot, on you (the staff's effect has no target).
+    if action and reminder.item then
+        action.macro, action.noTarget = "/use " .. reminder.item.slot, true
+    end
     ApplyRightClick(icon, reminder, action)
     if action and action.macro then
         icon.action = action
@@ -1389,8 +1440,22 @@ local function TauntsOn(reminder)
     return on
 end
 
+-- A tank buff's "Only with a tank" (odintge on CurseForge; Dyre,
+-- 2026-12-23): in a group with a tank Watched can reach, or where you have
+-- the Tank role. Solo, a group with no tank, or a tank out of reach: no.
+local function HasTank(reminder)
+    if not IsInGroup() or type(UnitGroupRolesAssigned) ~= "function" then
+        return false
+    end
+    return IsTank("player") or Watched(reminder) ~= "player"
+end
+DBR.HasTank = HasTank
+
 local function Countable(reminder)
     if reminder.tankOnly and not ForTank(reminder) then
+        return false
+    end
+    if reminder.tank and DBR.db.withTank and DBR.db.withTank[reminder.key] and not HasTank(reminder) then
         return false
     end
     return DBR.db.enabled and DBR.db.spells[reminder.key] and Known(reminder) or false
@@ -2054,6 +2119,21 @@ function DBR.RefreshReminders()
                         SetBorder(icon, lacking and RED or nil)
                     end
                     local seen = reminders.seen[reminder.key]
+                    -- An item buff whose item is not ready (Dyre, 2026-12-23):
+                    -- the cooldown's sweep, no red, and a check at its end.
+                    local cooling, coolFor = nil, nil
+                    if reminder.item then
+                        cooling, coolFor = ItemCooldown(reminder)
+                    end
+                    if cooling then
+                        icon.timeLeft:SetCooldown(cooling, coolFor)
+                        icon.timeLeft:Show()
+                        SetBorder(icon, nil)
+                        local due = cooling + coolFor - GetTime()
+                        if not reminders.nextCheck or due < reminders.nextCheck then
+                            reminders.nextCheck = due
+                        end
+                    end
                     if lacking then
                         StopWarn(reminder.key)
                     elseif seen and missing[1].unit == reminders.timed[reminder.key] then
@@ -2440,7 +2520,8 @@ end
 
 local function SeedFromBar(reminder, index, count)
     local bar = DBR.db.bars and DBR.db.bars[BarKey(reminder)]
-    if not bar then
+    -- 1.1.0's bars had no item buff.
+    if not bar or reminder.item then
         return
     end
     local saved = DBR.db.buffs[reminder.key]
@@ -2783,8 +2864,18 @@ local function SetUp()
                 list[#list + 1] = reminder
             end
         end
-        for index, reminder in ipairs(list) do
-            CreateBuffWidget(reminder, row, index, #list)
+        -- An item buff (Headmaster's Charge) goes after the row's others,
+        -- which keep the places they had without it.
+        local count = 0
+        for _, reminder in ipairs(list) do
+            if not reminder.item then
+                count = count + 1
+            end
+        end
+        local index = 0
+        for _, reminder in ipairs(list) do
+            index = index + 1
+            CreateBuffWidget(reminder, row, index, count)
         end
     end
     -- 1.1.0's bar places have seeded the icons: drop them.
@@ -2840,6 +2931,10 @@ local function SetUp()
         if reminder.linkCast then
             -- Mana for Soul Link came or went (Subdue).
             events:RegisterEvent("SPELL_UPDATE_USABLE")
+        end
+        if reminder.item then
+            -- The item went on or came off.
+            events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
         end
     end
     DBR.RefreshReminders()
