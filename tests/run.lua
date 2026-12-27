@@ -322,6 +322,8 @@ local function fakeSounds(state, contract)
 end
 name("Seal of the Crusader", 21082, 20162, 20305, 20306, 20307, 20308)
 name("Seal of Justice", 20164)
+name("Soulstone Resurrection", 20707, 20762)
+name("Well Fed", 19705, 19706)
 name("Seal of Light", 20165, 20347, 20348, 20349)
 name("Seal of Wisdom", 20166, 20356, 20357)
 
@@ -418,6 +420,8 @@ local function fixture(options)
         return state.targetCombo or 0
     end
     env.GetTime = function() return state.now end
+    -- The wall clock, as WoW's global time().
+    env.time = function() return 1000000 + math.floor(state.now) end
     env.InCombatLockdown = function() return state.combat end
     env.issecretvalue = function(value) return state.secrets[value] == true end
     function state.secret()
@@ -1440,7 +1444,7 @@ end
 test("the TOC loads every runtime file in order, with the release metadata", function()
     equal(table.concat(RUNTIME_FILES, ","),
         "Commands.lua,Core.lua,Buffs.lua,Reminders.lua,AuraEngine.lua,Seals.lua,Consumables.lua,AspectBar.lua,"
-            .. "DrainLife.lua,LowWarnings.lua,ChimeSpells.lua,"
+            .. "DrainLife.lua,LowWarnings.lua,Soulstone.lua,ChimeSpells.lua,"
             .. "Chimes.lua,"
             .. "ProcSpells.lua,Procs.lua,StackCounters.lua,Probe.lua,Options.lua")
     local state = fixture()
@@ -1496,11 +1500,11 @@ test("a mixed install stays off and says what to do", function()
     local noBuffs = fixture({files = {"Commands.lua", "Core.lua", "Reminders.lua", "Seals.lua", "Options.lua"}})
     contains(noBuffs.last(), "missing Buffs.lua, Seals.lua, ChimeSpells.lua, or ProcSpells.lua")
     local noChimes = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "Soulstone.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
         "Options.lua"}})
     contains(noChimes.last(), "missing ClassChimes")
     local noProcs = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "Soulstone.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
         "Options.lua"}})
     contains(noProcs.last(), "missing ClassProcs")
 end)
@@ -2695,22 +2699,25 @@ test("ammo: settings, its widget, and saved settings repaired", function()
     equal(state.dbr.SanitizeAmmoWarn(5000), 1000)
 end)
 local REBIRTH_1, REBIRTH_3, MAPLE, ASHWOOD = 20484, 20742, 17034, 17036
-test("consumables by class: ammo only for Hunters, Warriors, and Rogues; none at all for a Priest", function()
+test("consumables by class: ammo only for Hunters, Warriors, and Rogues; food and oil for every class", function()
     local priest = fixture({class = "PRIEST"})
-    equal(priest.env.DyresBuffRemindersConsumables, nil, "a Priest: no Consumables bar")
-    equal(priest.row("DBR_CONSUMABLES_ENABLED"), nil, "and no section")
-    equal(priest.row("DYRE_DYRESBUFFREMINDERS_CONSUMABLES_SCALE"), nil, "nor its size")
+    equal(priest.env.DyresBuffRemindersConsumables.shown, false, "a Priest: nothing to show at first")
+    equal(priest.row("DBR_CONSUMABLE_WELL_FED") ~= nil, true, "Well Fed is for every class")
+    equal(priest.row("DBR_CONSUMABLES_ONLY_LOW"), nil, "nothing to count, so no Only when low")
+    equal(priest.row("DYRE_DYRESBUFFREMINDERS_CONSUMABLES_SCALE") ~= nil, true, "its size")
     local mage = fixture()
     equal(mage.env.DyresBuffRemindersConsumables.shown, false, "a Mage without Arcane Brilliance: nothing")
-    equal(mage.row("DBR_CONSUMABLES_ENABLED"), nil, "and no section until a reagent spell is known")
+    equal(mage.row("DBR_REAGENT_ARCANEPOWDER"), nil, "and no reagent row until its spell is known")
     mage.slash("unlock")
     equal(mage.env.DyresBuffRemindersAmmo, nil, "no ammo sample to place")
-    equal(mage.env.DyresBuffRemindersConsumables.shown, false)
+    equal(mage.env.DyresBuffRemindersWeaponOil.shown, true, "the weapon oil sample, to place the bar")
     local druid = fixture({class = "DRUID"})
     equal(druid.env.DyresBuffRemindersAmmo, nil, "a Druid: no ammo icon")
     equal(druid.row("DBR_CONSUMABLE_AMMO"), nil, "and no Ammo or Warn at")
+    druid.settings.DBR_CONSUMABLE_OIL:SetValue(false)
+    druid.settings.DBR_CONSUMABLE_STONE:SetValue(false)
     druid.slash("unlock")
-    equal(druid.env.DyresBuffRemindersConsumables.shown, false, "unlocked, no Rebirth: nothing to show")
+    equal(druid.env.DyresBuffRemindersConsumables.shown, false, "unlocked, no Rebirth, oil and stone off: nothing to show")
     for _, class in ipairs({"HUNTER", "WARRIOR", "ROGUE"}) do
         local state = fixture({class = class})
         equal(state.row("DBR_CONSUMABLE_AMMO") ~= nil, true, class .. ": Ammo")
@@ -2720,6 +2727,267 @@ test("consumables by class: ammo only for Hunters, Warriors, and Rogues; none at
     end
 end)
 
+-- Food and weapon oil (Dyre, 2026-12-26) ----------------------------------------------
+do
+local WELL_FED, BRILLIANT_OIL, MINOR_OIL, STAFF = 19705, 20749, 20744, 2508
+local function foodFixture(options)
+    options = options or {}
+    options.db = options.db or {consumables = {wellFed = true}}
+    local state = fixture(options)
+    state.food, state.oil = state.env.DyresBuffRemindersWellFed, state.env.DyresBuffRemindersWeaponOil
+    function state.foodSlot()
+        local found
+        for _, frame in ipairs(state.frames) do
+            if frame.slots and frame.slots[1].key == "food" and frame.parent.shown ~= false then found = frame end
+        end
+        return found
+    end
+    function state.fed(expires, duration, id)
+        state.units.player.buffs["Well Fed"] = expires and {expires = expires, duration = duration, spellId = id} or nil
+        state.emit("UNIT_AURA", "player")
+        state.advance(0.3)
+    end
+    return state
+end
+test("Well Fed: off at first, for every class; on, an icon only while no food buff is on you", function()
+    for _, class in ipairs({"MAGE", "PRIEST", "WARRIOR", "SHAMAN"}) do
+        local off = fixture({class = class})
+        equal(off.settings.DBR_CONSUMABLE_WELL_FED:GetValue(), false, class)
+        equal(off.env.DyresBuffRemindersWellFed.shown, false)
+        off.settings.DBR_CONSUMABLE_WELL_FED:SetValue(true)
+        equal(off.env.DyresBuffRemindersWellFed.shown, true, class .. ": missing, shows at once")
+        off.settings.DBR_CONSUMABLES_ENABLED:SetValue(false)
+        equal(off.env.DyresBuffRemindersWellFed.shown, false, "the section off")
+    end
+    local state = foodFixture()
+    equal(state.food.shown, true)
+    equal(state.food.pulse.playing, true)
+    state.fed(state.now + 900, 900, WELL_FED)
+    equal(state.food.shown, false, "fed: gone")
+    state.advance(811)
+    equal(state.food.shown, true, "running out: the last 10%")
+    equal(state.foodSlot().parent.alpha, 0, "the game's picture does not cover it then")
+    state.units.player.buffs["Well Fed"] = nil
+    state.advance(96)
+    equal(state.food.shown, true, "and gone")
+    state.units.player.dead = true
+    state.emit("PLAYER_DEAD")
+    state.advance(0.3)
+    equal(state.food.shown, false, "dead: nothing to do about it")
+    state.units.player.dead = nil
+    state.emit("PLAYER_ALIVE")
+    state.advance(0.3)
+    equal(state.food.shown, true, "alive again")
+end)
+test("Well Fed in a battleground: missing after a death, and the game covers it once you eat", function()
+    local state = foodFixture()
+    state.fed(state.now + 3600, 3600, 777001)
+    equal(state.dbr.db.foodIDs[777001], true, "a food buff's ID is kept")
+    local slot = state.foodSlot().slots[1]
+    equal(slot.ids[777001], true, "and the game watches for it")
+    equal(slot.ids[WELL_FED], true)
+    state.pvp = true
+    state.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 2)
+    state.units.player.buffs["Well Fed"] = nil
+    state.advance(5)
+    equal(state.food.shown, false, "reads say nothing in a match: the last one stands")
+    state.combat = true
+    state.units.player.dead = true
+    state.emit("PLAYER_DEAD")
+    state.advance(0.3)
+    state.units.player.dead = nil
+    state.emit("PLAYER_UNGHOST")
+    state.advance(0.3)
+    equal(state.food.shown, true, "after the resurrection: missing, also in combat")
+    equal(state.foodSlot().parent.alpha, 1, "the game's picture may cover it")
+    state.combat = false
+    state.pvp = false
+    state.units.player.buffs["Well Fed"] = {expires = state.now + 3600, duration = 3600, spellId = 777001}
+    state.emit("ADDON_RESTRICTION_STATE_CHANGED", 3, 0)
+    state.advance(0.3)
+    equal(state.food.shown, false, "the match over: read again")
+end)
+test("Well Fed: a secret read keeps the last answer; damaged settings are repaired", function()
+    local state = foodFixture()
+    state.fed(state.now + 3600, 3600, WELL_FED)
+    state.units.player.secretAuras = true
+    state.emit("UNIT_AURA", "player")
+    state.advance(0.3)
+    equal(state.food.shown, false)
+    local db = state.dbr.SanitizeDB({foodIDs = {[5] = true, x = true, [1.5] = true}, consumables = {wellFed = "x", weaponOil = "x"}})
+    equal(db.foodIDs[5], true)
+    equal(db.foodIDs.x, nil)
+    equal(db.foodIDs[1.5], nil)
+    equal(db.consumables.wellFed, false)
+    equal(db.consumables.weaponOil, true)
+end)
+
+local function oilFixture(options)
+    options = options or {}
+    options.beforeLogin = function(env, state)
+        state.level = options.level or 60
+        env.UnitLevel = function() return state.level end
+        env.GetBuildInfo = function() return "", "", "", options.era and 11509 or 16001 end
+        if options.era then
+            env.GetWeaponEnchantInfo = function()
+                if state.enchant == "secret" then return state.secret() end
+                return state.enchant ~= nil, state.enchant, 0, 2628, state.offEnchant ~= nil, state.offEnchant, 0, 2628
+            end
+            return
+        end
+        env.Enum.ItemEnchantType = {None = 0, Permanent = 1, Temporary = 2, Imbue = 3}
+        env.Enum.WeaponSlot = {MainHand = 0, OffHand = 1}
+        env.C_Item.GetWeaponEnchantInfo = function(slot)
+            if state.enchant == "secret" then return state.secret() end
+            local list = {{hasEnchant = true, enchantType = 1, timeLeft = 0}, {hasEnchant = true, enchantType = 3, timeLeft = 9e6}}
+            local left = slot == 0 and state.enchant or slot == 1 and state.offEnchant
+            if left then list[3] = {hasEnchant = true, enchantType = 2, timeLeft = left} end
+            return list
+        end
+    end
+    local state = fixture(options)
+    state.oil = state.env.DyresBuffRemindersWeaponOil
+    state.equipped[16] = STAFF
+    function state.carry(id, count)
+        state.carried[id] = count
+        state.emit("BAG_UPDATE_DELAYED")
+    end
+    return state
+end
+for _, era in ipairs({false, true}) do
+    test("Weapon oil, " .. (era and "Classic Era" or "Forever") .. ": only while you carry one you can use", function()
+        local state = oilFixture({era = era})
+        equal(state.settings.DBR_CONSUMABLE_OIL:GetValue(), true, "on by default")
+        state.emit("BAG_UPDATE_DELAYED")
+        equal(state.oil.shown, false, "none in your bags")
+        state.carry(BRILLIANT_OIL, 1)
+        equal(state.oil.shown, true, "one in your bags, none on the weapon")
+        equal(state.oil.pulse.playing, true)
+        state.combat = true
+        state.enchant = 1800000
+        state.emit("UNIT_INVENTORY_CHANGED", "player")
+        equal(state.oil.shown, false, "oiled, also in combat")
+        state.enchant = 179000
+        state.advance(1622)
+        equal(state.oil.shown, true, "the last 3 minutes of 30")
+        state.enchant = nil
+        state.advance(181)
+        equal(state.oil.shown, true, "gone")
+        state.enchant = "secret"
+        state.emit("UNIT_INVENTORY_CHANGED", "player")
+        equal(state.oil.shown, true, "a secret answer keeps the last one")
+        state.enchant = nil
+        state.carry(BRILLIANT_OIL, 0)
+        equal(state.oil.shown, false, "used the last one: no reminder")
+        state.level = 10
+        state.carry(BRILLIANT_OIL, 1)
+        equal(state.oil.shown, false, "too low a level to use it")
+        state.carry(MINOR_OIL, 1)
+        equal(state.oil.shown, true)
+        state.equipped[16] = nil
+        state.emit("PLAYER_EQUIPMENT_CHANGED")
+        equal(state.oil.shown, false, "no weapon")
+        state.equipped[16] = STAFF
+        state.emit("PLAYER_EQUIPMENT_CHANGED")
+        state.settings.DBR_CONSUMABLE_OIL:SetValue(false)
+        equal(state.oil.shown, false, "switched off")
+    end)
+end
+local SWORD, MACE, SHARP_STONE, WEIGHT_STONE, DENSE, RUNECLOTH = 900001, 900002, 12404, 12643, 12365, 14047
+local function stoneFixture(options)
+    options = options or {}
+    options.class = options.class or "WARRIOR"
+    local state = oilFixture(options)
+    state.stone = state.env.DyresBuffRemindersWeaponStone
+    local instant = state.env.C_Item.GetItemInfoInstant
+    state.env.C_Item.GetItemInfoInstant = function(id)
+        local sub = ({[SWORD] = 7, [MACE] = 4})[id]
+        if sub then return id, "", "", "", 1, 2, sub end
+        return instant(id)
+    end
+    function state.wield(main, off)
+        state.equipped[16], state.equipped[17] = main, off
+        state.emit("PLAYER_EQUIPMENT_CHANGED")
+    end
+    return state
+end
+for _, era in ipairs({false, true}) do
+    test("Weapon stone, " .. (era and "Classic Era" or "Forever") .. ": the stone for your weapon's kind, each hand", function()
+        local state = stoneFixture({era = era})
+        equal(state.settings.DBR_CONSUMABLE_STONE:GetValue(), true, "on by default")
+        state.wield(SWORD)
+        equal(state.stone.shown, false, "no stone in your bags")
+        state.carry(WEIGHT_STONE, 2)
+        equal(state.stone.shown, false, "a weightstone does not fit a sword")
+        state.carry(SHARP_STONE, 2)
+        equal(state.stone.shown, true)
+        state.combat = true
+        state.enchant = 1800000
+        state.emit("UNIT_INVENTORY_CHANGED", "player")
+        equal(state.stone.shown, false, "applied, also in combat")
+        state.wield(SWORD, MACE)
+        equal(state.stone.shown, true, "the off hand has none")
+        state.offEnchant = 1700000
+        state.emit("UNIT_INVENTORY_CHANGED", "player")
+        equal(state.stone.shown, false, "both hands")
+        state.offEnchant = 100000
+        state.emit("UNIT_INVENTORY_CHANGED", "player")
+        equal(state.stone.shown, true, "one running out")
+        state.offEnchant = nil
+        state.wield(SWORD, 2947)
+        equal(state.stone.shown, false, "a thrown weapon takes none")
+    end)
+end
+test("Weapon stone: a Blacksmith who can make one is reminded too; level and switch count", function()
+    local forever = stoneFixture({known = {[16640] = true}})
+    forever.wield(MACE)
+    equal(forever.stone.shown, false, "no materials")
+    forever.carry(DENSE, 1)
+    equal(forever.stone.shown, true, "Forever's weightstone takes no cloth")
+    local state = stoneFixture({era = true, known = {[16640] = true}})
+    state.wield(MACE)
+    state.carry(DENSE, 1)
+    equal(state.stone.shown, false, "Classic Era's weightstone takes cloth")
+    state.carry(RUNECLOTH, 1)
+    equal(state.stone.shown, true, "the recipe and the materials")
+    equal(state.stone.missingText, "Your weapon has no stone on it, and you can make one.")
+    state.carry(WEIGHT_STONE, 1)
+    equal(state.stone.missingText, "Your weapon has no stone on it, and you carry some.")
+    state.wield(SWORD)
+    equal(state.stone.shown, false, "the sharpening stone's recipe is not known")
+    state.wield(MACE)
+    state.level = 20
+    state.carry(WEIGHT_STONE, 1)
+    equal(state.stone.shown, false, "too low a level")
+    state.level = 60
+    state.settings.DBR_CONSUMABLE_STONE:SetValue(false)
+    equal(state.stone.shown, false, "switched off")
+    state.slash("debug")
+    equal(state.find("debug weaponStone slot=16 on=false applies=true stone=12643 make=false") ~= nil, true)
+end)
+test("Weapon stone: greyed for casters; with an oil to put on too, only the oil shows for that weapon", function()
+    local mage = stoneFixture({class = "MAGE"})
+    mage.wield(SWORD)
+    mage.carry(SHARP_STONE, 1)
+    equal(mage.stone.shown, false)
+    equal(mage.row("DBR_CONSUMABLE_STONE").predicate(), false, "greyed, not hidden")
+    local paladin = stoneFixture({class = "PALADIN"})
+    paladin.wield(SWORD)
+    paladin.carry(SHARP_STONE, 1)
+    equal(paladin.stone.shown, true)
+    paladin.carry(BRILLIANT_OIL, 1)
+    equal(paladin.oil.shown, true)
+    equal(paladin.stone.shown, false, "one icon for one weapon")
+end)
+test("Weapon oil: greyed for Warriors and Rogues, who have no mana; their bags do not count", function()
+    local state = oilFixture({class = "WARRIOR"})
+    state.carry(BRILLIANT_OIL, 1)
+    equal(state.oil.shown, false)
+    equal(state.row("DBR_CONSUMABLE_OIL").predicate(), false, "greyed, not hidden")
+    equal(state.row("DBR_CONSUMABLE_WELL_FED").predicate(), true)
+end)
+
+end
 test("Druid: the Rebirth counter counts the seed of your highest rank, red at Warn at, greyed at 0", function()
     local state = fixture({class = "DRUID", known = {[REBIRTH_1] = true, [REBIRTH_3] = true}})
     local frame, icon = state.env.DyresBuffRemindersConsumables, state.env.DyresBuffRemindersReagent_rebirth
@@ -2777,7 +3045,7 @@ test("sizes sit in their sections: the reminder icons', then the seal timer's, a
     equal(sealAt > iconsAt, true, "then the seal timer's")
     local headings = {}
     for _, row in ipairs(state.headings) do headings[#headings + 1] = row.heading end
-    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Chimes", "no Size and Opacity section")
+    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Consumables|Chimes", "no Size and Opacity section")
     local _, chimesAt = state.row("DBR_CHIMES_ENABLED")
     equal(sealAt < chimesAt, true)
 end)
@@ -2865,7 +3133,7 @@ test("Druid: /dbr debug prints each Rebirth rank's spell and seed by name, to co
         "an unknown spell: not known")
     local priest = fixture({class = "PRIEST"})
     priest.slash("debug")
-    equal(priest.find("debug consumables none for this class") ~= nil, true)
+    equal(priest.find("debug weaponOil on=true applies=true carried=nil weapon=false") ~= nil, true)
 end)
 
 local DAMPEN, AMPLIFY = 604, 1008
@@ -2911,6 +3179,54 @@ test("Mage: Dampen or Amplify Magic, off at first; either counts; a click recast
     equal(icon.attributes.spell1, "Amplify Magic", "the one you cast last")
 end)
 
+local REAGENT_ECONOMY = 1225503
+test("Reagent Economy: no reagent icon or red count, its rows greyed; ammo stays", function()
+    local mage = fixture({known = {[BRILLIANCE] = true}})
+    local bar = mage.env.DyresBuffRemindersConsumables
+    equal(bar.shown, true, "without the talent: Arcane Powder, none left")
+    equal(isRed(mage.env.DyresBuffRemindersReagent_arcanePowder), true)
+    mage.known[REAGENT_ECONOMY] = true
+    mage.emit("SPELLS_CHANGED")
+    equal(bar.shown, false, "with it: nothing to count, no bar")
+    local row = mage.row("DBR_REAGENT_ARCANEPOWDER")
+    equal(row.predicate(), false, "its row greyed, not hidden")
+    contains(row.tooltip(), "Greyed out: Reagent Economy makes this spell free.")
+    equal(mage.row("DBR_REAGENT_WARN_ARCANEPOWDER").predicate(), false)
+    equal(mage.dbr.db.consumables.reagents.arcanePowder.on, true, "the saved switch is untouched")
+    mage.known[REAGENT_ECONOMY] = nil
+    mage.emit("SPELLS_CHANGED")
+    equal(bar.shown, true, "the talent removed: counted again")
+    equal(row.predicate(), true)
+    equal(row.tooltip():find("Greyed", 1, true), nil)
+    for class, spells in pairs({WARLOCK = {[1122] = true, [18540] = true}, DRUID = {[20484] = true, [21849] = true}}) do
+        spells[REAGENT_ECONOMY] = true
+        equal(fixture({class = class, known = spells}).env.DyresBuffRemindersConsumables.shown, false, class)
+    end
+    local hunter = fixture({class = "HUNTER", known = {[REAGENT_ECONOMY] = true}})
+    hunter.equipped[18], hunter.equipped[0], hunter.ammoCount = 2504, 2512, 10
+    hunter.emit("PLAYER_EQUIPMENT_CHANGED")
+    equal(hunter.env.DyresBuffRemindersConsumables.shown, true, "arrows are no reagent")
+end)
+test("Reagent Economy: read from the Legacy tree when the spell does not count as known", function()
+    local state = fixture({known = {[BRILLIANCE] = true}, talents = {{spellID = REAGENT_ECONOMY, rank = 0}}})
+    equal(state.dbr.ReagentsFree(), false, "no way to find the tree's config")
+    state.env.C_Traits.GetConfigIDByTreeID = function(treeID) return treeID == 1189 and 9 or nil end
+    equal(state.dbr.ReagentsFree(), false, "rank 0")
+    state.talents[1].rank = 1
+    equal(state.dbr.ReagentsFree(), true)
+    state.talents[1].spellID = 1225502
+    equal(state.dbr.ReagentsFree(), false, "another talent")
+end)
+test("Reagent Economy: a click casts the group version with no reagent carried", function()
+    local function click(known)
+        local state = fixture({known = known})
+        state.party({{name = "A", class = "PRIEST", buffs = {}}, {name = "B", class = "MAGE", buffs = {}},
+            {name = "C", class = "DRUID", buffs = {}}})
+        return state.icon("arcaneIntellect").attributes.spell1
+    end
+    equal(click({[INTELLECT] = true, [BRILLIANCE] = true}), "Arcane Intellect", "no powder")
+    equal(click({[INTELLECT] = true, [BRILLIANCE] = true, [REAGENT_ECONOMY] = true}), BRILLIANCE, "free")
+end)
 test("Mage and Warlock reagents: Arcane Powder, Infernal Stone, and Demonic Figurine, once their spell is known", function()
     local mage = fixture({known = {[BRILLIANCE] = true}})
     mage.carried[17020] = 6
@@ -2947,7 +3263,7 @@ test("Mage and Warlock reagents: Arcane Powder, Infernal Stone, and Demonic Figu
         .. "item=16583 itemName=Demonic Figurine count=3") ~= nil, true)
     local none = fixture({class = "WARLOCK"})
     equal(none.env.DyresBuffRemindersConsumables.shown, false, "neither spell: nothing")
-    equal(none.row("DBR_CONSUMABLES_ENABLED"), nil, "and no section")
+    equal(none.row("DBR_REAGENT_INFERNALSTONE"), nil, "and no row")
 end)
 
 local function copy(value)
@@ -3781,6 +4097,132 @@ test("Paladin: Righteous Fury on in a group where you aren't the tank: an on-scr
     equal(secret.count("Righteous Fury is on"), 0, "a secret read: can't tell, no message")
 end)
 
+local SOULSTONE = 20707
+local function soulstoneFixture(options)
+    options = options or {}
+    options.class = "WARLOCK"
+    options.known = {[693] = true}
+    local state = fixture(options)
+    state.party({{name = "Healer", class = "PRIEST", buffs = {}}})
+    function state.stone(target, id)
+        state.emit("UNIT_SPELLCAST_SENT", "player", target, "stone-guid", id or SOULSTONE)
+        state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "stone-guid", id or SOULSTONE)
+    end
+    state.clear()
+    return state
+end
+local STONE_LINE = "Soulstone ending: 1 minute left on Healer."
+test("Soulstone: one minute before it ends, a message, a chat line, and a sound; also in combat, once", function()
+    local state = soulstoneFixture()
+    state.stone("Healer")
+    state.advance(1739)
+    equal(state.count("Soulstone ending"), 0)
+    state.combat = true
+    state.played = {}
+    state.advance(2)
+    equal(state.count(STONE_LINE), 1)
+    equal(warningShown(state), true, "on screen")
+    equal(#state.played, 1)
+    equal(state.played[1].key, "magical")
+    equal(state.played[1].speech, "Soulstone ending")
+    state.advance(300)
+    equal(state.count("Soulstone ending"), 1, "once")
+    -- A new stone restarts the time.
+    state.combat = false
+    state.stone("Healer")
+    state.advance(600)
+    state.stone("Healer")
+    state.advance(1200)
+    equal(state.count("Soulstone ending"), 1, "the first timer does nothing")
+    state.advance(600)
+    equal(state.count("Soulstone ending"), 2)
+end)
+test("Soulstone: the buff's own end is used, and a stone already used is quiet", function()
+    local state = soulstoneFixture()
+    state.units.party1.buffs["Soulstone Resurrection"] = {expires = state.now + 901, duration = 900}
+    state.stone("Healer")
+    state.advance(838)
+    equal(state.count("Soulstone ending"), 0)
+    state.advance(5)
+    equal(state.count("Soulstone ending"), 1, "a stone of another length")
+    state.units.party1.buffs["Soulstone Resurrection"] = state.now + 1800
+    state.stone("Healer")
+    state.advance(60)
+    state.units.party1.buffs["Soulstone Resurrection"] = nil
+    state.advance(1800)
+    equal(state.count("Soulstone ending"), 1, "gone before: no warning")
+    equal(state.dbr.db.soulstoneUp, nil)
+    state.stone("Healer")
+    state.advance(1800)
+    equal(state.count("Soulstone ending"), 2, "never read: it cannot be told gone, so it warns")
+end)
+test("Soulstone: names; a secret target, another spell, and other classes", function()
+    local state = soulstoneFixture()
+    state.stone("Me")
+    state.advance(1741)
+    equal(state.count("1 minute left on you."), 1)
+    state.stone("Far-Away")
+    state.advance(1741)
+    equal(state.count("1 minute left on Far Away."), 1)
+    state.stone(state.secret())
+    state.advance(1741)
+    equal(state.count("1 minute left on your Soulstone."), 1)
+    state.stone("Healer", state.secret())
+    state.stone("Healer", 706)
+    equal(state.dbr.db.soulstoneUp.warned, true, "no new stone")
+    local mage = fixture()
+    mage.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "x", SOULSTONE)
+    equal(mage.dbr.db.soulstoneUp, nil, "a Mage: nothing")
+end)
+test("Soulstone: after a reload the warning still comes; each switch turns its part off", function()
+    local start = 1000100
+    local state = soulstoneFixture({db = {soulstoneUp = {name = "Healer", ends = start + 200}}})
+    state.advance(138)
+    equal(state.count("Soulstone ending"), 0)
+    state.advance(5)
+    equal(state.count(STONE_LINE), 1)
+    local late = soulstoneFixture({db = {soulstoneUp = {name = "Healer", ends = start + 30}}})
+    late.advance(6)
+    equal(late.count("Less than a minute left on Healer."), 1, "a login inside the last minute")
+    local again = soulstoneFixture({db = {soulstoneUp = {name = "Healer", ends = start + 30, warned = true}}})
+    again.advance(60)
+    equal(again.count("Soulstone ending"), 0, "warned before the reload")
+    local gone = soulstoneFixture({db = {soulstoneUp = {name = "Healer", ends = 5}}})
+    gone.advance(10)
+    equal(gone.count("Soulstone ending"), 0)
+    equal(gone.dbr.db.soulstoneUp, nil, "ended while away")
+    equal(gone.dbr.SanitizeDB({soulstoneUp = {ends = "x"}, soulstone = {sound = "x"}}).soulstoneUp, nil, "repaired")
+    equal(gone.dbr.db.soulstone.sound, true)
+    local silent = soulstoneFixture()
+    silent.settings.DBR_WARN_SOULSTONEENDING_SOUND:SetValue(false)
+    silent.stone("Healer")
+    silent.played = {}
+    silent.advance(1741)
+    equal(silent.count(STONE_LINE), 1)
+    equal(#silent.played, 0, "its sound off")
+    for _, variable in ipairs({"DBR_WARN_SOULSTONEENDING", "DBR_ENABLED"}) do
+        local off = soulstoneFixture()
+        off.settings[variable]:SetValue(false)
+        off.stone("Healer")
+        off.played = {}
+        off.advance(1741)
+        equal(off.count("Soulstone ending"), 0, variable)
+        equal(#off.played, 0, variable)
+    end
+    late.slash("debug")
+    equal(late.find("debug soulstone spell=Soulstone Resurrection up=true") ~= nil, true)
+end)
+test("Soulstone: the message box shows for it alone when another AddOn gives the pet taunt warning", function()
+    local state = soulstoneFixture()
+    equal(state.dbr.ToolkitOwnsPetTaunt(), true)
+    equal(state.env.DyresBuffRemindersWarning.shown, true)
+    state.slash("unlock")
+    equal(warningShown(state), true, "unlocked: a sample")
+    state.slash("lock")
+    state.settings.DBR_WARN_SOULSTONEENDING:SetValue(false)
+    equal(state.env.DyresBuffRemindersWarning.shown, false)
+end)
+
 test("Hunter and Warlock: a pet taunt on autocast in a group where you aren't the tank: an on-screen message", function()
     local state = fixture({class = "HUNTER", known = {[883] = true}, toolkitBefore29 = true})
     local MESSAGE = "Pet taunt on: Growl is on autocast in a group. Turn it off."
@@ -3942,7 +4384,9 @@ test("Pet taunt with Dyre's Toolkit 2.9.0: the toolkit warns, DBR stays quiet an
     lock.advance(1)
     equal(lock.toolkit.KindOwner("warn:petTaunt"), "DyresToolkit", "its switch off: still the owner")
     equal(lock.count("Pet taunt on"), 0, "the toolkit's switch off: DBR still quiet")
-    -- Unlocked: no sample "Pet taunt on" from DBR beside the toolkit's.
+    -- Unlocked: no sample "Pet taunt on" from DBR beside the toolkit's (the
+    -- Soulstone warning is DBR's own, so it is off here).
+    lock.settings.DBR_WARN_SOULSTONEENDING:SetValue(false)
     lock.slash("unlock")
     equal(warningShown(lock), false, "no DBR sample")
 end)
@@ -4016,7 +4460,7 @@ test("Paladin: the seal timer shows a seal's time left, drawn by the aura contai
     equal(state.loadedAddOns.Blizzard_AuraContainer, true)
     local container
     for _, frame in ipairs(state.frames) do
-        if frame.kind == "AuraContainer" then container = frame end
+        if frame.kind == "AuraContainer" and frame.slots[1].key == "seal" then container = frame end
     end
     equal(container.unit, "player")
     local slot = container.slots[1]
@@ -4044,7 +4488,7 @@ test("Paladin: no seal in combat pulses your last seal, and a click casts it", f
     equal(button.bar.height, 5)
     local container
     for _, frame in ipairs(state.frames) do
-        if frame.kind == "AuraContainer" then container = frame end
+        if frame.kind == "AuraContainer" and frame.slots[1].key == "seal" then container = frame end
     end
     local timerBar = container.slots[1].button.display.bar
     equal(timerBar.track.color[4], 1, "an opaque track hides the gold bar under a draining one")
@@ -4102,7 +4546,7 @@ test("Paladin: Seal of Fury (Forever's seal) counts, and the last seal cast is t
     local button = state.env.DyresBuffRemindersSealButton
     local container
     for _, frame in ipairs(state.frames) do
-        if frame.kind == "AuraContainer" then container = frame end
+        if frame.kind == "AuraContainer" and frame.slots[1].key == "seal" then container = frame end
     end
     for _, id in ipairs({20163, 20419, 20421, 20422, 20423, 1311649, 1311656}) do
         equal(container.slots[1].ids[id], true, "Seal of Fury ID " .. id)
@@ -5653,9 +6097,10 @@ test("the settings page: a Chimes section with its own switch, lead, and spells"
     equal(state.settings.DBR_ENABLED.name, "Enable", "the page already says Buff Reminders")
     equal(state.settings.DBR_CHIMES_ENABLED.name, "Enable")
     equal(state.headings[3].heading, "Low health warning")
-    equal(state.headings[4].heading, "Chimes", "a Mage has no consumables; sizes sit in their sections")
+    equal(state.headings[4].heading, "Consumables")
+    equal(state.headings[5].heading, "Chimes", "sizes sit in their sections")
     local switch, switchAt = state.row("DBR_CHIMES_ENABLED")
-    equal(page.initializers[switchAt - 1], state.headings[4], "the section starts with its heading")
+    equal(page.initializers[switchAt - 1], state.headings[5], "the section starts with its heading")
     local _, leadAt = state.row("DBR_LEAD")
     equal(leadAt < switchAt, true, "after the buff reminders")
     local lead = state.row("DBR_CHIME_LEAD")
@@ -5703,7 +6148,7 @@ test("the settings page: a Chimes section with its own switch, lead, and spells"
         equal(oldDropdown.predicate(), false)
     end
     local knight = fixture({class = "DEATHKNIGHT"})
-    equal(knight.headings[5].heading, "Your class has no chime spells yet.")
+    equal(knight.headings[6].heading, "Your class has no chime spells yet.")
 end)
 test("without Dyre's Sounds chimes are timed, nothing plays, and DBR says so once", function()
     local state = fixture({sounds = "none", db = {chimes = {sounds = {blink = "effectmagical"}}}})
@@ -6012,8 +6457,8 @@ test("procs: the settings page has a Procs section, one row per proc, aura sound
     local state = fixture({class = "DRUID"})
     local headings = {}
     for _, heading in ipairs(state.headings) do headings[#headings + 1] = heading.heading end
-    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Combo point counter|Chimes|Procs|Cast Chimes|"
-        .. "Combo Point Chimes", "no Consumables before Rebirth; Combo Point Chimes last")
+    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Combo point counter|Consumables|Chimes|Procs|Cast Chimes|"
+        .. "Combo Point Chimes", "Combo Point Chimes last")
     equal(state.settings.DBR_PROCS_ENABLED.name, "Enable")
     local switch, switchAt = state.row("DBR_PROCS_ENABLED")
     local _, chimesAt = state.row("DBR_CHIMES_ENABLED")
@@ -6398,8 +6843,8 @@ test("toolkit: every DBR frame is a widget; DBR never moves, scales, or saves on
     local widgets = state.toolkit.Widgets(ADDON)
     local keys = {}
     for _, widget in ipairs(widgets) do keys[#keys + 1] = widget.dyre.widgetKey end
-    equal(table.concat(keys, ","), "buff_righteousFury,warnings,seal,lowMana,lowHealth",
-        "a Paladin has no consumables; its warnings' message box is a widget")
+    equal(table.concat(keys, ","), "buff_righteousFury,warnings,seal,consumables,lowMana,lowHealth",
+        "a Paladin's warnings' message box is a widget")
     local fury, seal = state.icon("righteousFury"), state.env.DyresBuffRemindersSeal
     equal(fury.scripts.OnMouseWheel, nil, "no wheel resize of DBR's own")
     equal(seal.scripts.OnMouseWheel, nil)
@@ -8348,7 +8793,7 @@ sectionTest("sections: the Consumables rows on a host page change DBR's own sett
     state.settings[hosted("HunterToolsForever", "DBR_CONSUMABLES_ENABLED")]:SetValue(false)
     equal(state.dbr.db.consumables.enabled, false)
     local priest = fixture({class = "PRIEST"})
-    equal(hostPart(priest, "HunterToolsForever", "consumables", "master"), nil)
+    equal(hostPart(priest, "HunterToolsForever", "consumables", "master"), "rows", "every class has food")
 end)
 
 test("greying: Enable off greys every row under it, grandchildren too, and they are told to re-check", function()
@@ -10316,6 +10761,44 @@ counterTest("stack counters: Arcane Blast for a Mage on Forever: greyed until kn
     equal(notes(), "", "Sound for each stack off")
     equal(state.dbr.db.arcaneBlastCounter.sound, false)
     equal(state.auraSoundCount, 0, "still no AddAuraSound")
+end)
+
+counterTest("stack counters: Reminders off changes nothing; each counter follows its own switch", function()
+    -- Reminders off, live and then saved off at login.
+    for _, saved in ipairs({true, false}) do
+        local state = fixture({class = "MAGE", stackCounter = true, arcaneBlast = true, newerSounds = SOUNDS,
+            known = {[ARCANE_BLAST] = true}, db = {enabled = saved}})
+        local record = state.counters.arcaneBlastCounter
+        state.settings.DBR_ENABLED:SetValue(false)
+        -- A refresh after it (a theme change) used to hide the counter.
+        state.settings.DBR_ARCANEBLASTCOUNTER_THEME:SetValue("arcUp")
+        state.settings.DBR_ARCANEBLASTCOUNTER_THEME:SetValue("bar")
+        equal(last(record.enabled), true, "the counter stays on")
+        equal(record.counter.widget:IsShown(), true, "the bar")
+        equal(record.counter.build.holder:IsShown(), true, "its cells")
+        state.played = {}
+        state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", ARCANE_BLAST)
+        equal(#state.played, 1, "its note")
+        -- Its own switch still turns it off.
+        state.settings.DBR_ARCANEBLASTCOUNTER:SetValue(false)
+        equal(last(record.enabled), false)
+        equal(record.counter.widget:IsShown(), false)
+        state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-guid", ARCANE_BLAST)
+        equal(#state.played, 1, "off: no note")
+    end
+    local rogue = fixture({class = "ROGUE", stackCounter = true, newerSounds = SOUNDS, db = {enabled = false}})
+    rogue.emit("PLAYER_REGEN_DISABLED")
+    equal(last(rogue.counters.comboCounter.active), true, "the combo point counter")
+end)
+
+test("combo point chimes: Reminders off changes nothing", function()
+    local state = fixture({class = "ROGUE", newerSounds = SOUNDS, db = {enabled = false}})
+    state.played = {}
+    points(state, 1)
+    equal(#state.played, 1, "a point plays its note")
+    state.settings.DBR_COMBO_ENABLED:SetValue(false)
+    points(state, 2)
+    equal(#state.played, 1, "its own switch turns it off")
 end)
 
 test("stack counters: no Arcane Blast rows on Classic Era, and none for other classes", function()

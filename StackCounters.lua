@@ -31,6 +31,11 @@ local addonName, DBR = ...
 --   UnitPowerPercent step curves and is never read here. The combo chimes
 --   are the sounds.
 --
+-- Each counter follows its own switch only, never the Reminders switch
+-- (DBR.db.enabled): a player who turned Reminders off lost the counter, its
+-- notes, and its preview, with its own switch still on (CurseForge,
+-- 2026-12-24).
+--
 -- Events only: no OnUpdate. Nothing secure.
 
 DBR.ARCANE_BLAST_SPELL = 1239696
@@ -201,7 +206,7 @@ local function UpdateCombo()
     if not counter then
         return
     end
-    local active = DBR.db.enabled and DBR.db.comboCounter.enabled and ComboActive()
+    local active = DBR.db.comboCounter.enabled and ComboActive()
     counter.SetActive(active)
     if active then
         local count = DBR.ComboStacks()
@@ -233,7 +238,7 @@ local function ArcaneBlastCast(spellID)
         counter.StartTimer(DBR.ARCANE_BLAST_SECONDS, now)
     end
     local saved = DBR.db.arcaneBlastCounter
-    if DBR.db.enabled and saved.enabled and saved.sound then
+    if saved.enabled and saved.sound then
         DBR.PlayComboNote(DBR.ArcaneBlastNote(state.stacks, most, saved.noteSet), tostring(state.stacks))
     end
 end
@@ -275,7 +280,7 @@ end
 local function ApplyEnabled(key)
     local counter = counters[key]
     local saved = DBR.db[key]
-    local on = DBR.db.enabled and saved.enabled
+    local on = saved.enabled
     if type(counter.SetEnabled) == "function" then
         counter.SetEnabled(on)
     end

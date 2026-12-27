@@ -1277,8 +1277,12 @@ local function AddReagent(reagent, master)
             saved.reagents[key].on = value == true
             DBR.RefreshConsumables()
         end)
-    local switch = Settings.CreateCheckbox(category, on,
-            "Show how many of " .. reagent.label .. "'s reagent you carry (" .. table.concat(items, ", ") .. ").")
+    local plain = "Show how many of " .. reagent.label .. "'s reagent you carry (" .. table.concat(items, ", ") .. ")."
+    local switch = Settings.CreateCheckbox(category, on, function()
+        return DBR.ReagentsFree() and plain .. "\n\nGreyed out: Reagent Economy makes this spell free." or plain
+    end)
+    -- Greyed, never hidden, while Reagent Economy makes the spell free.
+    local function Needed() return saved.enabled and not DBR.ReagentsFree() end
     local range = reagent.warn
     local warn = Register("DBR_REAGENT_WARN_" .. key:upper(), Settings.VarType.Number,
         "Warn at", range.default, function() return saved.reagents[key].warn end,
@@ -1291,8 +1295,8 @@ local function AddReagent(reagent, master)
     if type(DBR.toolkit.AddDefaultTick) == "function" then
         DBR.toolkit.AddDefaultTick(slider, range)
     end
-    Nest(switch, master, function() return saved.enabled end, {"DBR_CONSUMABLES_ENABLED"})
-    Nest(slider, switch, function() return saved.enabled and saved.reagents[key].on end)
+    Nest(switch, master, Needed, {"DBR_CONSUMABLES_ENABLED"})
+    Nest(slider, switch, function() return Needed() and saved.reagents[key].on end)
 end
 
 local CONSUMABLES_TITLE = "Consumables"
@@ -1305,8 +1309,7 @@ local function AddConsumablesSection()
             known[#known + 1] = reagent
         end
     end
-    -- Nothing to count yet (a Mage before Arcane Brilliance): no section.
-    if not list or (not list.ammo and #known == 0) then
+    if not list then
         return false
     end
     local saved = DBR.db.consumables
@@ -1317,15 +1320,26 @@ local function AddConsumablesSection()
     end
     local master
     if Part() ~= "rest" then
-        local label, text = MasterLabel(CONSUMABLES_TITLE, "Show how much ammo or reagents you have left.")
+        local label, text = MasterLabel(CONSUMABLES_TITLE, "Show the ammo and reagents you have left, and the food, oil, and stones you're missing.")
         master = Flag("DBR_CONSUMABLES_ENABLED", label, "consumables", "enabled", true, text, DBR.RefreshConsumables)
         if Part() == "master" then
             return true
         end
     end
-    local onlyLow = Flag("DBR_CONSUMABLES_ONLY_LOW", "Only when low", "consumables", "onlyLow", false,
+    -- Food is for every class; oil for one with mana, greyed for the others.
+    Nest(Flag("DBR_CONSUMABLE_WELL_FED", "Well Fed", "consumables", "wellFed", false,
+        "Show an icon while you have no food buff.", DBR.RefreshConsumables), master, On, watch)
+    Nest(Flag("DBR_CONSUMABLE_OIL", "Weapon oil", "consumables", "weaponOil", true,
+        "Show an icon while your weapon has no oil and you carry a wizard or mana oil.", DBR.RefreshConsumables),
+        master, function() return saved.enabled and DBR.OilApplies() end, watch)
+    Nest(Flag("DBR_CONSUMABLE_STONE", "Weapon stone", "consumables", "weaponStone", true,
+        "Show an icon while your weapon has no sharpening stone or weightstone and you carry one or can make one.",
+        DBR.RefreshConsumables), master, function() return saved.enabled and DBR.StoneApplies() end, watch)
+    local onlyLow = (list.ammo or #known > 0) and Flag("DBR_CONSUMABLES_ONLY_LOW", "Only when low", "consumables", "onlyLow", false,
             "Show an icon only when you are down to its Warn at or fewer.", DBR.RefreshConsumables)
-    Nest(onlyLow, master, On, watch)
+    if onlyLow then
+        Nest(onlyLow, master, On, watch)
+    end
     local function WarnAt(variable, key, range, sanitize, tooltip, switch, predicate)
         local warn = Register(variable, Settings.VarType.Number, "Warn at", range.default,
             function() return saved[key] end,
@@ -1387,6 +1401,7 @@ local function AddSharedLead(master, Enabled)
         function(value)
             DBR.db.leadPercent = DBR.SanitizeLead(value)
             DBR.RefreshReminders()
+            DBR.RefreshConsumables()
         end)
     local leadSlider = Settings.CreateSlider(category, lead, SliderOptions(DBR.LEAD_MIN, DBR.LEAD_MAX, 1, true),
             "Warn when this share of a buff's time is left (10% of a 30-minute buff is 3 minutes).")
@@ -1457,8 +1472,46 @@ local function GroupTooltip(reminder)
     return "Also remind you when a " .. who .. " lacks " .. reminder.label .. "."
 end
 
+-- The Soulstone warning's switch and its sound, on one row where the client
+-- and Dyre's Sounds allow it; else the sound's switch alone under it.
+local function AddSoulstoneWarning(warning, master, Enabled)
+    local variable = "DBR_WARN_" .. warning.key:upper()
+    local saved = DBR.db.soulstone
+    local switch = Flag(variable, warning.label, "warnings", warning.key, true,
+        "Warn on screen when your Soulstone on someone has 1 minute left.", DBR.RefreshReminders)
+    Nest(switch, master, Enabled, {"DBR_ENABLED"})
+    local function On() return Enabled() and DBR.db.warnings[warning.key] end
+    local label, text = "Sound", "Play a sound with the Soulstone warning."
+    local library = DBR.SoundLibrary()
+    if not library or not HasCheckboxDropdown(library) then
+        Nest(Flag(variable .. "_SOUND", label, "soulstone", "sound", true, text, function() end), switch, On,
+            {"DBR_ENABLED"})
+        return
+    end
+    local on = Register(variable .. "_SOUND", Settings.VarType.Boolean, label, true,
+        function() return saved.sound end,
+        function(value) saved.sound = value == true end)
+    local sound = Register(variable .. "_SOUND_KEY", Settings.VarType.String, "Sound", DBR.DEFAULT_SOULSTONE_SOUND,
+        function() return saved.soundKey end,
+        function(value)
+            local key = library.Resolve(value)
+            if key then
+                saved.soundKey = key
+                DBR.PreviewSoulstone()
+            end
+        end)
+    local row = CreateSettingsCheckboxDropdownInitializer(on, label, text, sound, library.Choices(), "Sound",
+        "The sound to play; Text to Speech says \"Soulstone ending\".")
+    layout:AddInitializer(row)
+    library.SetupCheckboxMenu(row)
+    Nest(row, switch, On, {"DBR_ENABLED"})
+end
+
 -- One class warning's switch, under `master` (nil without it on the page).
 local function AddWarning(warning, master, Enabled)
+    if warning.kind == "soulstone" then
+        return AddSoulstoneWarning(warning, master, Enabled)
+    end
     local text = warning.kind == "fury"
         and "Warn on screen while Righteous Fury is on in a group where you are not the tank."
         or "Warn on screen while your pet's taunt is on autocast in a group where you are not the tank."

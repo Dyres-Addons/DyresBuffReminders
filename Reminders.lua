@@ -560,6 +560,8 @@ local function KnowsTalent(id)
     return type(IsSpellKnown) == "function" and IsSpellKnown(id) == true
 end
 
+DBR.KnowsTalent = KnowsTalent
+
 -- Whether a reminder can do anything yet (its spell is learned): its switch
 -- is greyed until then.
 function DBR.ReminderKnown(reminder)
@@ -851,12 +853,14 @@ local function SingleSpell(reminder)
 end
 
 -- The best group version you know and carry the reagent for, as a spell ID:
--- each rank has its own reagent, so the click casts that rank by ID.
+-- each rank has its own reagent, so the click casts that rank by ID. With
+-- Reagent Economy (Consumables.lua) you need none.
 local function GroupSpell(reminder)
     local spells = reminder.group and reminder.group.spells or {}
+    local free = #spells > 0 and DBR.ReagentsFree()
     for index = #spells, 1, -1 do
         local entry = spells[index]
-        if Knows(entry.spell) and Carries(entry.reagent) then
+        if Knows(entry.spell) and (free or Carries(entry.reagent)) then
             return entry.spell
         end
     end
@@ -3096,6 +3100,9 @@ end
 -- with the first spell of the warning (a Paladin's Righteous Fury, a
 -- Hunter's Growl, a Warlock's Torment), not always the pet taunt.
 local function SampleText(warning)
+    if warning.kind == "soulstone" then
+        return DBR.SoulstoneSample()
+    end
     local spells = warning.kind == "fury" and warning.spells or warning.petTaunts or {}
     local name = spells[1] and C_Spell.GetSpellName(spells[1])
     if DBR.IsSecret(name) or type(name) ~= "string" or name == "" then
@@ -3187,8 +3194,12 @@ local function KnownBy(warning)
 end
 
 -- A warning's message while it applies (in a group where you are not the
--- designated tank), as a title and a line; else nil. Out of combat only.
+-- designated tank), as a title and a line; else nil. Out of combat only. The
+-- Soulstone's comes from its own timer (Soulstone.lua), never from here.
 local function WarningText(warning)
+    if warning.kind == "soulstone" then
+        return nil
+    end
     if not DBR.db.enabled or not DBR.db.warnings[warning.key] or Yields(warning) or not KnownBy(warning) then
         return nil
     end
@@ -3207,6 +3218,16 @@ local function WarningText(warning)
         return "Pet taunt on", table.concat(on, " and ") .. (#on > 1 and " are" or " is")
             .. " on autocast in a group. Turn it off."
     end
+end
+
+-- A message from another part (the Soulstone warning): on screen, once the
+-- box exists (after a reload in combat it waits for combat's end), and in
+-- chat. Plain frames, so also in combat.
+function DBR.ShowWarning(title, line)
+    if warnings.pop then
+        ShowPop(title, line)
+    end
+    DBR.Report(title .. ": " .. line)
 end
 
 -- On screen and in chat, at most once per WARNING_GAP seconds per warning.
@@ -3484,4 +3505,5 @@ function DBR.ReportRemindersDebug()
     ReportAspectReminderDebug()
     ReportDemonBarDebug()
     DBR.ReportWarningsDebug()
+    DBR.ReportSoulstoneDebug()
 end

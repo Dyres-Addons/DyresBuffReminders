@@ -5,6 +5,17 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.27.0
+### Features
+- Warlocks: when the **Soulstone** you put on someone has 1 minute left, you now see a message on screen and hear a sound, even in a fight. That gives you time to make a new stone and get near your healer. Turn it off, or pick another sound, at **Warn: Soulstone ending** under **Reminders** in `/dbr`. Thanks to edwin_isme619 on CurseForge for the idea!
+- New **Weapon oil** reminder in the **Consumables** bar. If you carry a wizard or mana oil and your weapon has none on, or it's about to run out, a red icon shows, in and out of combat. No oil in your bags? No reminder. It's on by default, and greyed out for Warriors and Rogues.
+- New **Weapon stone** reminder, the same idea for melee. If your weapon has no sharpening stone or weightstone on it, a red icon shows when you carry one that fits, or when you're a Blacksmith with the recipe and materials to make one. It checks both hands. It's on by default, and greyed out for Mages, Priests, and Warlocks.
+- New **Well Fed** reminder in the same bar, for every class. It shows a red icon while you have no food buff, and it comes back after you die, even in a battleground. It's off by default, so turn it on under **Consumables** in `/dbr`. You can't click these icons to eat or treat your weapon. Thanks to the CurseForge player who asked for food and oil!
+
+### Fixes
+- With the **Reagent Economy** Legacy talent, the **Consumables** bar no longer flashes red for reagents you don't need, like Arcane Powder. Their icons hide, and a click on a group buff's icon casts the group version even with no reagents in your bags. Thanks to BilboSwaggeens on CurseForge for the report!
+- Turning off **Reminders** no longer turns off the **Arcane Blast counter**, the **Combo point counter**, or the combo point chimes. Each one follows only its own switch now. Before, the bar, the arcs, and the sounds could all go away while the counter still looked like it was on. Thanks to the CurseForge player who reported it.
+
 ## 1.26.0
 ### Features
 - New **Only with a tank** setting for Thorns and the Imp's Fire Shield. Turn it on, and the reminder shows only while your group has a tank. Solo, or with no tank in reach, it stays quiet. If you're the group's tank, it still reminds you to buff yourself. It's off by default. Thanks to odintge on CurseForge for the idea!

@@ -45,6 +45,7 @@ DyresBuffReminders/
     AspectBar.lua
     DrainLife.lua
     LowWarnings.lua
+    Soulstone.lua
     ChimeSpells.lua
     Chimes.lua
     ProcSpells.lua

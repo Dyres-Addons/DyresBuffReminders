@@ -235,5 +235,8 @@ DBR.WARNINGS = {
     WARLOCK = {
         {key = "warlockPetTaunt", label = "Warn: pet taunt on in a group", kind = "petTaunt",
             petTaunts = {3716, 7809, 7810, 7811, 11774, 11775, 27270, 17735, 17750, 17751, 17752, 27271, 33701, 33698, 33699, 33700}, knownBy = {697, 30146}},
+        -- Soulstone.lua times and shows it (Dyre, 2026-12-25); knownBy: Create Soulstone's ranks.
+        {key = "soulstoneEnding", label = "Warn: Soulstone ending", kind = "soulstone",
+            knownBy = {693, 20752, 20755, 20756, 20757}},
     },
 }

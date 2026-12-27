@@ -56,6 +56,70 @@ DBR.CONSUMABLES = {
     }},
 }
 
+-- Reagent Economy, a Legacy talent of every class: "Your class abilities no
+-- longer require reagents purchaseable from vendors" (warcraft.wiki.gg). Every
+-- reagent above is one, so with it their icons hide (Dyre, 2026-12-26, from
+-- BilboSwaggeens on CurseForge) and a group buff's click needs none carried
+-- (Reminders.lua). The spell and its tree: TalentsForeverBook Data.lua and
+-- Wowhead Forever. Ammo is no reagent.
+local REAGENT_ECONOMY = 1225503
+local RESOURCEFULNESS_TREE = 1189
+
+-- Food and weapon oil (Dyre, 2026-12-26, from a CurseForge player who wants to
+-- see them missing after each resurrection in a battleground). Icons in the
+-- Consumables bar that show only while something is missing or running out;
+-- they cast nothing. Food is for every class and off at first; oil shows only
+-- while you carry one you can use (Dyre: "treat wizard-oil as a consumable;
+-- only show the reminder if there is some in the user's inventory").
+--
+-- "Well Fed" by the client's own name of 19705; the other foods' buffs have
+-- names of their own, so they count by ID (Good-to-Go's checked list for
+-- Forever). A listed Well Fed ID the client names otherwise is left out.
+local WELL_FED = 19705
+local WELL_FED_IDS = {19705, 19706, 19708, 19709, 19710, 19711, 24799, 24870, 25694, 25941, 1249521}
+local FOOD_BUFF_IDS = {18125, 18141, 18191, 18192, 18193, 18194, 18222, 22730, 23697, 25661, 29040}
+-- Wizard and mana oils, best last, each with the level it needs. The two last
+-- are The Burning Crusade's (not checked in client).
+local OILS = {{item = 20744, level = 5}, {item = 20745, level = 20}, {item = 20746, level = 30},
+    {item = 287979, level = 1}, {item = 20747, level = 40}, {item = 20750, level = 40}, {item = 20748, level = 45},
+    {item = 20749, level = 45}, {item = 23123, level = 50}, {item = 22521, level = 52}, {item = 22522, level = 58}}
+-- Stones (Dyre, 2026-12-26: "remind me if I have them (or if I can make them?)
+-- and I don't have it applied to my weapon"), best last: sharpening stones for
+-- edged weapons, weightstones for blunt ones, a few for any melee weapon. The
+-- weapon subclasses are Good-to-Go's masks for Forever (33219, 9264, 42483).
+-- `recipe` and `mats` {item, count} are Blacksmithing's (Wowhead's Classic and
+-- Forever pages, 2026-12-27); Classic Era's weightstones take a `cloth` too,
+-- Forever's do not. The last four are The Burning Crusade's (carried only).
+local SHARP = {[0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true}
+local BLUNT = {[4] = true, [5] = true, [10] = true, [13] = true}
+local STONES = {
+    {item = 287978, level = 1, fits = {SHARP}},
+    {item = 2862, level = 1, fits = {SHARP}, recipe = 2660, mats = {{2835, 1}}},
+    {item = 3239, level = 1, fits = {BLUNT}, recipe = 3115, mats = {{2835, 1}}, cloth = 2589},
+    {item = 2863, level = 5, fits = {SHARP}, recipe = 2665, mats = {{2836, 1}}},
+    {item = 3240, level = 5, fits = {BLUNT}, recipe = 3116, mats = {{2836, 1}}, cloth = 2592},
+    {item = 2871, level = 15, fits = {SHARP}, recipe = 2674, mats = {{2838, 1}}},
+    {item = 3241, level = 15, fits = {BLUNT}, recipe = 3117, mats = {{2838, 1}}, cloth = 2592},
+    {item = 7964, level = 25, fits = {SHARP}, recipe = 9918, mats = {{7912, 1}}},
+    {item = 7965, level = 25, fits = {BLUNT}, recipe = 9921, mats = {{7912, 1}}, cloth = 4306},
+    {item = 12404, level = 35, fits = {SHARP}, recipe = 16641, mats = {{12365, 1}}},
+    {item = 12643, level = 35, fits = {BLUNT}, recipe = 16640, mats = {{12365, 1}}, cloth = 14047},
+    {item = 23122, level = 50, fits = {SHARP, BLUNT}},
+    {item = 287980, level = 1, fits = {SHARP, BLUNT}},
+    {item = 18262, level = 50, fits = {SHARP, BLUNT}, recipe = 22757, mats = {{7067, 2}, {12365, 3}}},
+    {item = 23528, level = 50, fits = {SHARP}}, {item = 28420, level = 50, fits = {BLUNT}},
+    {item = 23529, level = 60, fits = {SHARP}}, {item = 28421, level = 60, fits = {BLUNT}},
+}
+-- Casters, who do not fight with their weapon.
+local NO_STONE_CLASSES = {MAGE = true, PRIEST = true, WARLOCK = true}
+-- An oil's and a stone's 30 minutes.
+local OIL_LASTS = 30 * 60
+local FOREVER_INTERFACE = 16000
+local MAIN_HAND, OFF_HAND, FISHING_POLE = 16, 17, 20
+-- A read a moment after a buff's end, and one for a burst of events.
+local END_SLACK, UPKEEP_DELAY = 0.5, 0.2
+local SLOT_LEVELS_ABOVE = 5
+
 local ICON_SIZE = 40
 -- Between the bar's icons: their borders stand 4 outside each.
 local ICON_GAP = 10
@@ -119,12 +183,14 @@ function DBR.SanitizeConsumables(saved, sanitizePosition)
     end
     -- Only when low (Dyre, 2026-12-04, from spacedogscrym and Neoila on
     -- CurseForge): off at first; on, an icon shows only at or below its Warn at.
-    return {enabled = saved.enabled ~= false, ammo = saved.ammo ~= false, onlyLow = saved.onlyLow == true,
+    return {enabled = saved.enabled ~= false, ammo = saved.ammo ~= false,
+        wellFed = saved.wellFed == true, weaponOil = saved.weaponOil ~= false,
+        weaponStone = saved.weaponStone ~= false, onlyLow = saved.onlyLow == true,
         ammoWarn = DBR.SanitizeAmmoWarn(saved.ammoWarn), reagents = reagents,
         position = sanitizePosition(saved.position), scale = saved.scale, opacity = saved.opacity}
 end
 
--- Your class's consumables, or nil.
+-- Your class's ammo and reagents (empty for a class with none).
 function DBR.ClassConsumables()
     return ammo.list
 end
@@ -137,6 +203,41 @@ function DBR.ReagentRank(reagent)
             return rank, index
         end
     end
+end
+
+-- Whether the Legacy tree holds a rank of the talent: for a client whose
+-- IsPlayerSpell does not count a Legacy talent.
+local function TreeHasTalent(treeID, spellID)
+    if type(C_Traits) ~= "table" then
+        return false
+    end
+    for _, name in ipairs({"GetConfigIDByTreeID", "GetTreeNodes", "GetNodeInfo", "GetEntryInfo", "GetDefinitionInfo"}) do
+        if type(C_Traits[name]) ~= "function" then
+            return false
+        end
+    end
+    local config = C_Traits.GetConfigIDByTreeID(treeID)
+    if DBR.IsSecret(config) or type(config) ~= "number" or config <= 0 then
+        return false
+    end
+    for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
+        local node = C_Traits.GetNodeInfo(config, nodeID)
+        local rank = node and node.activeRank
+        local entryID = node and (node.activeEntry and node.activeEntry.entryID or node.entryIDs and node.entryIDs[1])
+        if not DBR.IsSecret(rank) and type(rank) == "number" and rank > 0 and entryID then
+            local entry = C_Traits.GetEntryInfo(config, entryID)
+            local definition = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+            if definition and not DBR.IsSecret(definition.spellID) and definition.spellID == spellID then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- Whether your spells need no vendor reagents.
+function DBR.ReagentsFree()
+    return DBR.KnowsTalent(REAGENT_ECONOMY) or TreeHasTalent(RESOURCEFULNESS_TREE, REAGENT_ECONOMY)
 end
 
 -- A readable, non-secret number, or nil.
@@ -293,11 +394,12 @@ end
 
 -- Whether a reagent's icon shows: with a rank of its spell known (author:
 -- nothing without Rebirth), the item that rank uses and how many you carry.
--- A missing or secret count keeps the last readable one for that item.
-local function RefreshReagent(entry)
+-- A missing or secret count keeps the last readable one for that item. free:
+-- Reagent Economy, so there is nothing to count.
+local function RefreshReagent(entry, free)
     local saved = DBR.db.consumables
     local reagent, icon = entry.reagent, entry.icon
-    local wanted = saved.enabled and saved.reagents[reagent.key].on
+    local wanted = saved.enabled and saved.reagents[reagent.key].on and not free
     local rank, index
     if wanted then
         rank, index = DBR.ReagentRank(reagent)
@@ -336,6 +438,353 @@ local function RefreshReagent(entry)
     return not HiddenAsPlenty(state, count)
 end
 
+-- What the last readable read said: food.known, food.up, food.expires, and
+-- food.duration; the oil's the same.
+-- The stone's icon answers for both hands, each with its own read.
+local upkeep = {food = {}, oil = {}, stone = {}, hands = {{slot = MAIN_HAND}, {slot = OFF_HAND}}, token = 0}
+
+function DBR.SanitizeFoodIDs(saved)
+    local ids = {}
+    for id in pairs(type(saved) == "table" and saved or {}) do
+        if type(id) == "number" and id > 0 and id == math.floor(id) then
+            ids[id] = true
+        end
+    end
+    return ids
+end
+
+-- Whether oils are for your class: one with mana.
+function DBR.OilApplies()
+    return DBR.NO_MANA_CLASSES[DBR.classFile or ""] ~= true
+end
+
+function DBR.StoneApplies()
+    return NO_STONE_CLASSES[DBR.classFile or ""] ~= true
+end
+
+-- "on", "soon" (inside "Remind before a buff runs out"), "missing", or nil
+-- while DBR does not know yet.
+local function UpkeepState(entry)
+    if not entry.known then
+        return nil
+    end
+    if not entry.up then
+        return "missing"
+    end
+    if not entry.expires then
+        return "on"
+    end
+    local left = entry.expires - GetTime()
+    if left <= 0 then
+        return "missing"
+    end
+    return left <= entry.duration * DBR.db.leadPercent / 100 and "soon" or "on"
+end
+
+local function FoodAura()
+    local name = C_Spell.GetSpellName(WELL_FED)
+    if type(name) == "string" and not DBR.IsSecret(name) then
+        local aura = C_UnitAuras.GetAuraDataBySpellName("player", name, "HELPFUL")
+        if DBR.IsSecret(aura) or aura ~= nil then
+            return aura
+        end
+    end
+    if type(C_UnitAuras.GetPlayerAuraBySpellID) == "function" then
+        for _, id in ipairs(FOOD_BUFF_IDS) do
+            local aura = C_UnitAuras.GetPlayerAuraBySpellID(id)
+            if DBR.IsSecret(aura) or aura ~= nil then
+                return aura
+            end
+        end
+    end
+end
+
+-- The game draws the buff over the icon, for when AddOn code cannot read it
+-- (a whole battleground): eat, and the red icon is covered at once. It knows
+-- a food by its spell ID, so the IDs you were seen with are kept.
+local function CreateFoodSlot()
+    if upkeep.layer then
+        upkeep.layer:Hide()
+        upkeep.layer = nil
+    end
+    if type(DBR.AuraEngineKind) ~= "function" or DBR.AuraEngineKind() == nil then
+        return
+    end
+    local icon, ids = upkeep.food.icon, {}
+    local name = C_Spell.GetSpellName(WELL_FED)
+    for _, id in ipairs(WELL_FED_IDS) do
+        local listed = C_Spell.GetSpellName(id)
+        if listed ~= nil and not DBR.IsSecret(listed) and listed == name then
+            ids[id] = true
+        end
+    end
+    for _, id in ipairs(FOOD_BUFF_IDS) do
+        ids[id] = true
+    end
+    for id in pairs(DBR.db.foodIDs) do
+        ids[id] = true
+    end
+    local layer = CreateFrame("Frame", nil, icon)
+    layer:SetAllPoints(icon)
+    layer:SetFrameLevel(icon:GetFrameLevel() + SLOT_LEVELS_ABOVE)
+    layer:EnableMouse(false)
+    layer:SetAlpha(0)
+    local container = DBR.CreateAuraContainer(layer)
+    container:SetPoint("CENTER", icon, "CENTER")
+    container:SetSize(1, 1)
+    container:AddAuraSlot("food", "HELPFUL", {
+        candidateFilters = {includeSpellIDs = ids},
+        initializeFrame = function(button)
+            button:EnableMouse(false)
+            button:SetAllPoints(icon)
+            local texture = button:CreateTexture(nil, "ARTWORK")
+            texture:SetAllPoints()
+            texture:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            button:SetIcon(texture)
+        end,
+    })
+    container:SetUnit("player")
+    container:UpdateAllAuras()
+    upkeep.layer = layer
+end
+
+-- In combat, a boss fight, or a battleground the last read stands, until its
+-- end or your death (a food buff does not survive it).
+local function ReadFood()
+    if InCombatLockdown() or DBR.AuraRestriction() then
+        return
+    end
+    local food = upkeep.food
+    local aura = FoodAura()
+    if DBR.IsSecret(aura) then
+        return
+    end
+    food.known, food.up, food.expires, food.duration = true, aura ~= nil, nil, nil
+    if aura then
+        local expires, duration = Plain(aura.expirationTime), Plain(aura.duration)
+        if expires and expires > 0 then
+            food.expires, food.duration = expires, duration or 0
+        end
+        local id = Plain(aura.spellId)
+        if id and not DBR.db.foodIDs[id] then
+            DBR.db.foodIDs[id] = true
+            CreateFoodSlot()
+        end
+    end
+end
+
+-- A hand's oil or stone: whether one is on and its seconds left; nil
+-- when the client does not say. Forever lists an imbue (a poison, a Shaman's
+-- or a Warlock's) apart from it, and a permanent enchant too; Classic Era
+-- holds one of any kind. Neither is documented as hidden in combat.
+local function HandEnchant(slot)
+    local kinds = type(Enum) == "table" and Enum.ItemEnchantType
+    local slots = type(Enum) == "table" and Enum.WeaponSlot
+    if type(C_Item) == "table" and type(C_Item.GetWeaponEnchantInfo) == "function" and kinds and slots then
+        local list = C_Item.GetWeaponEnchantInfo(slot == OFF_HAND and slots.OffHand or slots.MainHand)
+        if DBR.IsSecret(list) or type(list) ~= "table" then
+            return nil
+        end
+        for _, enchant in ipairs(list) do
+            if DBR.IsSecret(enchant) or DBR.IsSecret(enchant.hasEnchant) or DBR.IsSecret(enchant.enchantType) then
+                return nil
+            end
+            if enchant.hasEnchant and enchant.enchantType == kinds.Temporary then
+                return true, Plain(enchant.timeLeft)
+            end
+        end
+        return false
+    end
+    if type(GetWeaponEnchantInfo) ~= "function" then
+        return nil
+    end
+    -- Four values a hand, or three on older clients.
+    local count = select("#", GetWeaponEnchantInfo())
+    local first = slot == OFF_HAND and (count % 4 == 0 and 5 or 4) or 1
+    if count <= first then
+        return nil
+    end
+    local has, left = select(first, GetWeaponEnchantInfo())
+    if DBR.IsSecret(has) then
+        return nil
+    end
+    return has == true or has == 1, Plain(left)
+end
+
+local function ReadHand(entry, slot)
+    local on, left = HandEnchant(slot)
+    if on == nil then
+        return
+    end
+    entry.known, entry.up, entry.expires, entry.duration = true, on, nil, OIL_LASTS
+    if on and left and left > 0 then
+        entry.expires = GetTime() + left / 1000
+    end
+end
+
+local function Carried(item)
+    return Plain(C_Item.GetItemCount(item)) or 0
+end
+
+-- Whether you know its recipe and carry what it takes.
+local function CanMake(stone)
+    if not stone.recipe or not DBR.KnowsTalent(stone.recipe) then
+        return false
+    end
+    for _, mat in ipairs(stone.mats) do
+        if Carried(mat[1]) < mat[2] then
+            return false
+        end
+    end
+    local interface = type(GetBuildInfo) == "function" and select(4, GetBuildInfo()) or 0
+    return not stone.cloth or interface >= FOREVER_INTERFACE or Carried(stone.cloth) > 0
+end
+
+-- The best stone for the weapon in a hand, carried before made: its item, and
+-- whether you would have to make it.
+local function StoneFor(slot)
+    local classID, subClassID = ItemInfo(InventoryItemID(slot))
+    if classID ~= WEAPON_CLASS or type(C_Item) ~= "table" or type(C_Item.GetItemCount) ~= "function" then
+        return nil
+    end
+    local level = type(UnitLevel) == "function" and Plain(UnitLevel("player")) or nil
+    local make
+    for index = #STONES, 1, -1 do
+        local stone, fits = STONES[index], false
+        for _, set in ipairs(stone.fits) do
+            fits = fits or set[subClassID] == true
+        end
+        if fits and (not level or level >= stone.level) then
+            if Carried(stone.item) > 0 then
+                return stone.item, false
+            end
+            make = make or CanMake(stone) and stone.item or nil
+        end
+    end
+    return make, make ~= nil
+end
+
+-- The best oil in your bags that you can use.
+local function CarriedOil()
+    if type(C_Item) ~= "table" or type(C_Item.GetItemCount) ~= "function" then
+        return nil
+    end
+    local level = type(UnitLevel) == "function" and Plain(UnitLevel("player")) or nil
+    for index = #OILS, 1, -1 do
+        local oil = OILS[index]
+        if (not level or level >= oil.level) and (Plain(C_Item.GetItemCount(oil.item)) or 0) > 0 then
+            return oil.item
+        end
+    end
+end
+
+local function HasMainHandWeapon()
+    local classID, subClassID = ItemInfo(InventoryItemID(MAIN_HAND))
+    return classID == WEAPON_CLASS and subClassID ~= FISHING_POLE
+end
+
+-- Dead or on a flight path you cannot act on it.
+local function Away()
+    local dead = UnitIsDeadOrGhost("player")
+    local taxi = type(UnitOnTaxi) == "function" and UnitOnTaxi("player")
+    return not DBR.IsSecret(dead) and dead == true or not DBR.IsSecret(taxi) and taxi == true
+end
+
+local function ShowUpkeep(entry, state, texture)
+    local icon = entry.icon
+    entry.state = state
+    icon.texture:SetTexture(texture)
+    if ammo.hover then
+        icon:SetMouseClickEnabled(not DBR.db.locked)
+    end
+    local shown = (state == "missing" or state == "soon") and not Away()
+    ShowCount(icon, shown and (state == "soon" and "low" or "missing") or "ok", nil)
+    icon.count:SetText("")
+    return shown or not DBR.db.locked
+end
+
+local function RefreshFood()
+    local saved, food = DBR.db.consumables, upkeep.food
+    if not (saved.enabled and saved.wellFed) then
+        food.state = nil
+        return false
+    end
+    ReadFood()
+    local state = UpkeepState(food)
+    if upkeep.layer then
+        -- Never over a food that is running out, nor over the unlocked sample.
+        upkeep.layer:SetAlpha(state == "missing" and DBR.db.locked and 1 or 0)
+    end
+    return ShowUpkeep(food, state, C_Spell.GetSpellTexture(WELL_FED))
+end
+
+local function RefreshOil()
+    local saved, oil = DBR.db.consumables, upkeep.oil
+    if not (saved.enabled and saved.weaponOil and DBR.OilApplies()) then
+        oil.state = nil
+        return false
+    end
+    oil.item = CarriedOil()
+    ReadHand(oil, MAIN_HAND)
+    local state = oil.item and HasMainHandWeapon() and UpkeepState(oil) or nil
+    local _, _, texture = ItemInfo(oil.item or OILS[1].item)
+    return ShowUpkeep(oil, state, texture)
+end
+
+-- One icon for both hands: missing on either wins, then running out. While the
+-- oil's icon asks for the main hand, the stone's leaves it alone (a weapon
+-- holds one of the two).
+local function RefreshStone()
+    local saved, stone = DBR.db.consumables, upkeep.stone
+    local on = saved.enabled and saved.weaponStone and DBR.StoneApplies()
+    local oiling = upkeep.oil.state == "missing" or upkeep.oil.state == "soon"
+    stone.state, stone.item, stone.make = nil, nil, nil
+    for _, hand in ipairs(upkeep.hands) do
+        hand.state = nil
+        if on and not (oiling and hand.slot == MAIN_HAND) then
+            local item, make = StoneFor(hand.slot)
+            if item then
+                ReadHand(hand, hand.slot)
+                hand.state = UpkeepState(hand)
+                if hand.state == "missing" and stone.state ~= "missing"
+                        or hand.state == "soon" and stone.state ~= "missing" and stone.state ~= "soon"
+                        or not stone.state then
+                    stone.state, stone.item, stone.make = hand.state, item, make
+                end
+            end
+        end
+    end
+    if not on then
+        return false
+    end
+    stone.icon.missingText = stone.make and "Your weapon has no stone on it, and you can make one."
+        or "Your weapon has no stone on it, and you carry some."
+    local _, _, texture = ItemInfo(stone.item or STONES[2].item)
+    return ShowUpkeep(stone, stone.state, texture)
+end
+
+-- One timer for the next change: a warning's start, or an end.
+local function ScheduleUpkeep()
+    upkeep.token = upkeep.token + 1
+    local token, now, due = upkeep.token, GetTime(), nil
+    for _, entry in ipairs({upkeep.food, upkeep.oil, upkeep.hands[1], upkeep.hands[2]}) do
+        if entry.state and entry.up and entry.expires then
+            for _, at in ipairs({entry.expires - entry.duration * DBR.db.leadPercent / 100, entry.expires}) do
+                if at > now and (not due or at < due) then
+                    due = at
+                end
+            end
+        end
+    end
+    if due then
+        C_Timer.After(due - now + END_SLACK, function()
+            if token == upkeep.token then
+                DBR.RefreshConsumables()
+            end
+        end)
+    end
+end
+
 -- The shown icons side by side from the bar's left edge; the bar as wide as
 -- they are (the toolkit's SetContentSize keeps its left edge), hidden with none.
 local function Layout(shown)
@@ -363,12 +812,23 @@ function DBR.RefreshConsumables()
     if ammo.icon and RefreshAmmo() then
         shown[#shown + 1] = ammo.icon
     end
+    local free = #ammo.reagents > 0 and DBR.ReagentsFree()
     for _, entry in ipairs(ammo.reagents) do
-        if RefreshReagent(entry) then
+        if RefreshReagent(entry, free) then
             shown[#shown + 1] = entry.icon
         end
     end
+    if RefreshFood() then
+        shown[#shown + 1] = upkeep.food.icon
+    end
+    if RefreshOil() then
+        shown[#shown + 1] = upkeep.oil.icon
+    end
+    if RefreshStone() then
+        shown[#shown + 1] = upkeep.stone.icon
+    end
     Layout(shown)
+    ScheduleUpkeep()
 end
 
 local function ItemName(rank)
@@ -407,6 +867,18 @@ local function ShowTooltip(icon)
         if ammo.hint then
             GameTooltip:AddLine(ammo.hint, 1, 1, 1, true)
         end
+    end
+    GameTooltip:Show()
+end
+
+local function ShowUpkeepTooltip(icon)
+    local entry = icon.entry
+    GameTooltip:SetOwner(icon, "ANCHOR_TOP")
+    GameTooltip:SetText(icon.label, GOLD[1], GOLD[2], GOLD[3])
+    if not DBR.db.locked then
+        GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
+    elseif entry.state then
+        GameTooltip:AddLine(entry.state == "soon" and "Running out." or icon.missingText, 1, 1, 1, true)
     end
     GameTooltip:Show()
 end
@@ -460,12 +932,56 @@ events:SetScript("OnEvent", function()
     DBR.RefreshConsumables()
 end)
 
-function DBR.InitializeConsumables(class)
-    local list = class and DBR.CONSUMABLES[class]
-    ammo.list = list
-    if not list then
+-- The food's and the oil's own events, a burst of them as one refresh.
+local upkeepEvents = CreateFrame("Frame")
+upkeepEvents:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_DEAD" then
+        local food = upkeep.food
+        food.known, food.up, food.expires = true, false, nil
+    end
+    if event == "UNIT_AURA" and (not DBR.db.consumables.wellFed or InCombatLockdown()) then
         return
     end
+    if not upkeep.scheduled then
+        upkeep.scheduled = true
+        C_Timer.After(UPKEEP_DELAY, function()
+            upkeep.scheduled = nil
+            DBR.RefreshConsumables()
+        end)
+    end
+end)
+
+local function StartUpkeep()
+    for _, event in ipairs({"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST",
+        "PLAYER_CONTROL_GAINED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP"}) do
+        upkeepEvents:RegisterEvent(event)
+    end
+    if type(C_RestrictedActions) == "table" then
+        upkeepEvents:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    end
+    if type(C_EventUtils) == "table" and type(C_EventUtils.IsEventValid) == "function"
+            and C_EventUtils.IsEventValid("WEAPON_ENCHANT_CHANGED") then
+        upkeepEvents:RegisterEvent("WEAPON_ENCHANT_CHANGED")
+    end
+    upkeepEvents:RegisterUnitEvent("UNIT_AURA", "player")
+end
+
+-- A Legacy talent bought or removed. Also for a class with no Consumables
+-- bar: its group buffs (a Priest's candles) follow it too.
+local talents = CreateFrame("Frame")
+talents:SetScript("OnEvent", function()
+    DBR.RefreshConsumables()
+    DBR.RefreshReminders()
+end)
+
+function DBR.InitializeConsumables(class)
+    if type(C_EventUtils) == "table" and type(C_EventUtils.IsEventValid) == "function"
+            and C_EventUtils.IsEventValid("TRAIT_CONFIG_UPDATED") then
+        talents:RegisterEvent("TRAIT_CONFIG_UPDATED")
+    end
+    -- Food is for every class, so every class has the bar.
+    local list = class and DBR.CONSUMABLES[class] or {}
+    ammo.list = list
     local frame = CreateFrame("Frame", "DyresBuffRemindersConsumables", UIParent)
     ammo.frame = frame
     if list.ammo then
@@ -479,6 +995,21 @@ function DBR.InitializeConsumables(class)
         ammo.reagents[#ammo.reagents + 1] = entry
         ammo.icons[#ammo.icons + 1] = icon
     end
+    -- Last, so the icons before them keep their places.
+    for _, made in ipairs({
+        {upkeep.food, "DyresBuffRemindersWellFed", "Well Fed", "You have no food buff."},
+        {upkeep.oil, "DyresBuffRemindersWeaponOil", "Weapon oil", "Your weapon has no oil, and you carry some."},
+        {upkeep.stone, "DyresBuffRemindersWeaponStone", "Weapon stone", ""},
+    }) do
+        local icon = CreateIcon(frame, made[2], ShowUpkeepTooltip)
+        icon.entry, icon.label, icon.missingText = made[1], made[3], made[4]
+        -- Inside the icon, so the game's food buff covers it whole.
+        icon.glow:ClearAllPoints()
+        icon.glow:SetAllPoints(icon)
+        made[1].icon = icon
+        ammo.icons[#ammo.icons + 1] = icon
+    end
+    CreateFoodSlot()
     DBR.toolkit.CreateWidget({
         addon = addonName, key = "consumables", title = "Consumables", frame = frame,
         store = DBR.db.consumables, width = ICON_SIZE, height = ICON_SIZE, point = DEFAULT_POINT,
@@ -496,6 +1027,7 @@ function DBR.InitializeConsumables(class)
         events:RegisterEvent(event)
     end
     events:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player")
+    StartUpkeep()
     DBR.RefreshConsumables()
 end
 
@@ -571,9 +1103,32 @@ end
 
 -- /dbr debug: what Dyre needs to confirm ammo on Forever in one line.
 function DBR.ReportConsumablesDebug()
-    if not ammo.list then
-        DBR.Report("debug consumables none for this class")
+    DBR.Report("debug reagentsFree=" .. tostring(DBR.ReagentsFree()) .. " talent="
+        .. tostring(DBR.KnowsTalent(REAGENT_ECONOMY)))
+    if not ammo.frame then
         return
+    end
+    local saved, food, oil = DBR.db.consumables, upkeep.food, upkeep.oil
+    local ids = {}
+    for id in pairs(DBR.db.foodIDs) do
+        ids[#ids + 1] = id
+    end
+    table.sort(ids)
+    local on, left = HandEnchant(MAIN_HAND)
+    local carried = CarriedOil()
+    DBR.Report(string.format("debug wellFed on=%s known=%s up=%s left=%s state=%s slot=%s seenIDs=%s",
+        tostring(saved.wellFed), tostring(food.known), tostring(food.up),
+        food.expires and tostring(math.floor(food.expires - GetTime())) or "none", tostring(food.state),
+        tostring(upkeep.layer ~= nil), #ids > 0 and table.concat(ids, ",") or "none"))
+    DBR.Report(string.format("debug weaponOil on=%s applies=%s carried=%s weapon=%s enchanted=%s msLeft=%s state=%s",
+        tostring(saved.weaponOil), tostring(DBR.OilApplies()), tostring(carried),
+        tostring(HasMainHandWeapon()), tostring(on), tostring(left), tostring(oil.state)))
+    for _, hand in ipairs(upkeep.hands) do
+        local item, make = StoneFor(hand.slot)
+        local stoned, rest = HandEnchant(hand.slot)
+        DBR.Report(string.format("debug weaponStone slot=%d on=%s applies=%s stone=%s make=%s enchanted=%s msLeft=%s state=%s",
+            hand.slot, tostring(saved.weaponStone), tostring(DBR.StoneApplies()), tostring(item), tostring(make),
+            tostring(stoned), tostring(rest), tostring(hand.state)))
     end
     for _, entry in ipairs(ammo.reagents) do
         ReportReagent(entry)

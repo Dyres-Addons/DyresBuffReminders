@@ -21,7 +21,7 @@ from pathlib import Path
 
 ADDON = "DyresBuffReminders"
 RUNTIME_FILES = ("Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua", "AuraEngine.lua", "Seals.lua", "Consumables.lua",
-                 "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua",
+                 "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "Soulstone.lua",
                  "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua", "Procs.lua", "StackCounters.lua", "Probe.lua",
                  "Options.lua")
 TEXT_FILES = (ADDON + ".toc",) + RUNTIME_FILES + ("LICENSE",)

@@ -1123,7 +1123,7 @@ end
 
 local function Changed(otherPower)
     local saved = DBR.db.combo
-    if not saved.enabled or not DBR.db.enabled or not Counts() then
+    if not saved.enabled or not Counts() then
         combo.last = nil
         return
     end

@@ -90,6 +90,7 @@ Notes per family:
 | Aspect reminder (Hunter) | Upkeep | The combat-aspect check inside it is an Alert cue (sound at combat start) |
 | Aspect bar (Hunter) | Upkeep | Clickable; gold border on the aspect that is up |
 | Seal timer (Paladin) | Upkeep | Clickable; timer bar from your own cast |
+| Well Fed (`wellFed`), weapon oil (`weaponOil`), weapon stone (`weaponStone`) | Upkeep | Icons in the Consumables bar, only while missing or running out; not clickable (Dyre: oil is a consumable) |
 | Ammo and reagents | Counter | A count on an icon; red when low; not clickable |
 | Cooldown chimes | Ready | Timed from your own cast |
 | Procs (1.13.0): Missile Barrage, Fingers of Frost, Heating Up (2026-12-16), Nightfall, Decimation, Clearcastings, Nature's Grace, Flurry | Proc | Arcs and sound through the toolkit's proc engine 2; Proc Chimes (sound only) with an older toolkit |
@@ -98,6 +99,7 @@ Notes per family:
 | Drain Life flash (Warlock) | Counter | While channeling Drain Life with health at or above a set percent (and mana at or below one); step curves into nested alphas, never reading the secret health or mana |
 | Righteous Fury when not the tank (`furyOff`) | Alert | Message and sound |
 | Pet taunt on (`hunterPetTaunt`, `warlockPetTaunt`) | Alert | Yields to Dyre's Toolkit 2.9.0's warning when present |
+| Soulstone ending (`soulstoneEnding`) | Alert | Message and sound, timed from your own cast |
 | Cast chimes (forms, Dash, Cheetah, Sprint, Charge, shouts) | Feedback | Sound with Text to Speech |
 | Reactive-ability probe | none | Debug only, not a cue |
 

@@ -22,7 +22,7 @@
 
 ```sh
 .tools/luarocks-3.13.0-win32/win32/lua5.1/bin/lua5.1.exe tests/run.lua
-.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua LowWarnings.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
+.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua LowWarnings.lua Soulstone.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
 # The proc cue tests (1.13.0) need ../DyresToolkit with proc engine 2; with
 # the copy in tests/toolkit they say "skipped" and pass.
 .tools/python-3.13.7/python.exe -m unittest discover -s tests -p 'test_*.py'
@@ -235,6 +235,30 @@ not show means a wrong talent ID: report it with `/dbr debug`.
 - [ ] Low mana, Classic Era: the same, and the sound row has a list; the chosen
       sound plays, only at or below the level.
 - [ ] Low mana and low health: a new character has both off.
+- [ ] Soulstone warning, Warlock: put a stone on a group member. `/dbr debug`:
+      "debug soulstone ... up=true left=1799 seen=true" (seen=false means the
+      buff was not found by name). `/reload` keeps it. At 1 minute left, in
+      a fight: "Soulstone ending / 1 minute left on <name>." and a sound, once.
+      On yourself: "on you". A stone used before then: no warning.
+- [ ] Weapon oil, a Mage with a wizard oil in the bags: no oil on the weapon,
+      a red Weapon oil icon in the Consumables bar; apply it: gone, also in combat.
+      `/dbr debug`: "debug weaponOil ... enchanted=true msLeft=1800000" (about 1800
+      means the client counts seconds). Bank the oil: no icon.
+- [ ] Weapon stone, a melee class: carry a sharpening stone with a sword and none
+      applied: red icon; apply it: gone. With a mace, only a weightstone counts.
+      Two weapons: the icon stays until both hands have one.
+- [ ] Weapon stone, a Blacksmith with a recipe, its materials, and no stone: red
+      icon, "you can make one"; `/dbr debug` says `make=true`.
+- [ ] Well Fed, turned on: a red icon; eat a buff food: gone, and `/dbr debug`
+      lists its ID in seenIDs. In a battleground, die: the icon is back after the
+      resurrection; eat the same food: the game's food picture covers it.
+      No "action blocked" message in the fight.
+- [ ] Reagent Economy (Legacy talent), a Mage with Arcane Brilliance and no
+      Arcane Powder: no Consumables bar, its rows greyed; `/dbr debug` says
+      "debug reagentsFree=true talent=..." (talent=false means the spell does not
+      count as known and the Legacy tree was read). Three missing Arcane Intellect:
+      a click casts Arcane Brilliance. After a death the game itself can ask
+      for the reagent again until you log out (Blizzard forum reports).
 - [ ] Low health warning, Forever, any class, turned on: drop to 30% or less:
       "Low health" pulses red; heal above it: it goes. Start a fight that low:
       the voice says "Low health" once, with no error. Health dropping in a
@@ -253,6 +277,9 @@ not show means a wrong talent ID: report it with `/dbr debug`.
       a friendly target out of combat: hidden; in combat: shown. Check
       whether the count is secret on Forever (`/dbr debug`, "debug combo").
 - [ ] Stack counters, Druid: shows only in Cat Form.
+- [ ] Stack counters with Reminders off, then `/reload`: the Arcane Blast
+      counter still fills and plays its notes, and shows with `/dbr unlock`.
+      The same for a Rogue's combo point counter and chimes.
 - [ ] Arc ring (Toolkit 2.30.0; restart the game fully, new textures):
       `/dbr unlock` shows one Arcs box, not one for the proc arcs and one for
       the counter. A proc arc and an arc counter each draw in their own
@@ -464,8 +491,8 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       MTF or WTF settings, the first login says "Copied your buff reminder
       settings from Mage Tools Forever." (or Warlock Tools Forever); the
       switches and the last armor match; a second login says nothing.
-- [ ] A Priest, Paladin, or other class with no consumables: no Consumables
-      section or size rows, and nothing shows when unlocked.
+- [ ] A Priest or Paladin: the Consumables section has Well Fed, Weapon oil, Weapon stone,
+      and the size rows; unlocked, the Weapon oil sample shows.
 - [ ] Ammo, on a Hunter (and a Warrior with a gun if you have one): with a
       bow and arrows equipped, the Consumables bar shows the arrows' icon and
       count, also in combat as you shoot. Set Warn at above your count: the

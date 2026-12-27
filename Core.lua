@@ -117,6 +117,9 @@ local REQUIRED_NAMESPACE = {
     "RefreshLowMana", "PreviewLowMana", "LowManaWidget", "ReportLowManaDebug",
     "LowHealthCurve", "PlainLowHealthAlpha", "SanitizeLowHealth", "LowHealthReadable", "InitializeLowHealth",
     "RefreshLowHealth", "PreviewLowHealth", "LowHealthWidget", "ReportLowHealthDebug",
+    "SanitizeSoulstone", "SanitizeSoulstoneUp", "InitializeSoulstone", "PreviewSoulstone", "SoulstoneSample",
+    "ReportSoulstoneDebug", "ShowWarning", "KnowsTalent", "ReagentsFree",
+    "SanitizeFoodIDs", "OilApplies", "StoneApplies",
     "ClassChimes", "SoundLibrary", "ReportMissingSounds", "SanitizeChimes", "ImportChimes", "ReportOtherChimes",
     "InitializeChimes", "PreviewChime", "ReportChimesDebug",
     "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc", "ShowProc",
@@ -271,6 +274,13 @@ function DBR.SanitizeDB(db)
         db.lowMana = DBR.SanitizeLowMana(db.lowMana, SanitizePosition)
         db.lowHealth = DBR.SanitizeLowHealth(db.lowHealth, SanitizePosition)
     end
+    if DBR.SanitizeFoodIDs then
+        db.foodIDs = DBR.SanitizeFoodIDs(db.foodIDs)
+    end
+    if DBR.SanitizeSoulstone and DBR.SanitizeChimeSound then
+        db.soulstone = DBR.SanitizeSoulstone(db.soulstone)
+        db.soulstoneUp = DBR.SanitizeSoulstoneUp(db.soulstoneUp)
+    end
     if DBR.SanitizeStackCounters and DBR.SanitizeChimeSound then
         DBR.SanitizeStackCounters(db, SanitizePosition)
     end
@@ -303,7 +313,8 @@ end
 -- seed the icons), procIDs (the proc cues' buff IDs read in client, 1.13.0),
 -- wintersChill (the removed chime's settings, kept as saved for Dyre's Debuff
 -- Tracker to import; 1.13.3).
-local PROFILE_CHARACTER_KEYS = {"locked", "probe", "last", "bars", "procIDs", "wintersChill"}
+local PROFILE_CHARACTER_KEYS = {"locked", "probe", "last", "bars", "procIDs", "wintersChill", "soulstoneUp",
+    "foodIDs"}
 -- Read in client on this character, nested in settings tables (characterKeys
 -- are top-level only): the cooldown lengths (chimes.learned) and the real
 -- buff IDs (procs.learned). A copy, import, or the Defaults keeps this
@@ -588,6 +599,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.InitializeDrainLife(class)
     DBR.InitializeLowMana()
     DBR.InitializeLowHealth()
+    DBR.InitializeSoulstone(class)
     if #DBR.ClassReminders() == 0 then
         DBR.Report("There are no buff reminders for your class yet.")
     end

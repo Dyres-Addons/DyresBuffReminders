@@ -234,6 +234,15 @@ when your health drops during one. On Forever the sound is the game's voice; on
 Classic Era you can pick any sound. It is off until you turn it on under **Low
 health warning** in `/dbr`, which has the same rows as the low mana warning.
 
+## Soulstone warning (Warlocks)
+
+When the Soulstone you put on someone has 1 minute left, "Soulstone ending"
+shows on screen with their name, and a sound plays, also in combat. DBR times it
+from your own cast and keeps the time through a `/reload`. If it sees that the
+stone was used, it stays quiet; in a fight it can't always see that. Turn it off,
+or pick another sound, at **Warn: Soulstone ending** under **Reminders** in
+`/dbr`. The sound needs Dyre's Sounds.
+
 ## Stack counters (Mages, Rogues, and Druids)
 
 A row of cells that fills as your stacks build, hard to miss in a fight. Pick a
@@ -299,9 +308,29 @@ Berries or Wild Thornroot count the same way once you know it (**Warn at** 5
 at first). **Rebirth reagent** under **Consumables** turns it off; a new
 rank or spell shows its setting after a `/reload`.
 
-Classes with nothing to count (for now Priests, Paladins, and Shamans), and
-characters who do not know a reagent spell yet, have no Consumables
-settings.
+With the **Reagent Economy** Legacy talent your spells need no vendor reagents,
+so their icons hide and their settings are greyed. Ammo still counts.
+
+## Food, weapon oil, and stones
+
+Three reminders in the same **Consumables** bar. Each shows a red icon only while
+something is missing or about to run out (the last 10% at first, **Remind before a
+buff runs out**). They are for looking at: a click does nothing.
+
+- **Well Fed**, every class, off at first: you have no food buff. In a
+  battleground AddOns cannot read your buffs, so DBR shows it after you die, and
+  the game covers the icon once you eat. For a food DBR has not seen on
+  you before, the icon can stay red until the match ends.
+- **Weapon oil**, on at first, greyed for Warriors and Rogues: your main hand has
+  no oil or stone on it, and you carry a wizard or mana oil you can use. With none
+  in your bags it stays quiet.
+- **Weapon stone**, on at first, greyed for Mages, Priests, and Warlocks: a weapon
+  in either hand has no stone or oil on it, and you carry a stone that fits it,
+  or know the Blacksmithing recipe and carry its materials. Sharpening stones fit
+  axes, swords, daggers, and polearms; weightstones fit maces, staves, and fist
+  weapons. If you also carry an oil, only the oil icon asks for your main hand.
+
+They all hide while you are dead or on a flight path.
 
 ## Moving the icons
 

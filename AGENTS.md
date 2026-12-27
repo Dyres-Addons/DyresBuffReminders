@@ -939,6 +939,13 @@ spells that make a warning apply. Ask the author before changing
   ("bassoon" or "sax", default "bassoon"; the aura sound's `soundKey` is
   dropped on load). Repaired with the Toolkit's `SanitizeStackCounter` when there.
   In the profile. One key per feature: a character is one class.
+- Each counter, and the combo point chimes, follows its own switch only, not
+  Reminders' Enable (`db.enabled`), as the low mana warning and the Drain Life
+  flash. Until 1.26.0 they also checked `db.enabled`: with Reminders off, the
+  notes stopped at once, the bar or arc and its preview at the next refresh or
+  /reload, and Reminders on again did not bring them back, while the counter's
+  switch still looked on (a CurseForge report, 2026-12-24, that fits this; not
+  confirmed by the player).
 - Arcane Blast (Forever only; spell 1239696, Forever's own; Classic Era has no
   such spell, so no rows, `DBR.StackCounterApplies`). Facts from Dyre's Stack
   Probe (vmem #39293): the stacks are the harmful aura 400573 on the player, up
@@ -985,7 +992,7 @@ spells that make a warning apply. Ask the author before changing
 - The arc ring (Toolkit 2.30.0, ArcRing.lua; Dyre, 2026-12-17, vmem #39312):
   an arc theme draws in the ring's counter lane, with the ring's one place and
   size, and the counter's own widget hides. DBR calls `counter.SetEnabled(on)`
-  (DBR's Enable and the counter's) when it makes a counter and at each
+  (the counter's own switch) when it makes a counter and at each
   refresh (settings and profile copy only, never a fight's events): off hides
   it and frees its lane. Its own widget shows only for an enabled bar. Side
   takes the Toolkit's list (Left, Right, Both). Size rows (`AddCounterSizes`,
@@ -1003,13 +1010,32 @@ spells that make a warning apply. Ask the author before changing
   the arc, the arc ring, and the curve feed for secret combo points (the
   Toolkit's).
 
+### The Soulstone warning (built, unreleased; Dyre, 2026-12-25)
+
+- edwin_isme619 on CurseForge asked for a notice 1 minute before a Soulstone
+  on a group member ends; Dyre: "yes, coordinate with WTF also". In DBR because
+  it has the message box and the sounds; Warlock Tools Forever keeps its chat
+  line when the stone has ended. Soulstone.lua; Warlocks only.
+- Timed from your own cast of 20707 (by name): `UNIT_SPELLCAST_SENT` gives the
+  target, `UNIT_SPELLCAST_SUCCEEDED` confirms it; 30 minutes, or the buff's real
+  end when it can be read 1 s later. `db.soulstoneUp` = {name, ends (wall clock,
+  `time()`), seen, warned}, a profile character key. A read that finds the buff
+  gone silences the warning only when an earlier read had `seen` it. A secret
+  target: no name in the message. One tokened `C_Timer`.
+- The switch is a class warning (`soulstoneEnding`, `db.warnings`), so it sits
+  in the `reminders` section (WTF shows it) and follows Reminders' Enable. Its
+  sound: `db.soulstone` = {sound, soundKey} ("magical", so it differs from the
+  Soulstone's ready chime a minute later). `DBR.ShowWarning` shows it.
+- The stone's cooldown is as long as the buff, so this is a heads-up to get
+  ready, not a time to recast.
+
 ### Consumables: ammo (built, 1.1.0; author-approved, Part B's first item)
 
 - By class since 1.2.0 (author: "only classes that could equip a ranged
   weapon that requires ammo should see that"): `DBR.CONSUMABLES[class]`,
   data that picks the list as Buffs.lua does, `ammo = true` for Hunter,
-  Warrior, and Rogue. A class with no entry gets no Consumables bar, no
-  unlocked sample, and no Consumables or size rows.
+  Warrior, and Rogue. A class with no entry counts nothing; since food and oil
+  (below) every class has the Consumables bar and section.
 - With a Bow, Crossbow, or Gun in the ranged slot:
   `C_Item.GetItemInfoInstant` on `GetInventoryItemID("player",
   INVSLOT_RANGED)`, classID 2 and subclass Bows 2, Guns 3, Crossbow 18
@@ -1044,7 +1070,7 @@ spells that make a warning apply. Ask the author before changing
   at 0; else a gold border. Updates on
   `BAG_UPDATE_DELAYED`, `UNIT_INVENTORY_CHANGED` (player), and
   `PLAYER_EQUIPMENT_CHANGED`, also in combat (no secure parts).
-- Settings: a "Consumables" section, for a class with an entry: Enable
+- Settings: a "Consumables" section, for every class: Enable
   (`DBR_CONSUMABLES_ENABLED`), Ammo (`DBR_CONSUMABLE_AMMO`), Warn at
   (`DBR_AMMO_WARN`) for an ammo class, then each reagent; not tied to the
   Reminders switch.
@@ -1057,7 +1083,7 @@ spells that make a warning apply. Ask the author before changing
   Keep portal runes in MTF. Infernal Stones and Demonic Figurine add"):
   Arcane Brilliance 23028 Arcane Powder 17020 (0-40, default 5); Inferno
   1122 Infernal Stone 5565 and Ritual of Doom 18540 Demonic Figurine 16583
-  (0-10, default 1). The Consumables section shows only with ammo or a
+  (0-10, default 1). Before food and oil, the Consumables section showed only with ammo or a
   reagent spell known at login. Rebirth (20484, 20739, 20742, 20747, 20748: Maple 17034,
   Stranglethorn 17035, Ashwood 17036, Hornbeam 17037, Ironwood 17038 Seed;
   Warn at 0-10, default 2, author) and Gift of the Wild (21849 Wild Berries
@@ -1082,6 +1108,57 @@ spells that make a warning apply. Ask the author before changing
   every class's reagents. Settings: "<label> reagent" (`DBR_REAGENT_<KEY>`)
   and its Warn at (`DBR_REAGENT_WARN_<KEY>`, the toolkit's default mark),
   for each reagent whose spell is known when the page is built (at login).
+
+- Reagent Economy (unreleased; BilboSwaggeens on CurseForge; Dyre, 2026-12-26:
+  "for all spells that require reagents that we track"): Legacy talent 1225503,
+  tree 1189 (TalentsForeverBook Data.lua, Wowhead Forever), any class: no
+  vendor reagents, and every tracked one is a vendor's. `DBR.ReagentsFree()`:
+  `DBR.KnowsTalent`, else the tree through C_Traits (whether IsPlayerSpell counts
+  a Legacy talent is not confirmed in client). True: reagent icons hide, their
+  rows are greyed (tooltip says why), and `GroupSpell` needs no reagent carried.
+  Read again on `SPELLS_CHANGED` and `TRAIT_CONFIG_UPDATED`. Ammo is unchanged.
+  Known game bug: after a death the talent can stop until you log out; DBR
+  still counts it as free.
+
+### Consumables: food, weapon oil, and stones (built, unreleased; Dyre, 2026-12-26)
+
+- A CurseForge player asked for Well Fed and wizard oil reminders, "at least to
+  see them missing after each res" in battlegrounds. Dyre: "treat wizard-oil as
+  a consumable; only show the reminder if there is some in the user's inventory.
+  Well fed is universal, also toggle on the consumables page". So both are icons
+  in the Consumables bar, after the others, not clickable, shown only while
+  missing or inside the shared `db.leadPercent`; hidden while dead or on a taxi.
+- `db.consumables.wellFed` (default false: it would be red on every character
+  that has not eaten) and `weaponOil` (default true). Rows
+  `DBR_CONSUMABLE_WELL_FED`, `DBR_CONSUMABLE_OIL`. "Only when low" shows only for
+  a class with something to count.
+- Oil: `OILS` (item and level; Good-to-Go's Forever data, two TBC ones not
+  checked). Needs one in the bags at your level and a main-hand weapon that is no
+  fishing pole. Read with `C_Item.GetWeaponEnchantInfo(MainHand)`, a Temporary
+  enchant only (Forever keeps imbues apart), else Classic's
+  `GetWeaponEnchantInfo`. Neither has a Secret flag in the pinned docs, so it is
+  read in combat too; `timeLeft` is taken as milliseconds. Not checked in client.
+  Any stone or oil counts as on. `NO_MANA_CLASSES` greyed.
+- Stones (Dyre, 2026-12-26: sharpening stones and weightstones "should work the
+  same way - remind me if I have them (or if I can make them?) and I don't have
+  it applied to my weapon"): `weaponStone` (default true), row
+  `DBR_CONSUMABLE_STONE`, greyed for `NO_STONE_CLASSES` (Mage, Priest, Warlock).
+  `STONES`: item, level, the weapon subclasses it fits (Good-to-Go's masks), and
+  Classic's recipe and materials (Wowhead, classicdb). "Can make": the recipe
+  known (`DBR.KnowsTalent`: IsPlayerSpell and the spellbook, not checked in client
+  for a recipe) and the materials in the bags; a carried stone wins. Both hands,
+  one icon, the worse state. While the oil's icon asks for the main hand, the
+  stone's skips it. On Classic Era a poison or a Shaman's imbue counts as on; on
+  Forever they are apart, so a stone is still asked for. Oils an Enchanter could
+  make are not looked at.
+- Food: read by the client's name for 19705, else `FOOD_BUFF_IDS` by ID, out of
+  combat and restriction only. Otherwise the last read stands, until its end or
+  `PLAYER_DEAD` (taken as missing). While missing, an aura slot
+  (`CreateFoodSlot`) lets the game draw the buff over the red icon, so eating in
+  a battleground covers it. The slot needs spell IDs: the lists, plus
+  `db.foodIDs`, each ID seen on you (a profile character key). Forever's reworked
+  foods have IDs DBR does not list, so one never seen outside a match stays red.
+- One tokened `C_Timer` for the next start or end; events only.
 
 ### Cooldown chimes (built; merged from DCC)
 
@@ -1678,7 +1755,8 @@ switching; no account table.
   toolkit's account-wide lock, mirrored), `probe` (a debug switch), `last`
   (the spell each button casts, remembered from your casts, and class
   spells), `bars` (1.1.0's places, kept only until they seed the icons),
-  `procIDs`, `wintersChill` (the removed chime's settings, kept for DDT).
+  `procIDs`, `wintersChill` (the removed chime's settings, kept for DDT),
+  `soulstoneUp`, `foodIDs`.
 - Read in client, nested, so not characterKeys (the engine skips top-level
   keys only): `chimes.learned` (cooldown lengths) and `procs.learned` (real
   buff IDs). `SanitizeProfile` puts this character's own back before
@@ -1743,7 +1821,7 @@ switching; no account table.
 ## Project structure
 
 - Runtime files: DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua, Soulstone.lua,
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, StackCounters.lua, Probe.lua, Options.lua, loaded in that order. Commands
@@ -1752,7 +1830,7 @@ switching; no account table.
   conflict reporting, joining Dyre's Toolkit and its profile, the lock, and startup;
   Buffs holds the buff lists; Reminders the bars and icons; Seals the Paladin seal
   timer; Consumables the Consumables bar (ammo); AspectBar the Hunter aspect bar; DrainLife the
-  Warlock's Drain Life flash; LowMana the low mana warning; ChimeSpells the chime lists; Chimes the chimes and Dyre's Sounds;
+  Warlock's Drain Life flash; LowWarnings the low mana and low health warnings; Soulstone the Soulstone warning; ChimeSpells the chime lists; Chimes the chimes and Dyre's Sounds;
   ProcSpells the proc lists; Procs the proc sounds and the proc cues; Probe the debug-only
   reactive-ability probe; Options the settings page.
 - artwork/ holds the logo (SVG source, 1024 and 512 PNG renders) and
@@ -1864,7 +1942,7 @@ switching; no account table.
   player-facing changes; the builder puts it at the top of release-notes.md
   and fails without it.
 - Package only DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua, Soulstone.lua,
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, StackCounters.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,

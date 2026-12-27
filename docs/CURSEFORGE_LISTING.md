@@ -76,6 +76,7 @@ Over time I added the other things I wanted on every character: ammo and reagent
 - Warlocks get Demon Armor, and Demon Skin counts. When you have no demon out, a **demon bar** shows a button for each demon you know, so one click summons the one you want. It can be a row or a column.
 - Warlocks with the talents also get **Soul Link** and **Demonic Sacrifice** reminders. With a demon out, you see both: pick one and the other goes away. With Demonic Pact, the demon bar also shows after a sacrifice, and the demon you sacrificed is marked red, because summoning it again ends the effect. Thanks to hiddenlol on CurseForge for the idea.
 - Warlocks with an Imp get a **Fire Shield** reminder that works like the Druid's Thorns. In a group with a tank, it watches the tank, and a click has your Imp cast Fire Shield on them. Solo, it watches you, or skips it with **Only with a tank** on. It shows only while your Imp is out and knows Fire Shield, and your Imp always casts its highest rank.
+- Warlocks get a message and a sound when the **Soulstone** they put on someone has 1 minute left, even in a fight. You can pick another sound or turn it off. Thanks to edwin_isme619 on CurseForge for the idea.
 - Warriors get Battle Shout, which shows only when it's missing or in its last minute.
 - Wield **Headmaster's Charge**? Any class that can use a staff gets a reminder for its Intellect buff, and a click uses the staff. While it's on cooldown, the icon shows the time left.
 - Hunters and Warlocks get a message on screen while the pet's taunt is on autocast in a group where they're not the tank. With Dyre's Threat and Combat Tools installed, that AddOn gives the warning instead, so you never see it twice.
@@ -84,16 +85,19 @@ Every rank counts, and only buffs you know show up. Rogues don't have buff remin
 
 ### One click to cast
 - Your first click buffs you, and each click after that buffs the next group member in range who lacks it. The icon shows how many still need it, and the tooltip says who.
-- With three or more missing, you included, it casts the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, if you know it and carry the reagent. You can change how many.
+- With three or more missing, you included, it casts the group version, like Arcane Brilliance, Gift of the Wild, or Prayer of Fortitude, if you know it and carry the reagent. With Reagent Economy, you don't need the reagent. You can change how many.
 - Right-click always casts the group version. Turn off **Smart group buff** and left-click always casts the single-target buff. Thanks to meitran on CurseForge for the idea.
 - A Druid in a form leaves the form and casts the buff.
 - The game doesn't let AddOns read your group's buffs during a fight, so DBR checks them again when the fight ends.
 
-### Ammo and reagents
+### Ammo, reagents, food, and weapon stones
 A **Consumables bar** counts them, also in combat. When you're low, the count turns red and pulses, and you set the number for each one.
 - Hunters, Warriors, and Rogues with a bow, gun, or crossbow see their ammo. With none equipped, the bar tells you to equip the ammo in your bags.
 - Druids see Rebirth's seeds and Gift of the Wild's berries. Mages see Arcane Powder. Warlocks see Infernal Stones and Demonic Figurines. Each one is there once you know its spell.
 - Turn on **Only when low** and an icon shows only once you're down to its warning number, so a full stack of Arcane Powder doesn't sit on your screen all day. Thanks to spacedogscrym and Neoila on CurseForge for asking.
+- With the **Reagent Economy** Legacy talent, the reagent icons hide, because your spells don't need them.
+- **Weapon oil** and **Weapon stone** show a red icon when your weapon has none on it and you carry one you can use, or when it's about to run out. Blacksmiths also see the stone icon when they have the recipe and materials to make one.
+- **Well Fed** shows a red icon while you have no food buff, and it comes back after you die, even in a battleground. It's off at first. Thanks to the CurseForge player who asked for food and oil.
 
 ### Low mana and low health warnings
 Turn them on, and "Low mana" or "Low health" pulses on screen while it's at or below a percent you choose, so you can drink or heal up before the next pull. Start a fight that low, and you hear it too. Low mana works for every class with mana, low health for every class, and you can put each warning anywhere. Thanks to FreedomIsntFree on CurseForge for the idea.
