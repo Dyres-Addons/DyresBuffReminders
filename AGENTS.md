@@ -293,6 +293,19 @@ prefix `DBR:`. Listings say plainly that it is for WoW: Forever.
   the role API, and you have the Tank role or `Watched` reaches a tank. So
   solo, a group with no tank, and a tank out of reach show nothing (not the
   fall-back to you). Roles only: a raid's main tank assignment does not count.
+  Power Word: Shield (RyleyD on CurseForge; Dyre, 2026-12-27: "one icon in
+  both scenarios that casts on the tank if there is one, or me otherwise"):
+  Buffs.lua's `powerWordShield`, `tank = true`, on (Dyre: "make it on by default"), `combatWindow` (a short
+  buff: hidden while not needed), `late` (its default place after the row's
+  others, which keep theirs), `lockout` = Weakened Soul (6788, 15 s, the
+  length read out of combat wins). `ReadLockout` reads it on the watched
+  unit out of combat; `ShowLockout` counts it down with no red and brings
+  the red back at its end in combat, by alpha. In combat `LockoutCast`
+  starts it from your own cast. On you the slot covers our red while the
+  shield is up; on the tank red means "you can cast again", as their shield
+  cannot be read. No yellow by the clock in combat. Whom a cast went to:
+  `UNIT_SPELLCAST_SENT`'s target name (`WentOn`, for every `tank` reminder:
+  a click on the icon needs no target), else `CastOn`'s target rule.
   Headmaster's Charge (Dyre, 2026-12-23): Buffs.lua's one shared entry
   `headmastersCharge` with `item = {id = 13937, slot = 16}`, spell 18264
   (Wowhead's ID, not checked in client: Dyre, "go with the published wowhead
@@ -525,7 +538,7 @@ spells that make a warning apply. Ask the author before changing
   ticking; long buffs (Mark of the Wild, Thorns, Arcane Intellect, armors,
   Fortitude, and the like) were always shown. Since 2026-11-18 every buff
   shows only when needed by default (per-buff switch, below);
-  `combatWindow = true` in Buffs.lua (only Battle Shout) now only marks the
+  `combatWindow = true` in Buffs.lua (Battle Shout, Power Word: Shield) marks the
   short buff with its own lead. A buff shown only when needed has its slot
   at "Visibility when not needed" out of combat and its icon hidden (0) or
   at that alpha while up outside its lead; in combat DBR's own timer

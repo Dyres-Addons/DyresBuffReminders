@@ -92,7 +92,7 @@ your own below.
 | Warrior | **Battle Shout** (it reaches your party; watched on you). Shown only when needed (its own switch): missing, or in its last 60 seconds (its own **Remind before it runs out**, 5-120 s), out of combat and in it (in combat timed from your own casts); it needs rage, which runs out soon after a fight |
 | Hunter | In a group where you aren't the tank, a message on screen while your pet's Growl is on autocast (with Dyre's Threat and Combat Tools installed, it gives this warning instead, and DBR stays quiet). **Aspect**: a red outline only when there is a problem (no aspect up; in a fight, Cheetah or Pack up), in Normal, Speed-Running, or Disabled mode; a click recasts the last combat aspect you cast (Hawk, Monkey, Viper, Wild, or Beast), never Cheetah or Pack, else Hawk, else Monkey; **Pet**: red while you have no pet or it is dead, also in combat (not while mounted); a click calls it, or revives it when it is dead, and a right-click revives it |
 | Druid | **Mark of the Wild** (also for your group), **Thorns** (on your group's tank, else on you) |
-| Priest | **Power Word: Fortitude** (also for your group), **Inner Fire**, and as options **Divine Spirit** (group members who use mana) and **Shadow Protection** (your group) |
+| Priest | **Power Word: Fortitude** (also for your group), **Inner Fire**, **Power Word: Shield** (on your group's tank, else on you), and as options **Divine Spirit** (group members who use mana) and **Shadow Protection** (your group) |
 | Any class that can use a staff (Druid, Hunter, Mage, Priest, Shaman, Warlock, Warrior) | **Headmaster's Charge** (on you only): shown only while the staff is in your main hand; a click uses it (`/use 16`); while the staff's 10-minute cooldown runs, the icon shows it and does not glow |
 | Paladin | **Righteous Fury** (on you; solo, or as your group's tank: the Tank role, or a raid's main tank; or with **Always show Righteous Fury** switched on; blessings are left to AddOns such as PallyPower). In a group where you aren't the tank, a message on screen while it is on. And the seal timer below |
 
@@ -155,9 +155,16 @@ group switch, and your last armor) once; icon places start fresh.
   time left (the game's icon in its place shows only your own buffs); in a
   fight AddOns cannot see the tank's buffs, so it turns yellow before and
   red when it runs out by the time DBR read before the fight, and a dispel
-  on the tank shows only after it. Recasting it on the tank while you
-  target them restarts that time.
-- **Only with a tank** (Thorns and the Imp's Fire Shield, off by default):
+  on the tank shows only after it. Recasting it on the tank, by a click or
+  your own key, restarts that time.
+- **Power Word: Shield follows the tank too** (Priests, on by default): one
+  icon, on the tank or else on you, as Thorns. While Weakened Soul is up on
+  them the icon is hidden, or counts it down with no red if you turn off
+  **Show only when needed**. In a fight, on the tank, it goes by your own
+  casts: it comes back when Weakened Soul from your cast ends, whether the
+  shield is still up or not, and another Priest's shield shows only after
+  the fight.
+- **Only with a tank** (Thorns, Power Word: Shield, and the Imp's Fire Shield, off by default):
   the reminder shows only while your group has a tank, the Tank role on
   someone in reach or on you. Solo, with no tank, or with the tank dead or
   out of range, it shows nothing.

@@ -55,6 +55,10 @@ local _, DBR = ...
 -- tankOnly: shown only solo, or as your group's designated tank (the Tank
 -- role, or a raid's main tank), or with the player's "Always show" switch.
 -- knownBy: the spells that make it apply, instead of spells.
+-- lockout: a debuff the cast leaves that stops the next one (Weakened Soul),
+-- {spell, seconds}: while it is up on the watched unit the reminder counts it
+-- down and is not red. late: its default place is after the row's others,
+-- which keep theirs.
 -- petSpell: your pet casts it, not you. It applies only while a living pet
 -- of yours has it on its pet bar (any rank: one name for all of them).
 -- Demonic Sacrifice's buffs, each with the Summon spell of the demon it came
@@ -192,6 +196,14 @@ DBR.BUFFS = {
         {key = "shadowProtection", label = "Shadow Protection", on = false,
             spells = {976, 10957, 10958},
             group = {spells = {{spell = 27683, reagent = 17029}}}},
+        -- RyleyD on CurseForge; Dyre, 2026-12-27: "one icon in both scenarios
+        -- that casts on the tank if there is one, or me otherwise"; "make it
+        -- on by default, it works well and is helpful".
+        {key = "powerWordShield", label = "Power Word: Shield", on = true, others = true, tank = true,
+            spells = {17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901},
+            combatWindow = true, duration = 30, lockout = {spell = 6788, seconds = 15}, late = true,
+            tooltip = "Show an icon when your group's tank, or you with no tank, can get a new Power Word: Shield; "
+                .. "click it to cast it."},
     },
 }
 

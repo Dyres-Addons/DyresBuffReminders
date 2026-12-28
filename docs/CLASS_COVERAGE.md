@@ -50,7 +50,7 @@ the real cooldown in combat, and anything needing `COMBAT_LOG_EVENT_UNFILTERED`
 | Hunter | Aspect, combat aspect | Mongoose Bite (1.13.4) | 10 spells | Ammo | **Partial** |
 | Paladin | Righteous Fury, seal timer | none | 10 spells | none | **Partial** |
 | Warrior | Battle Shout (1.2.0) | Flurry, Overpower, Revenge (1.2.0) | 12 spells | Ammo (gun/bow) | **Partial** |
-| Priest | Fortitude, Inner Fire, Divine Spirit, Shadow Protection | none | 8 spells | none | **Partial** |
+| Priest | Fortitude, Inner Fire, Divine Spirit, Shadow Protection, Power Word: Shield (tank) | none | 8 spells | none | **Partial** |
 | Rogue | none | none | 11 spells | Ammo (gun/bow) | **Thin** |
 | Shaman | none | Clearcasting | 10 spells | none | **Thin** |
 

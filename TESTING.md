@@ -582,6 +582,12 @@ One class at a time. Reload after each copy (`/reload` loads new files).
 - [ ] Priest: Power Word: Fortitude and Inner Fire show red while missing; Divine Spirit and
       Shadow Protection show once switched on (Divine Spirit skips warriors
       and rogues); Prayer of Fortitude with Holy or Sacred Candles.
+- [ ] Priest, 1.29.0: Power Word: Shield is on. Solo: a red icon; a
+      click shields you, the icon goes, and it is back when Weakened Soul
+      ends and the shield is gone. In a party with a Tank-role member: the
+      click shields them, also with no target, and in a fight the icon goes
+      at the click and is back 15 seconds later. With "Show only when
+      needed" off, the icon counts Weakened Soul down with no red.
 - [ ] `/dbr debug` shows `unknownIDs=none` on each class.
 - [ ] Running out: "Remind before a buff runs out" shows "10%" on the
       right, no end labels, and the gold default mark under the thumb at

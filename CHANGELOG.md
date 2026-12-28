@@ -5,6 +5,13 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.29.0
+### Features
+- Priests: new **Power Word: Shield** reminder, one icon you can put anywhere. In a group with a tank, it watches the tank, and a click shields them. Solo, or with no tank in reach, it watches you. It stays quiet while **Weakened Soul** is up, then comes back when you can shield again. In a fight the game doesn't let AddOns see the tank's buffs, so there it goes by your own casts. It's on by default. If you don't want it, turn it off under **Reminders** in `/dbr`. Thanks to RyleyD on CurseForge for the idea!
+
+### Fixes
+- Druids: clicking the **Thorns** icon in a fight now restarts its time even when the tank isn't your target.
+
 ## 1.28.0
 ### Features
 - Click the **Weapon oil** or **Weapon stone** icon to put one on. It uses the best one in your bags that fits. If both your weapons need a stone, the first click does your main hand and the next one does your off hand. In a fight the icons still show, but you can't click them, because the game doesn't let AddOns change buttons in combat.

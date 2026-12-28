@@ -138,6 +138,8 @@ name("Headmaster's Charge", 18264)
 name("Power Word: Fortitude", 1243, 1244, 1245, 2791, 10937, 10938)
 name("Prayer of Fortitude", 21562, 21564)
 name("Inner Fire", 588, 7128, 602, 1006, 10951, 10952)
+name("Power Word: Shield", 17, 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901)
+name("Weakened Soul", 6788)
 name("Divine Spirit", 14752, 14818, 14819, 27841)
 name("Prayer of Spirit", 27681)
 name("Shadow Protection", 976, 10957, 10958)
@@ -1824,7 +1826,7 @@ test("every buff cast by name uses the name of the highest rank you know", funct
             end
         end
     end
-    equal(checked, 8, "Intellect, Battle Shout, Mark, Thorns, and four Priest buffs")
+    equal(checked, 9, "Intellect, Battle Shout, Mark, Thorns, and five Priest buffs")
 end)
 test("Arcane Brilliance once 3 lack it, you included, by default; the setting moves that", function()
     -- Dyre, 2026-12-18: "I'd only consider casting AB if I needed to put it on
@@ -2334,6 +2336,152 @@ end)
 
 -- Priest ------------------------------------------------------------------------------
 
+-- Power Word: Shield (RyleyD on CurseForge; Dyre, 2026-12-27): one icon, on
+-- the tank or else you, quiet while Weakened Soul is up there.
+do
+local SHIELD, NAME = 17, "Power Word: Shield"
+local function shieldFixture(needed, saved)
+    local state = fixture({class = "PRIEST", known = {[SHIELD] = true},
+        db = saved or {spells = {powerWordShield = true}, needed = {powerWordShield = needed}}})
+    state.shield = state.icon("powerWordShield")
+    function state.weaken(unit, left, length)
+        state.units[unit].debuffs = {["Weakened Soul"] = left
+            and {duration = length or 15, expirationTime = state.now + left} or nil}
+    end
+    function state.sendCast(target, guid, failed)
+        state.emit("UNIT_SPELLCAST_SENT", "player", target, guid or "shield-1", SHIELD)
+        if not failed then state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", guid or "shield-1", SHIELD) end
+    end
+    function state.fight()
+        state.combat = true
+        state.emit("PLAYER_REGEN_DISABLED")
+    end
+    return state
+end
+test("Priest: Power Word: Shield is on by default, and hidden while up as a short buff", function()
+    local state = shieldFixture(nil, {})
+    equal(state.dbr.db.spells.powerWordShield, true)
+    equal(visible(state.shield), true)
+    local off = shieldFixture(nil, {spells = {powerWordShield = false}})
+    equal(visible(off.shield), false, "a saved off stays off")
+    equal(state.dbr.db.needed.powerWordShield, true)
+    equal(state.dbr.db.combatOnly.powerWordShield, false)
+    equal(#state.row("DBR_BUFF_POWERWORDSHIELD").tooltip <= 160, true)
+    -- The icons that were there before keep their default places: -60, 0, 60.
+    for key, x in pairs({fortitude = -60, divineSpirit = 0, shadowProtection = 60, powerWordShield = 120}) do
+        local holder = state.widget(key)
+        local left, right = holder:GetCenter(), state.env.UIParent:GetCenter()
+        equal(left - right, x, key)
+    end
+end)
+test("Priest: one Power Word: Shield icon, on you solo and on the tank in a group", function()
+    local state = shieldFixture(false)
+    equal(visible(state.shield), true)
+    equal(state.shield.attributes.unit1, "player", "solo: you")
+    equal(state.shield.attributes.spell1, NAME)
+    state.party({{name = "Stabby", class = "ROGUE"}, {name = "Tanky", class = "WARRIOR", role = "TANK"}})
+    equal(state.shield.attributes.unit1, "party2", "the tank")
+    equal(table.concat(state.shield.missing, ","), "Tanky", "only the tank counts")
+    equal(state.shield.glow.alpha, 1)
+end)
+test("Priest: Weakened Soul counts down with no red, then the reminder is back", function()
+    local state = shieldFixture(false)
+    state.weaken("player", 10)
+    state.update("UNIT_AURA", "player")
+    equal(state.shield.glow.alpha, 0, "no red: you cannot cast it yet")
+    equal(state.shield.timeLeft.shown, true)
+    equal(state.shield.timeLeft.cooldown[2], 15)
+    contains(tooltip(state, state.shield), "Weakened Soul is up")
+    state.units.player.debuffs = nil
+    state.advance(11)
+    equal(state.shield.glow.alpha, 1, "over: red")
+    equal(state.shield.timeLeft.shown, false)
+    -- Only when needed: hidden while Weakened Soul is up.
+    local quiet = shieldFixture(true)
+    equal(quiet.shield.driver, "show")
+    quiet.weaken("player", 10)
+    quiet.update("UNIT_AURA", "player")
+    equal(quiet.shield.driver, "[combat] show; hide")
+    equal(quiet.shield.alpha, 0)
+    quiet.fight()
+    equal(quiet.shield.alpha, 0, "still, as a fight starts")
+    quiet.advance(10)
+    equal(quiet.shield.alpha, 1, "and back at its end, in the fight")
+    equal(quiet.shield.glow.alpha, 1)
+end)
+test("Priest: a shield click on the untargeted tank counts in a fight, by the cast's target name", function()
+    for _, needed in ipairs({false, true}) do
+        local state = shieldFixture(needed)
+        state.party({{name = "Tanky", class = "WARRIOR", role = "TANK"}})
+        state.fight()
+        equal(state.shield.glow.alpha, 1)
+        state.sendCast("Stabby")
+        equal(state.shield.glow.alpha, 1, "a shield on someone else does not count")
+        state.sendCast("Tanky", "shield-2", true)
+        state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "shield-3", SHIELD)
+        equal(state.shield.glow.alpha, 1, "nor does a failed cast's name")
+        state.sendCast("Tanky", "shield-4")
+        equal(state.shield.glow.alpha, 0)
+        equal(state.shield.timeLeft.cooldown[2], 15, "Weakened Soul's time")
+        equal(state.shield.alpha, needed and 0 or 1)
+        state.advance(14.5)
+        equal(state.shield.glow.alpha, 0)
+        state.advance(1)
+        equal(state.shield.glow.alpha, 1, "you can shield the tank again")
+        equal(state.shield.alpha, 1)
+        state.advance(14)
+        equal(state.widget("powerWordShield").warn.alpha, 0, "no yellow by the clock in a fight")
+    end
+end)
+test("Priest: a shield on you in a fight: the red that comes back stays under the game's icon", function()
+    local state = shieldFixture(false)
+    equal(state.shield.emptySlot, true)
+    state.fight()
+    state.sendCast("Me")
+    equal(state.shield.emptySlot, nil)
+    equal(state.shield.alert.size, 40, "the icon's size, which the slot covers")
+    equal(state.shield.glow.alpha, 0)
+    state.advance(15.1)
+    equal(state.shield.glow.alpha, 1)
+end)
+test("Priest: a shield before the pull: red once Weakened Soul ends in the fight; its read length is kept", function()
+    local state = shieldFixture(false)
+    state.party({{name = "Tanky", class = "WARRIOR", role = "TANK",
+        buffs = {[NAME] = {expires = state.now + 30, duration = 30}}}})
+    state.weaken("party1", 12, 12)
+    state.update("UNIT_AURA", "party1")
+    equal(state.shield.glow.alpha, 0)
+    state.fight()
+    state.advance(12)
+    equal(state.shield.glow.alpha, 1)
+    state.sendCast("Tanky")
+    equal(state.shield.timeLeft.cooldown[2], 12, "the length read before the fight")
+end)
+test("Forever's two names: a cast's name matches the tank's first and last name", function()
+    local state = shieldFixture(false)
+    local read = state.env.UnitName
+    state.env.UnitName = function(unit)
+        if unit == "party1" then return "Tanky", "Mc-Tank" end
+        return read(unit)
+    end
+    state.party({{name = "Tanky", class = "WARRIOR", role = "TANK"}})
+    state.fight()
+    state.sendCast("Tanky Other")
+    equal(state.shield.glow.alpha, 1, "another last name")
+    state.sendCast("Tanky McTank")
+    equal(state.shield.glow.alpha, 0)
+end)
+end
+test("Druid: a Thorns click on the untargeted tank restarts its time in a fight", function()
+    local state = fixture({class = "DRUID", known = {[THORNS] = true}, db = {needed = {thorns = false}}})
+    state.party({{name = "Tanky", class = "WARRIOR", role = "TANK", buffs = {Thorns = state.now + 601}}})
+    state.combat = true
+    state.emit("PLAYER_REGEN_DISABLED")
+    state.advance(100)
+    state.emit("UNIT_SPELLCAST_SENT", "player", "Tanky", "thorns-1", THORNS)
+    state.emit("UNIT_SPELLCAST_SUCCEEDED", "player", "thorns-1", THORNS)
+    equal(state.icon("thorns").timeLeft.cooldown[1], state.now)
+end)
 test("Priest: Fortitude and Inner Fire on by default; the others are options", function()
     local state = fixture({class = "PRIEST", known = {[FORTITUDE] = true, [INNER_FIRE] = true, [14752] = true,
         [976] = true}})
@@ -5207,7 +5355,7 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
         markOfTheWild = "group", thorns = "group", righteousFury = "my", fortitude = "group", innerFire = "my",
         divineSpirit = "group", shadowProtection = "group", aspect = "my", battleShout = "group", dampen = "my",
         hunterPet = "my", warlockPet = "my", demonicSacrifice = "my", soulLink = "my", fireShield = "group",
-        headmastersCharge = "my"}
+        headmastersCharge = "my", powerWordShield = "group"}
     local count, seen = 0, {}
     for _, list in pairs(state.dbr.BUFFS) do
         for _, reminder in ipairs(list) do
@@ -5218,7 +5366,7 @@ test("each reminder's bar: Group buffs for what can go on another player, My buf
             end
         end
     end
-    equal(count, 19, "every reminder is listed here")
+    equal(count, 20, "every reminder is listed here")
 end)
 test("always shown: the slot draws a buff that is up, in and out of combat; ours under it, armed", function()
     local state = fixture({known = {[INTELLECT] = true}, db = {needed = {arcaneIntellect = false}}})
@@ -5345,7 +5493,8 @@ test("the settings page lists your class's buffs, each group switch under its bu
         .. "Smart group buff|Prayer of Fortitude at|Show only when needed|Inner Fire|Show only when needed|"
         .. "Divine Spirit|Divine Spirit: also your group|Smart group buff|Prayer of Spirit at|"
         .. "Show only when needed|Shadow Protection|Shadow Protection: also your group|Smart group buff|"
-        .. "Prayer of Shadow Protection at|Show only when needed|Headmaster's Charge|Show only when needed|"
+        .. "Prayer of Shadow Protection at|Show only when needed|Power Word: Shield|Show only when needed|"
+        .. "Show only in combat|Only with a tank|Headmaster's Charge|Show only when needed|"
         .. "Remind before a buff runs out|Visibility when not needed|Missing buff|"
         .. "Reminder icons: size|Reminder icons: opacity", "a Priest has no consumables: no section, no bar")
     local group = state.row("DBR_GROUP_FORTITUDE")

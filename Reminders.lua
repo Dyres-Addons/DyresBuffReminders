@@ -203,7 +203,7 @@ end
 
 local reminders = {list = {}, icons = {}, names = {}, spellKeys = {}, spellNames = {}, widgets = {},
     seen = {}, windows = {}, faded = {}, warns = {}, warnOn = {}, combatOnly = {}, timed = {}, casts = {}, upNames = {},
-    travelNames = {}, speedNames = {}}
+    travelNames = {}, speedNames = {}, lockEnds = {}, lockLengths = {}, lockTokens = {}, sent = {}}
 
 -- Whether a buff hides out of combat ("Show only in combat"), while locked.
 local function CombatOnly(reminder)
@@ -1379,8 +1379,56 @@ local function ScheduleWarn(reminder, expires, duration)
         return
     end
     C_Timer.After(due, function()
-        if reminders.warns[key] == token then
+        -- A shield (lockout) mostly breaks before its time: no yellow by the
+        -- clock in a fight, when DBR cannot see whether it is still up.
+        if reminders.warns[key] == token and not (reminder.lockout and InCombat()) then
             SetWarn(key, true)
+        end
+    end)
+end
+
+-- Out of combat: when the lockout (Buffs.lua's lockout: Weakened Soul) ends
+-- on the unit, and its length; nil when it is not up. With no readable end,
+-- its usual length from now. A secret answer: the end known from your cast.
+local function ReadLockout(reminder, unit)
+    local lockout, key = reminder.lockout, reminder.key
+    local name = C_Spell.GetSpellName(lockout.spell)
+    local aura = name and C_UnitAuras.GetAuraDataBySpellName(unit, name, "HARMFUL")
+    if aura == nil then
+        return nil
+    end
+    local length = reminders.lockLengths[key] or lockout.seconds
+    local ends = reminders.lockEnds[key]
+    if not DBR.IsSecret(aura) then
+        if not DBR.IsSecret(aura.duration) and type(aura.duration) == "number" and aura.duration > 0 then
+            length = aura.duration
+            reminders.lockLengths[key] = length
+        end
+        local left = TimeLeft(aura)
+        ends = left and GetTime() + left or ends and ends > GetTime() and ends or GetTime() + length
+    end
+    if ends and ends - GetTime() > TIMER_SLACK then
+        return ends, length
+    end
+end
+
+-- Counts the lockout down on our icon with no red (alpha only, so also in
+-- combat). At its end in a fight the red is back: the slot covers it while
+-- the buff is still on you; on the tank it means you can cast again, as DBR
+-- cannot see their buff then. Out of combat the refresh decides.
+local function ShowLockout(reminder, icon, ends, length)
+    local key = reminder.key
+    local token = (reminders.lockTokens[key] or 0) + 1
+    reminders.lockTokens[key], reminders.lockEnds[key] = token, ends
+    if not ends then
+        return
+    end
+    icon.glow:SetAlpha(0)
+    icon.timeLeft:SetCooldown(ends - length, length)
+    icon.timeLeft:Show()
+    C_Timer.After(ends - GetTime(), function()
+        if reminders.lockTokens[key] == token and (InCombatLockdown() or DBR.AuraRestriction()) then
+            icon.glow:SetAlpha(1)
         end
     end)
 end
@@ -2117,7 +2165,7 @@ function DBR.RefreshReminders()
                             icon.othersNeed = true
                         end
                     end
-                    if not lacking and timed ~= "player" then
+                    if not lacking and (timed ~= "player" or reminder.lockout) then
                         RedAtEnd(icon)
                     else
                         SetBorder(icon, lacking and RED or nil)
@@ -2184,6 +2232,21 @@ function DBR.RefreshReminders()
                         ScheduleWarn(reminder, seen.expires, seen.duration)
                     else
                         StopWarn(reminder.key)
+                    end
+                end
+                if reminder.lockout then
+                    local ends, length = ReadLockout(reminder, reminders.timed[reminder.key])
+                    ShowLockout(reminder, icon, ends, length)
+                    if ends then
+                        -- You cannot cast it yet, so it is not needed yet.
+                        if #missing > 0 and windowed then
+                            SetDriver(icon, upDriver)
+                            icon:SetAlpha(faint)
+                        end
+                        local due = ends - GetTime()
+                        if not reminders.nextCheck or due < reminders.nextCheck then
+                            reminders.nextCheck = due
+                        end
                     end
                 end
             else
@@ -2253,6 +2316,11 @@ local function ShowTooltip(icon)
         if icon.soon and #icon.soon > 0 then
             GameTooltip:AddLine("Running out: " .. table.concat(icon.soon, ", "), 1, 1, 1, true)
         end
+        local lockEnds = reminders.lockEnds[icon.key]
+        if lockEnds and lockEnds > GetTime() then
+            GameTooltip:AddLine((C_Spell.GetSpellName(icon.lockout.spell) or "A debuff")
+                .. " is up: wait for the countdown.", 1, 1, 1, true)
+        end
         local action = icon.action
         if action then
             local whom = (action.group or action.noTarget) and "" or (" on " .. action.name)
@@ -2279,6 +2347,7 @@ local function CreateIcon(reminder, bar, name, template)
     icon.key, icon.label = reminder.key, reminder.label
     -- Buffs.lua's recasts: the tooltip says a click recasts the one you used last.
     icon.recasts = reminder.recasts
+    icon.lockout = reminder.lockout
     icon:SetSize(ICON_SIZE, ICON_SIZE)
     icon:RegisterForClicks("AnyUp", "AnyDown")
     icon:SetAttribute("useOnKeyDown", false)
@@ -2524,8 +2593,8 @@ end
 
 local function SeedFromBar(reminder, index, count)
     local bar = DBR.db.bars and DBR.db.bars[BarKey(reminder)]
-    -- 1.1.0's bars had no item buff.
-    if not bar or reminder.item then
+    -- 1.1.0's bars had no item buff and no Power Word: Shield.
+    if not bar or reminder.item or reminder.late then
         return
     end
     local saved = DBR.db.buffs[reminder.key]
@@ -2622,7 +2691,12 @@ local function ScheduleWindow(reminder, expires, duration)
     local key = reminder.key
     local token = (reminders.windows[key] or 0) + 1
     reminders.windows[key] = token
-    local due = expires - LeadSeconds(reminder, duration) - GetTime()
+    local due = expires and expires - LeadSeconds(reminder, duration) - GetTime() or 0
+    -- A lockout opens it at its end: from then on you can cast it again.
+    local locked = (reminders.lockEnds[key] or 0) - GetTime()
+    if locked > TIMER_SLACK and (not expires or locked < due) then
+        due = locked
+    end
     if due <= TIMER_SLACK then
         WindowAlpha(key, true)
         return
@@ -2674,8 +2748,9 @@ local function StartWindows()
     CombatOnlyEdge()
     for _, reminder in ipairs(WindowReminders()) do
         local seen = reminders.seen[reminder.key]
-        if seen and not reminders.icons[reminder.key].othersNeed then
-            ScheduleWindow(reminder, seen.expires, seen.duration)
+        local locked = (reminders.lockEnds[reminder.key] or 0) > GetTime()
+        if (seen or locked) and not reminders.icons[reminder.key].othersNeed then
+            ScheduleWindow(reminder, seen and seen.expires, seen and seen.duration)
         else
             OpenWindow(reminder.key)
         end
@@ -2710,6 +2785,63 @@ local function CastOn(timed)
     end
     local friend = UnitCanAssist("player", "target")
     return not DBR.IsSecret(friend) and friend == false
+end
+
+-- Whether a cast's target name (UNIT_SPELLCAST_SENT, readable in combat on
+-- Forever: Dyre's Shields Up's probe) is this unit, or nil when DBR cannot
+-- tell. Forever's UnitName gives the last name second, and the event "First
+-- Last"; Classic gives a realm, "Name-Realm": compared without spaces and
+-- hyphens.
+local function NamesUnit(target, unit)
+    local name, second = UnitName(unit)
+    if DBR.IsSecret(name) or DBR.IsSecret(second) or type(name) ~= "string" then
+        return nil
+    end
+    if (second == nil or second == "") and unit == "player" and type(UnitFullName) == "function" then
+        local _, full = UnitFullName(unit)
+        second = not DBR.IsSecret(full) and full or nil
+    end
+    local first, rest = target:match("^([^%s%-]+)[%s%-]*(.*)$")
+    if first ~= name then
+        return false
+    end
+    if rest == "" or type(second) ~= "string" or second == "" then
+        return true
+    end
+    return rest:gsub("[%s%-]", "") == second:gsub("[%s%-]", "")
+end
+
+-- Whether your cast went on the timed unit: by the name the cast was sent
+-- to (a click on the icon needs no target), else by your target (CastOn).
+local function WentOn(timed, target)
+    local named = target and NamesUnit(target, timed)
+    if named == nil then
+        return CastOn(timed)
+    end
+    return named
+end
+
+-- A cast of a tank buff was sent: keep whom it names, by spell.
+local function CastSent(target, castGUID, spellID)
+    if DBR.IsSecret(spellID) or spellID == nil then
+        return
+    end
+    local named = not DBR.IsSecret(target) and type(target) == "string" and target ~= "" and target or nil
+    reminders.sent[spellID] = {target = named, guid = castGUID}
+end
+
+-- Whom this cast was sent to, or nil. A readable cast ID must match: a
+-- failed cast's name is never another cast's.
+local function SentTo(castGUID, spellID)
+    local sent = reminders.sent[spellID]
+    reminders.sent[spellID] = nil
+    if not sent then
+        return nil
+    end
+    if not DBR.IsSecret(castGUID) and not DBR.IsSecret(sent.guid) and castGUID ~= sent.guid then
+        return nil
+    end
+    return sent.target
 end
 
 -- In combat: your own cast of a buff restarts its time (the length from the
@@ -2807,14 +2939,37 @@ local function DemonChanged()
     end
 end
 
-local function OwnCast(name)
+-- Your own shield (Buffs.lua's lockout) went on the timed unit: its lockout
+-- counts down, and the window opens at its end.
+local function LockoutCast(reminder, icon)
+    local key = reminder.key
+    local length = reminders.lockLengths[key] or reminder.lockout.seconds
+    local expires = GetTime() + reminder.duration
+    reminders.seen[key] = {expires = expires, duration = reminder.duration}
+    StopWarn(key)
+    if icon.emptySlot then
+        -- The slot draws the shield over it now: the glow at the icon's size,
+        -- so the red that comes back stays covered.
+        icon.emptySlot = nil
+        SizeAlert(icon)
+    end
+    ShowLockout(reminder, icon, GetTime() + length, length)
+    if InCombat() and Windowed(reminder) then
+        ScheduleWindow(reminder, expires, reminder.duration)
+    end
+end
+
+local function OwnCast(name, target)
     for _, reminder in ipairs(reminders.list) do
         local key = reminder.key
         local kind = reminders.casts[key] and reminders.casts[key][name]
         local holder = reminders.widgets[key]
         local mine = kind == "group" or reminder.castOnYou
             or not (reminder.group or reminder.others or reminder.tank)
-        if kind and holder and holder.warn and (mine or CastOn(reminders.timed[key] or "player")) then
+        local counts = kind and holder and holder.warn and (mine or WentOn(reminders.timed[key] or "player", target))
+        if counts and reminder.lockout then
+            LockoutCast(reminder, reminders.icons[key])
+        elseif counts then
             -- Only you lacked it: the slot now draws it over our icon; the
             -- glow, wider than the icon, goes (alpha only, as RedAtEnd).
             local icon = reminders.icons[key]
@@ -2872,7 +3027,7 @@ local function SetUp()
         -- which keep the places they had without it.
         local count = 0
         for _, reminder in ipairs(list) do
-            if not reminder.item then
+            if not reminder.item and not reminder.late then
                 count = count + 1
             end
         end
@@ -2919,6 +3074,8 @@ local function SetUp()
             for _, event in ipairs(TANK_EVENTS) do
                 events:RegisterEvent(event)
             end
+            -- Whom your cast goes to, by name.
+            events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
         end
     end
     events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -2944,7 +3101,12 @@ local function SetUp()
     DBR.RefreshReminders()
 end
 
-events:SetScript("OnEvent", function(_, event, unit, _, spellID)
+events:SetScript("OnEvent", function(_, event, unit, castGUID, spellID, sentSpellID)
+    if event == "UNIT_SPELLCAST_SENT" then
+        -- unit, target's name, cast ID, spell ID.
+        CastSent(castGUID, spellID, sentSpellID)
+        return
+    end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         RememberCast(spellID)
         -- Auras cannot be read in combat, nor during a restriction (a
@@ -2953,7 +3115,7 @@ events:SetScript("OnEvent", function(_, event, unit, _, spellID)
         if (InCombatLockdown() or DBR.AuraRestriction()) and not DBR.IsSecret(spellID) then
             local name = C_Spell.GetSpellName(spellID)
             AspectCast(name)
-            OwnCast(name)
+            OwnCast(name, SentTo(castGUID, spellID))
             LinkCast(name)
             DemonCast(name)
             SacrificeCast(name)
