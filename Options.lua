@@ -1330,10 +1330,10 @@ local function AddConsumablesSection()
     Nest(Flag("DBR_CONSUMABLE_WELL_FED", "Well Fed", "consumables", "wellFed", false,
         "Show an icon while you have no food buff.", DBR.RefreshConsumables), master, On, watch)
     Nest(Flag("DBR_CONSUMABLE_OIL", "Weapon oil", "consumables", "weaponOil", true,
-        "Show an icon while your weapon has no oil and you carry a wizard or mana oil.", DBR.RefreshConsumables),
+        "Show an icon while your weapon has no oil and you carry a wizard or mana oil; click it to put one on.", DBR.RefreshConsumables),
         master, function() return saved.enabled and DBR.OilApplies() end, watch)
     Nest(Flag("DBR_CONSUMABLE_STONE", "Weapon stone", "consumables", "weaponStone", true,
-        "Show an icon while your weapon has no sharpening stone or weightstone and you carry one or can make one.",
+        "Show an icon while your weapon has no sharpening stone or weightstone and you carry or can make one; click it to put one on.",
         DBR.RefreshConsumables), master, function() return saved.enabled and DBR.StoneApplies() end, watch)
     local onlyLow = (list.ammo or #known > 0) and Flag("DBR_CONSUMABLES_ONLY_LOW", "Only when low", "consumables", "onlyLow", false,
             "Show an icon only when you are down to its Warn at or fewer.", DBR.RefreshConsumables)

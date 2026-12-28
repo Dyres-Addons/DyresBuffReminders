@@ -1017,6 +1017,7 @@ local function fixture(options)
             self.shown = false
         end
         function object:IsShown() return self.shown end
+        function object:GetName() return self.name end
         function object:SetAttribute(key, value)
             if state.combat then error("SetAttribute in combat") end
             self.attributes[key] = value
@@ -1138,6 +1139,14 @@ local function fixture(options)
         end
         state.frames[#state.frames + 1] = frame
         return frame
+    end
+    -- As the client's, for an object's method: the hook runs after it.
+    env.hooksecurefunc = function(object, method, hook)
+        local original = object[method]
+        object[method] = function(...)
+            original(...)
+            hook(...)
+        end
     end
     env.UIParent = widget("Frame", "UIParent")
     env.UIParent.width, env.UIParent.height = 1000, 800
@@ -2964,6 +2973,88 @@ test("Weapon stone: a Blacksmith who can make one is reminded too; level and swi
     equal(state.stone.shown, false, "switched off")
     state.slash("debug")
     equal(state.find("debug weaponStone slot=16 on=false applies=true stone=12643 make=false") ~= nil, true)
+end)
+test("Weapon oil and stone: a click puts it on the hand that needs it, out of combat only", function()
+    local state = stoneFixture({class = "PALADIN"})
+    local bar, env = state.env.DyresBuffRemindersConsumables, state.env
+    local stone, oil = env.DyresBuffRemindersWeaponStoneClick, env.DyresBuffRemindersWeaponOilClick
+    local function over(button, icon)
+        local x, y = state.absCenter(button)
+        local wantX, wantY = state.absCenter(icon)
+        equal(math.abs(x - wantX) < 0.01 and math.abs(y - wantY) < 0.01, true, "over its icon")
+        equal(button.width, icon.width * icon:GetEffectiveScale(), "and its size")
+    end
+    equal(stone.shown, false, "nothing to click at first")
+    state.wield(SWORD, SWORD)
+    state.carry(SHARP_STONE, 2)
+    equal(stone.shown, true)
+    equal(stone.attributes.type1, "item")
+    equal(stone.attributes.item1, "item:" .. SHARP_STONE)
+    equal(stone.attributes["target-slot1"], 16, "the main hand first")
+    equal(oil.shown, false)
+    over(stone, state.stone)
+    equal(bar.protected, nil, "the bar stays free to change in combat")
+    equal(state.stone.protected, nil)
+    equal(stone.parent, env.UIParent)
+    equal(stone.points[1][2], env.UIParent, "nor anchored to the bar")
+    state.enchant = 1800000
+    state.emit("UNIT_INVENTORY_CHANGED", "player")
+    equal(stone.attributes["target-slot1"], 17, "then the off hand")
+    -- The bar moves and grows: the button follows.
+    bar:ClearAllPoints()
+    bar:SetPoint("CENTER", env.UIParent, "CENTER", -200, 50)
+    over(stone, state.stone)
+    state.row("DYRE_DYRESBUFFREMINDERS_CONSUMABLES_SCALE").setting:SetValue(150)
+    over(stone, state.stone)
+    -- A fight: hidden before the lockdown, the icon still changes, no error.
+    state.emit("PLAYER_REGEN_DISABLED")
+    equal(stone.shown, false)
+    state.emit("BAG_UPDATE_DELAYED")
+    equal(stone.shown, false, "not again before the lockdown either")
+    state.combat = true
+    equal(state.stone.shown, true, "the reminder stays")
+    state.enchant = nil
+    state.carry(BRILLIANT_OIL, 1)
+    equal(state.oil.shown, true)
+    equal(oil.shown, false)
+    state.combat = false
+    state.emit("PLAYER_REGEN_ENABLED")
+    state.advance(0.3)
+    equal(oil.shown, true, "after the fight")
+    equal(oil.attributes.item1, "item:" .. BRILLIANT_OIL)
+    equal(oil.attributes["target-slot1"], 16)
+    equal(stone.shown, true)
+    equal(stone.attributes["target-slot1"], 17, "the oil has the main hand")
+    over(oil, state.oil)
+    over(stone, state.stone)
+    state.slash("debug")
+    equal(state.find("debug consumableClick Weapon oil shown=true item=item:20749 slot=16") ~= nil, true)
+    state.slash("unlock")
+    equal(oil.shown, false, "unlocked, the icons are for dragging")
+    state.slash("lock")
+    equal(oil.shown, true)
+    state.settings.DBR_CONSUMABLES_ENABLED:SetValue(false)
+    equal(oil.shown, false, "switched off")
+    equal(stone.shown, false)
+end)
+test("Weapon stone: no click for a stone you would have to make; a login in combat waits for the button", function()
+    local state = stoneFixture({known = {[16640] = true}})
+    state.wield(MACE)
+    state.carry(DENSE, 1)
+    equal(state.stone.shown, true)
+    equal(state.env.DyresBuffRemindersWeaponStoneClick.shown, false)
+    state.carry(WEIGHT_STONE, 1)
+    equal(state.env.DyresBuffRemindersWeaponStoneClick.shown, true)
+    local late = stoneFixture({combat = true})
+    equal(late.combat, true)
+    equal(late.env.DyresBuffRemindersWeaponStoneClick, nil)
+    late.wield(SWORD)
+    late.carry(SHARP_STONE, 1)
+    equal(late.stone.shown, true)
+    late.combat = false
+    late.emit("PLAYER_REGEN_ENABLED")
+    late.advance(0.3)
+    equal(late.env.DyresBuffRemindersWeaponStoneClick.shown, true)
 end)
 test("Weapon stone: greyed for casters; with an oil to put on too, only the oil shows for that weapon", function()
     local mage = stoneFixture({class = "MAGE"})

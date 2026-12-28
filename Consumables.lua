@@ -13,7 +13,7 @@ local addonName, DBR = ...
 -- globals the generated docs do not list, so each is guarded: missing or
 -- secret, the last readable count stays, and /dbr debug says so. The
 -- Consumables bar is a plain frame with no secure parts, so it updates in
--- combat too. It is a Dyre's Toolkit widget, click-through while locked: the
+-- combat too (the oil's and the stone's click is a button apart, below). It is a Dyre's Toolkit widget, click-through while locked: the
 -- icon then takes the mouse for its tooltip only. Unlocked, the icon is a
 -- drag handle (found in client: it covers the bar, so the bar could not be
 -- dragged), and a sample shows even without a ranged weapon, to place it.
@@ -68,7 +68,8 @@ local RESOURCEFULNESS_TREE = 1189
 -- Food and weapon oil (Dyre, 2026-12-26, from a CurseForge player who wants to
 -- see them missing after each resurrection in a battleground). Icons in the
 -- Consumables bar that show only while something is missing or running out;
--- they cast nothing. Food is for every class and off at first; oil shows only
+-- the food's casts nothing, the oil's and the stone's put one on (Clicks,
+-- below). Food is for every class and off at first; oil shows only
 -- while you carry one you can use (Dyre: "treat wizard-oil as a consumable;
 -- only show the reminder if there is some in the user's inventory").
 --
@@ -441,7 +442,7 @@ end
 -- What the last readable read said: food.known, food.up, food.expires, and
 -- food.duration; the oil's the same.
 -- The stone's icon answers for both hands, each with its own read.
-local upkeep = {food = {}, oil = {}, stone = {}, hands = {{slot = MAIN_HAND}, {slot = OFF_HAND}}, token = 0}
+local upkeep = {food = {}, oil = {slot = MAIN_HAND}, stone = {}, hands = {{slot = MAIN_HAND}, {slot = OFF_HAND}}, token = 0}
 
 function DBR.SanitizeFoodIDs(saved)
     local ids = {}
@@ -738,7 +739,7 @@ local function RefreshStone()
     local saved, stone = DBR.db.consumables, upkeep.stone
     local on = saved.enabled and saved.weaponStone and DBR.StoneApplies()
     local oiling = upkeep.oil.state == "missing" or upkeep.oil.state == "soon"
-    stone.state, stone.item, stone.make = nil, nil, nil
+    stone.state, stone.item, stone.make, stone.slot = nil, nil, nil, nil
     for _, hand in ipairs(upkeep.hands) do
         hand.state = nil
         if on and not (oiling and hand.slot == MAIN_HAND) then
@@ -749,7 +750,7 @@ local function RefreshStone()
                 if hand.state == "missing" and stone.state ~= "missing"
                         or hand.state == "soon" and stone.state ~= "missing" and stone.state ~= "soon"
                         or not stone.state then
-                    stone.state, stone.item, stone.make = hand.state, item, make
+                    stone.state, stone.item, stone.make, stone.slot = hand.state, item, make, hand.slot
                 end
             end
         end
@@ -761,6 +762,81 @@ local function RefreshStone()
         or "Your weapon has no stone on it, and you carry some."
     local _, _, texture = ItemInfo(stone.item or STONES[2].item)
     return ShowUpkeep(stone, stone.state, texture)
+end
+
+-- Clicks (Dyre, 2026-12-27: "the stones and oils reminders, when you click on
+-- them, should apply"): an unseen secure button over the oil's and the stone's
+-- icon uses the item on that hand's weapon, by the template's own item action
+-- and target-slot. A secure button makes its parent and what it is anchored to
+-- protected, and the bar must keep changing in combat. So the button's parent
+-- is UIParent, it is placed by numbers from the icon's place, and it is hidden
+-- in combat: the icon still shows then, and a click goes through it.
+local clicks = {buttons = {}}
+
+local function PlaceClick(button)
+    local icon = button.icon
+    local x, y = icon:GetCenter()
+    x, y = Plain(x), Plain(y)
+    if not x or not y then
+        return false
+    end
+    local ratio = icon:GetEffectiveScale() / button:GetEffectiveScale()
+    button:SetSize(ICON_SIZE * ratio, ICON_SIZE * ratio)
+    button:ClearAllPoints()
+    button:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * ratio, y * ratio)
+    return true
+end
+
+local function CreateClick(entry)
+    local icon = entry.icon
+    local button = CreateFrame("Button", icon:GetName() .. "Click", UIParent, "SecureActionButtonTemplate")
+    button.icon, button.entry = icon, entry
+    button:SetFrameLevel(icon:GetFrameLevel() + SLOT_LEVELS_ABOVE)
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    button:SetAttribute("useOnKeyDown", false)
+    button:SetAttribute("type1", "item")
+    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    button:SetScript("OnEnter", function() icon:GetScript("OnEnter")(icon) end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- It covers the icon, so a Ctrl-drag that starts on it moves the bar.
+    ammo.frame:AddDragHandle(button)
+    button:Hide()
+    entry.click = button
+    clicks.buttons[#clicks.buttons + 1] = button
+end
+
+-- Out of combat, a button for each icon that shows and has an item to use.
+local function RefreshClicks()
+    if clicks.combat or InCombatLockdown() then
+        return
+    end
+    if #clicks.buttons == 0 then
+        CreateClick(upkeep.oil)
+        CreateClick(upkeep.stone)
+    end
+    for _, button in ipairs(clicks.buttons) do
+        local entry = button.entry
+        local usable = DBR.db.locked and button.icon:IsShown() and entry.item and not entry.make
+            and (entry.state == "missing" or entry.state == "soon")
+        if usable and PlaceClick(button) then
+            button:SetAttribute("item1", "item:" .. entry.item)
+            button:SetAttribute("target-slot1", entry.slot)
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
+end
+
+-- PLAYER_REGEN_DISABLED comes before the lockdown, so the buttons can still
+-- hide; none shows again until the fight is over.
+local function ClicksInCombat()
+    clicks.combat = true
+    if not InCombatLockdown() then
+        for _, button in ipairs(clicks.buttons) do
+            button:Hide()
+        end
+    end
 end
 
 -- One timer for the next change: a warning's start, or an end.
@@ -828,6 +904,7 @@ function DBR.RefreshConsumables()
         shown[#shown + 1] = upkeep.stone.icon
     end
     Layout(shown)
+    RefreshClicks()
     ScheduleUpkeep()
 end
 
@@ -879,6 +956,10 @@ local function ShowUpkeepTooltip(icon)
         GameTooltip:AddLine("Drag to move the Consumables bar.", 1, 1, 1, true)
     elseif entry.state then
         GameTooltip:AddLine(entry.state == "soon" and "Running out." or icon.missingText, 1, 1, 1, true)
+        if entry.click and entry.click:IsShown() then
+            GameTooltip:AddLine("Click: " .. ItemName({item = entry.item, name = icon.label}) .. " on your "
+                .. (entry.slot == OFF_HAND and "off hand." or "main hand."), 0.7, 0.7, 0.7, true)
+        end
     end
     GameTooltip:Show()
 end
@@ -935,6 +1016,12 @@ end)
 -- The food's and the oil's own events, a burst of them as one refresh.
 local upkeepEvents = CreateFrame("Frame")
 upkeepEvents:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_DISABLED" then
+        ClicksInCombat()
+        return
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        clicks.combat = nil
+    end
     if event == "PLAYER_DEAD" then
         local food = upkeep.food
         food.known, food.up, food.expires = true, false, nil
@@ -953,7 +1040,8 @@ end)
 
 local function StartUpkeep()
     for _, event in ipairs({"PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST",
-        "PLAYER_CONTROL_GAINED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP"}) do
+        "PLAYER_CONTROL_GAINED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEVEL_UP",
+        "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED"}) do
         upkeepEvents:RegisterEvent(event)
     end
     if type(C_RestrictedActions) == "table" then
@@ -1021,6 +1109,9 @@ function DBR.InitializeConsumables(class)
         frame:AddDragHandle(icon)
     end
     DBR.AddCtrlMove(frame)
+    -- The bar moved (a drop, a reset, a profile, its Size): the click buttons
+    -- are placed by numbers, so they follow here.
+    hooksecurefunc(frame, "SetPoint", RefreshClicks)
     -- SPELLS_CHANGED: a new rank of a reagent's spell uses another item.
     for _, event in ipairs({"BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD",
         "SPELLS_CHANGED"}) do
@@ -1129,6 +1220,11 @@ function DBR.ReportConsumablesDebug()
         DBR.Report(string.format("debug weaponStone slot=%d on=%s applies=%s stone=%s make=%s enchanted=%s msLeft=%s state=%s",
             hand.slot, tostring(saved.weaponStone), tostring(DBR.StoneApplies()), tostring(item), tostring(make),
             tostring(stoned), tostring(rest), tostring(hand.state)))
+    end
+    for _, button in ipairs(clicks.buttons) do
+        DBR.Report(string.format("debug consumableClick %s shown=%s item=%s slot=%s", button.icon.label,
+            tostring(button:IsShown()), tostring(button:GetAttribute("item1")),
+            tostring(button:GetAttribute("target-slot1"))))
     end
     for _, entry in ipairs(ammo.reagents) do
         ReportReagent(entry)

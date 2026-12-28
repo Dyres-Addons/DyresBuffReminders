@@ -90,7 +90,7 @@ Notes per family:
 | Aspect reminder (Hunter) | Upkeep | The combat-aspect check inside it is an Alert cue (sound at combat start) |
 | Aspect bar (Hunter) | Upkeep | Clickable; gold border on the aspect that is up |
 | Seal timer (Paladin) | Upkeep | Clickable; timer bar from your own cast |
-| Well Fed (`wellFed`), weapon oil (`weaponOil`), weapon stone (`weaponStone`) | Upkeep | Icons in the Consumables bar, only while missing or running out; not clickable (Dyre: oil is a consumable) |
+| Well Fed (`wellFed`), weapon oil (`weaponOil`), weapon stone (`weaponStone`) | Upkeep | Icons in the Consumables bar, only while missing or running out; out of combat a click puts the oil or the stone on (Dyre: oil is a consumable) |
 | Ammo and reagents | Counter | A count on an icon; red when low; not clickable |
 | Cooldown chimes | Ready | Timed from your own cast |
 | Procs (1.13.0): Missile Barrage, Fingers of Frost, Heating Up (2026-12-16), Nightfall, Decimation, Clearcastings, Nature's Grace, Flurry | Proc | Arcs and sound through the toolkit's proc engine 2; Proc Chimes (sound only) with an older toolkit |

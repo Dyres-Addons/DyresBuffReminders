@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.28.0
+### Features
+- Click the **Weapon oil** or **Weapon stone** icon to put one on. It uses the best one in your bags that fits. If both your weapons need a stone, the first click does your main hand and the next one does your off hand. In a fight the icons still show, but you can't click them, because the game doesn't let AddOns change buttons in combat.
+
 ## 1.27.0
 ### Features
 - Warlocks: when the **Soulstone** you put on someone has 1 minute left, you now see a message on screen and hear a sound, even in a fight. That gives you time to make a new stone and get near your healer. Turn it off, or pick another sound, at **Warn: Soulstone ending** under **Reminders** in `/dbr`. Thanks to edwin_isme619 on CurseForge for the idea!

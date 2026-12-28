@@ -315,7 +315,10 @@ so their icons hide and their settings are greyed. Ammo still counts.
 
 Three reminders in the same **Consumables** bar. Each shows a red icon only while
 something is missing or about to run out (the last 10% at first, **Remind before a
-buff runs out**). They are for looking at: a click does nothing.
+buff runs out**). Click the oil's or the stone's icon to put the best one you carry
+on that weapon, main hand first. In combat the icons show, but a click does
+nothing: the game does not let AddOns change buttons then. Well Fed, and a stone
+you would have to make first, are for looking at only.
 
 - **Well Fed**, every class, off at first: you have no food buff. In a
   battleground AddOns cannot read your buffs, so DBR shows it after you die, and

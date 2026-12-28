@@ -1126,7 +1126,7 @@ spells that make a warning apply. Ask the author before changing
   see them missing after each res" in battlegrounds. Dyre: "treat wizard-oil as
   a consumable; only show the reminder if there is some in the user's inventory.
   Well fed is universal, also toggle on the consumables page". So both are icons
-  in the Consumables bar, after the others, not clickable, shown only while
+  in the Consumables bar, after the others, shown only while
   missing or inside the shared `db.leadPercent`; hidden while dead or on a taxi.
 - `db.consumables.wellFed` (default false: it would be red on every character
   that has not eaten) and `weaponOil` (default true). Rows
@@ -1158,6 +1158,17 @@ spells that make a warning apply. Ask the author before changing
   a battleground covers it. The slot needs spell IDs: the lists, plus
   `db.foodIDs`, each ID seen on you (a profile character key). Forever's reworked
   foods have IDs DBR does not list, so one never seen outside a match stays red.
+- Clicks (built, 1.28.0; Dyre, 2026-12-27: "the stones and oils reminders,
+  when you click on them, should apply"): `DyresBuffRemindersWeaponOilClick` and
+  `...WeaponStoneClick`, unseen `SecureActionButtonTemplate` buttons over the
+  icons, `type1` item, `item1` "item:ID", `target-slot1` 16 or 17 (pinned
+  SecureTemplates.lua uses the slot once the item's spell wants a target). Never
+  parent or anchor them to the bar or an icon: that makes the bar protected, and
+  it must change in combat. They are placed by numbers on UIParent, again at each
+  refresh and each `SetPoint` of the bar. Made and changed out of combat only,
+  hidden at `PLAYER_REGEN_DISABLED`. None for a stone you would have to make, nor
+  for Well Fed. Replacing one that is running out can raise the game's own
+  question. `/dbr debug`: "consumableClick". Works in client (Dyre, 2026-12-27).
 - One tokened `C_Timer` for the next start or end; events only.
 
 ### Cooldown chimes (built; merged from DCC)
