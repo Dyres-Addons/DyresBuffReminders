@@ -881,7 +881,7 @@ function DBR.SanitizeCombo(saved)
     local fullSound, spendSound = saved.fullSound, saved.spendSound
     if not set then
         -- 1.6.0 had a sax scale switch (scale). Off becomes "Same as Full";
-        -- on becomes the new default, bassoon, unless the player chose a
+        -- on becomes the default set, unless the player chose a
         -- Full or Spend sound of their own, which stays with the sax.
         local sax = DBR.COMBO_SETS.sax
         local own = (fullSound ~= nil and fullSound ~= sax.full) or (spendSound ~= nil and spendSound ~= sax.spend)
@@ -944,7 +944,8 @@ local function Log(text)
 end
 
 -- One sound; one an older Dyre's Sounds lacks plays the chimes' default.
-local function PlayCombo(key, speech)
+local PlayCombo
+function PlayCombo(key, speech)
     local library = DBR.SoundLibrary()
     if not library then
         Log("play " .. tostring(key) .. " no-library")
@@ -954,7 +955,13 @@ local function PlayCombo(key, speech)
         Log("play " .. tostring(key))
         return
     end
-    -- An older Dyre's Sounds: the sax note of the same number, then the default.
+    -- An older Dyre's Sounds: the bassoon for the bell, the sax note of the
+    -- same number for the bassoon, then the default.
+    local bassoon = DBR.COMBO_BELL_FALLBACK[key]
+    if bassoon then
+        Log("no " .. key)
+        return PlayCombo(bassoon, speech)
+    end
     local number = type(key) == "string" and key:match(DBR.COMBO_FALLBACK.pattern)
     local sax = number and DBR.COMBO_FALLBACK.prefix .. number
     if sax and library.Play(sax, speech) then

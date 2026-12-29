@@ -727,7 +727,12 @@ One class at a time. Reload after each copy (`/reload` loads new files).
       with the same settings.
 - [ ] With MTF on a Mage (or WTF on a Warlock) that still chimes: DBR says
       once at login to turn theirs off; with theirs off, it says nothing.
-- [ ] Combo Point Chimes note sets, 1.7.0, with Dyre's Sounds 1.4.0: a
+- [ ] Soft bell (new install, or Note set Soft bell): combo points and Arcane
+      Blast stacks rise, with a held note at the most, and are loud enough in
+      combat. The combo point rows are in the Combo point counter section (Rogue
+      and Druid), and picking a Note set plays its held note. Heating Up and Fingers of Frost ring one bell at each stack. A
+      character that had the Bassoon still has it.
+- [ ] Combo Point Chimes note sets, 1.7.0, with Dyre's Sounds 1.4.0 (Note set Bassoon): a
       Rogue's Sinister Strikes climb the bassoon, 1 to 4, then the held F at
       5; Eviscerate plays low Bb. "Note set" Sax: the 1.6.0 sax notes, and
       Full and Spend show sax8 and sax1. Pick your own Full sound, switch

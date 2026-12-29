@@ -1361,6 +1361,7 @@ local function fixture(options)
     -- The combo note set, as the player would choose it.
     if options.comboSet then
         state.settings.DBR_COMBO_NOTESET:SetValue(options.comboSet)
+        state.played = {} -- the pick's preview note
     end
 
     function state.slash(text) env.SlashCmdList.DYRESBUFFREMINDERS(text) end
@@ -1529,7 +1530,7 @@ test("commands are one word (or show and a proc), and anything else shows the us
     for _, text in ipairs({"nope", "unlock now", "debug_reminders"}) do
         state.clear()
         state.slash(text)
-        equal(state.last(), "DBR: Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), "
+        equal(state.last(), "DBR: Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes), "
             .. "/dbr unlock, /dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe "
             .. "[watch].")
     end
@@ -5908,9 +5909,10 @@ test("cast chimes: a Druid's Feral Charge and Enrage, also in combat; the roars 
 end)
 
 local SAX = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7", "sax8"}
--- Dyre's Sounds 1.4.0: the sax and the bassoon.
+-- The sax, the bassoon (Dyre's Sounds 1.4.0), and the soft bell.
 local SOUNDS = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7", "sax8", "bassoon1", "bassoon2", "bassoon3",
-    "bassoon4", "bassoon5", "bassoon6", "bassoon7", "bassoon8"}
+    "bassoon4", "bassoon5", "bassoon6", "bassoon7", "bassoon8", "softbell1", "softbell2", "softbell3", "softbell4",
+    "softbell5"}
 local function points(state, count)
     state.comboPoints = count
     state.emit("UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
@@ -5994,22 +5996,22 @@ local function climb(state, from, to)
         state.advance(0.6)
     end
 end
-test("combo point chimes, note sets: Bassoon by default, Sax, Same as Full; Full and Spend follow the set", function()
+test("combo point chimes, note sets: Soft bell by default, Bassoon, Sax, Same as Full; Full and Spend follow the set", function()
     local state = fixture({class = "ROGUE", newerSounds = SOUNDS})
     local row = state.row("DBR_COMBO_NOTESET")
     equal(row.kind, "dropdown")
     local labels = {}
     for _, choice in ipairs(row.choices()) do labels[#labels + 1] = choice.value .. "=" .. choice.label end
-    equal(table.concat(labels, ","), "bassoon=Bassoon,sax=Sax,full=Same as Full")
-    equal(state.dbr.db.combo.noteSet, "bassoon", "Bassoon is the default")
-    equal(state.settings.DBR_COMBO_FULL_SOUND:GetValue(), "bassoon8")
-    equal(state.settings.DBR_COMBO_SPEND_SOUND:GetValue(), "bassoon1")
+    equal(table.concat(labels, ","), "bell=Soft bell,bassoon=Bassoon,sax=Sax,full=Same as Full")
+    equal(state.dbr.db.combo.noteSet, "bell", "Soft bell is the default")
+    equal(state.settings.DBR_COMBO_FULL_SOUND:GetValue(), "softbell5")
+    equal(state.settings.DBR_COMBO_SPEND_SOUND:GetValue(), "softbell1")
     climb(state, 1, 5)
-    equal(played(state), "bassoon1,bassoon2,bassoon3,bassoon4,bassoon8", "1-4 climb, 5 the held F")
+    equal(played(state), "softbell1,softbell2,softbell3,softbell4,softbell5", "1-4 climb, 5 the held note")
     local before = #state.played
     points(state, 0)
     state.advance(0.6)
-    equal(played(state, before + 1), "bassoon1", "spend: the low Bb")
+    equal(played(state, before + 1), "softbell1", "spend: the low note")
     row.setting:SetValue("sax")
     equal(state.dbr.db.combo.fullSound .. "," .. state.dbr.db.combo.spendSound, "sax8,sax1",
         "Full and Spend follow the set")
@@ -6019,20 +6021,20 @@ test("combo point chimes, note sets: Bassoon by default, Sax, Same as Full; Full
     state.advance(0.6)
     equal(played(state, before + 1), "sax1,sax2,sax3,sax4,sax8,sax1", "Sax as in 1.6.0, its spend too")
     state.settings.DBR_COMBO_FULL_SOUND:SetValue("talent")
-    row.setting:SetValue("bassoon")
-    equal(state.dbr.db.combo.fullSound .. "," .. state.dbr.db.combo.spendSound, "talent,bassoon1",
+    row.setting:SetValue("bell")
+    equal(state.dbr.db.combo.fullSound .. "," .. state.dbr.db.combo.spendSound, "talent,softbell1",
         "a Full sound of your own stays; Spend follows")
     row.setting:SetValue("full")
     before = #state.played
     climb(state, 1, 3)
     points(state, 0)
     state.advance(0.6)
-    equal(played(state, before + 1), "talent,talent,talent,bassoon1", "Same as Full: Full's sound per point")
+    equal(played(state, before + 1), "talent,talent,talent,softbell1", "Same as Full: Full's sound per point")
     local secret = fixture({class = "ROGUE", newerSounds = SOUNDS, remove = {"GetComboPoints"}})
     secret.comboSecret = true
     secret.combat = true
     points(secret, 1)
-    equal(played(secret), "bassoon3", "a secret count: the set's third note")
+    equal(played(secret), "softbell3", "a secret count: the set's third note")
 end)
 
 test("combo point chimes, note sets: 1.6.0's settings repaired; an older Dyre's Sounds plays the sax", function()
@@ -6042,16 +6044,18 @@ test("combo point chimes, note sets: 1.6.0's settings repaired; an older Dyre's 
         equal(saved.scale, nil, "the old switch is gone")
         return saved.noteSet .. "," .. saved.fullSound .. "," .. saved.spendSound
     end
-    equal(repaired({scale = true, fullSound = "sax8", spendSound = "sax1"}), "bassoon,bassoon8,bassoon1",
-        "1.6.0's defaults: the new default, Bassoon")
-    equal(repaired({}), "bassoon,bassoon8,bassoon1", "nothing saved: Bassoon")
+    equal(repaired({scale = true, fullSound = "sax8", spendSound = "sax1"}), "bell,softbell5,softbell1",
+        "1.6.0's defaults: the default, Soft bell")
+    equal(repaired({}), "bell,softbell5,softbell1", "nothing saved: Soft bell")
     equal(repaired({scale = true, fullSound = "talent", spendSound = "sax1"}), "sax,talent,sax1",
         "a Full sound of your own: Sax kept")
-    equal(repaired({scale = false, fullSound = "sax8", spendSound = "sax1"}), "full,bassoon8,bassoon1",
+    equal(repaired({scale = false, fullSound = "sax8", spendSound = "sax1"}), "full,softbell5,softbell1",
         "the switch off: Same as Full")
-    equal(repaired({scale = false, fullSound = "talent"}), "full,talent,bassoon1", "off, with your own Full")
+    equal(repaired({scale = false, fullSound = "talent"}), "full,talent,softbell1", "off, with your own Full")
     equal(repaired({noteSet = "sax", fullSound = "sax8", spendSound = "sax1"}), "sax,sax8,sax1", "a set stays")
-    equal(repaired({noteSet = "kazoo"}), "bassoon,bassoon8,bassoon1", "an unknown set: the default")
+    equal(repaired({noteSet = "bassoon", fullSound = "bassoon8", spendSound = "bassoon1"}),
+        "bassoon,bassoon8,bassoon1", "a saved bassoon stays")
+    equal(repaired({noteSet = "kazoo"}), "bell,softbell5,softbell1", "an unknown set: the default")
     local older = fixture({class = "ROGUE", newerSounds = SAX})
     climb(older, 1, 5)
     points(older, 0)
@@ -6059,6 +6063,15 @@ test("combo point chimes, note sets: 1.6.0's settings repaired; an older Dyre's 
     equal(played(older), "sax1,sax2,sax3,sax4,sax8,sax1", "Dyre's Sounds 1.3.0: each bassoon note as its sax note")
     older.slash("debug")
     contains(older.find("debug combo history"), "play bassoon1 as sax1")
+    local noBell = {}
+    for _, key in ipairs(SOUNDS) do
+        if not key:find("^softbell") then noBell[#noBell + 1] = key end
+    end
+    local before = fixture({class = "ROGUE", newerSounds = noBell})
+    climb(before, 1, 5)
+    points(before, 0)
+    before.advance(0.6)
+    equal(played(before), "bassoon1,bassoon2,bassoon3,bassoon4,bassoon8,bassoon1", "no bell yet: the bassoon")
     local oldest = fixture({class = "ROGUE"})
     points(oldest, 1)
     equal(played(oldest), "talent", "no sax either: the chimes' default")
@@ -6726,8 +6739,8 @@ test("procs: the settings page has a Procs section, one row per proc, aura sound
     local state = fixture({class = "DRUID"})
     local headings = {}
     for _, heading in ipairs(state.headings) do headings[#headings + 1] = heading.heading end
-    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Combo point counter|Consumables|Chimes|Procs|Cast Chimes|"
-        .. "Combo Point Chimes", "Combo Point Chimes last")
+    equal(table.concat(headings, "|"), "Reminders|Low mana warning|Low health warning|Combo point counter|Consumables|Chimes|Procs|Cast Chimes",
+        "the combo point sounds are in the counter's section")
     equal(state.settings.DBR_PROCS_ENABLED.name, "Enable")
     local switch, switchAt = state.row("DBR_PROCS_ENABLED")
     local _, chimesAt = state.row("DBR_CHIMES_ENABLED")
@@ -8219,6 +8232,9 @@ engineTest("proc cues: Heating Up: Fire arcs, the right one at three stacks, a s
     end
     equal(triggers[0], true, "a sound for the first stack")
     equal(triggers[1], true, "and for each one after it")
+    for _, cue in ipairs(state.dbr.PROC_CUES) do
+        if cue.stacks then equal(cue.sound, "softbell3", cue.key .. ": the stack sound of the other counters") end
+    end
     equal(type(cueRow(state, "heatingup", "arc")), "table", "its own rows")
     equal(type(cueRow(state, "heatingup", "sound")), "table")
     state.slash("show heat")
@@ -10775,6 +10791,28 @@ local function predicatesPass(row)
     end
     return true
 end
+
+test("combo point sounds: rows in the counter's section, for a Rogue and a Druid, with their own switch", function()
+    for _, class in ipairs({"ROGUE", "DRUID"}) do
+        local state = fixture({class = class, newerSounds = SOUNDS})
+        local function At(variable) return (select(2, state.row(variable))) end
+        local last = At("DBR_COMBOCOUNTER_SIDE")
+        for _, variable in ipairs({"DBR_COMBO_ENABLED", "DBR_COMBO_FULL", "DBR_COMBO_SPEND", "DBR_COMBO_ONLYFULL",
+            "DBR_COMBO_NOTESET", "DBR_CONSUMABLES_ENABLED"}) do
+            equal(At(variable) > last, true, class .. ": " .. variable .. " in order")
+            last = At(variable)
+        end
+        equal(state.settings.DBR_COMBO_ENABLED.name, "Sound for each point")
+        state.settings.DBR_COMBOCOUNTER:SetValue(false)
+        equal(state.row("DBR_COMBO_NOTESET").predicate(), true, class .. ": usable with the counter off")
+        state.settings.DBR_COMBO_ENABLED:SetValue(false)
+        equal(state.row("DBR_COMBO_NOTESET").predicate(), false, class .. ": greyed with the sound off")
+        state.settings.DBR_COMBO_ENABLED:SetValue(true)
+        state.played = {}
+        state.settings.DBR_COMBO_NOTESET:SetValue("bell")
+        equal(played(state), "softbell5", class .. ": a pick plays its held note")
+    end
+end)
 local function last(list) return list[#list] end
 -- A row's state: its parent's predicate (the mock keeps it apart) and its own.
 local function rowLive(row)
@@ -10806,7 +10844,7 @@ test("stack counters: saved settings are repaired; both start on", function()
     equal(arcane.side, "right")
     equal(arcane.sound, false)
     equal(arcane.soundKey, nil, "the aura sound's key is dropped")
-    equal(arcane.noteSet, "bassoon", "Bassoon or Sax only; else the default")
+    equal(arcane.noteSet, "bell", "a set with its own notes only; else the default")
     local fresh = fixture({class = "ROGUE"})
     equal(fresh.dbr.db.comboCounter.enabled, true, "on by default")
     equal(fresh.dbr.db.arcaneBlastCounter.enabled, true, "on by default")
@@ -11003,17 +11041,19 @@ counterTest("stack counters: Arcane Blast for a Mage on Forever: greyed until kn
     cast()
     state.now = state.now + 2
     cast()
-    equal(notes(), "bassoon1,bassoon2,bassoon3,bassoon8", "1, 2, 3, then the held note at 4")
+    equal(notes(), "softbell1,softbell2,softbell3,softbell5", "1, 2, 3, then the held note at 4")
     equal(#record.timers, timers + 1, "later casts in the round start no timer")
     cast()
-    equal(notes(), "bassoon1,bassoon2,bassoon3,bassoon8", "a 5th cast: no new stack, no note")
+    equal(notes(), "softbell1,softbell2,softbell3,softbell5", "a 5th cast: no new stack, no note")
     cast(state.secret())
-    equal(notes(), "bassoon1,bassoon2,bassoon3,bassoon8", "a secret spell ID plays nothing")
+    equal(notes(), "softbell1,softbell2,softbell3,softbell5", "a secret spell ID plays nothing")
     -- A cast after the round ends starts at note 1 again.
     state.now = state.now + 13
     cast()
-    equal(last(state.played).key, "bassoon1")
+    equal(last(state.played).key, "softbell1")
     equal(#record.timers, timers + 2, "a new round")
+    equal(state.dbr.SanitizeProfile({arcaneBlastCounter = {noteSet = "bassoon"}}).arcaneBlastCounter.noteSet, "bassoon",
+        "a saved bassoon stays")
     -- Sax, and the preview of its held note.
     state.played = {}
     state.settings.DBR_ARCANEBLASTCOUNTER_NOTESET:SetValue("sax")

@@ -5,6 +5,11 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.30.0
+### Features
+- **A softer sound for stacks:** combo points and Arcane Blast stacks now play a quiet little bell on new installs, instead of the bassoon. It still rises as you build. Heating Up and Fingers of Frost ring the same bell at each stack. If you already use Dyre's Buff Reminders, your sounds stay as they are. To switch, open `/dbr` and set **Note set** to **Soft bell**. For the two procs, pick **Dyre's Soft Bell** in their sound menus. This needs the latest Dyre's Sounds. Thanks to the player who said it sounded like a circus orchestra!
+- The combo point sounds are now in the **Combo point counter** section of `/dbr`, right with the counter, for Rogues and Druids. They used to be at the bottom of the page. Pick a **Note set** and you'll hear it.
+
 ## 1.29.1
 ### Fixes
 - The **Weapon stone**, **Weapon oil**, and **Well Fed** icons now glow while something's missing, like your other reminders, and turn yellow when it's about to run out. If you picked **Red border** under **Missing buff** in `/dbr`, they follow that too.

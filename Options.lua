@@ -568,17 +568,19 @@ local function AddComboSound(which, label, tooltip, default, comboSwitch)
     Nest(dropdown, switch, function() return saved.enabled and saved[which] end)
 end
 
--- The combo point chimes section (author, 1.6.0), for Rogues and Druids.
-local function AddComboSection()
+-- The combo point chimes (author, 1.6.0), for Rogues and Druids: rows inside
+-- the Combo point counter's section, where Arcane Blast's counter has its
+-- notes (Dyre, 2026-12-29). Their switch is their own: the counter's Enable
+-- does not grey them, so the chimes work with the counter off.
+local function AddComboRows()
     if not DBR.HasComboChimes() then
         return
     end
-    Heading("Combo Point Chimes")
     local tooltip = "Play a note for each combo point you earn, and a sound when you spend them."
     if not DBR.SoundLibrary() then
         tooltip = tooltip .. " Install Dyre's Sounds to hear them."
     end
-    local comboSwitch = Flag("DBR_COMBO_ENABLED", "Enable", "combo", "enabled", true, tooltip, function() end)
+    local comboSwitch = Flag("DBR_COMBO_ENABLED", "Sound for each point", "combo", "enabled", true, tooltip, function() end)
     local function ComboOn() return DBR.db.combo.enabled end
     AddComboSound("full", "Full", "Play a sound when you reach the most combo points.", DBR.COMBO_FULL_SOUND,
         comboSwitch)
@@ -596,6 +598,8 @@ local function AddComboSection()
             DBR.SetComboNoteSet(value)
             Settings.NotifyUpdate(Var("DBR_COMBO_FULL_SOUND"))
             Settings.NotifyUpdate(Var("DBR_COMBO_SPEND_SOUND"))
+            -- The set's held note, as Arcane Blast's Note set row plays it.
+            DBR.PreviewCombo("full")
         end)
     local function Choices()
         local container = Settings.CreateControlTextContainer()
@@ -1879,6 +1883,9 @@ local function AddStackCounterSection(key)
                 sound, function() return On() and saved.sound end)
         end
     end
+    if key == "comboCounter" and Own() then
+        AddComboRows()
+    end
     local widget = DBR.StackCounterWidget(key)
     if widget then
         AddCounterSizes(widget, key, spec.title, On, {prefix, prefix .. "_THEME"})
@@ -1995,7 +2002,6 @@ function DBR.InitializeOptions()
     Section(2)
     Section(3)
     AddCastsSection()
-    AddComboSection()
 end
 
 function DBR.OpenSettings()

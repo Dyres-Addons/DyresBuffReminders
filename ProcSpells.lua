@@ -163,16 +163,19 @@ DBR.PROC_LOOKS = {
     Look("steel", "Steel", "SteelArc", true),
     Look("nature", "Nature", "NatureArc", false),
 }
+-- The stacking procs (Fingers of Frost, Heating Up) ring the soft bell's third
+-- note at each stack: an aura sound cannot read the count, so it cannot rise
+-- (Dyre, 2026-12-29: "use the same stack-sounds across the board").
 DBR.PROC_CUES = {
     {key = "missilebarrage", label = "Missile Barrage", buff = "Missile Barrage", class = "MAGE",
         talents = {400588, 1326083}, ids = {400589, 44401}, color = {0.62, 0.8, 1}, sound = "alertselect",
         macroTooltip = true},
     {key = "fingersoffrost", label = "Fingers of Frost", buff = "Fingers of Frost", class = "MAGE",
-        talents = {400647}, ids = {400670, 44544}, color = {0.7, 0.95, 1}, sound = "frostyicespell1",
+        talents = {400647}, ids = {400670, 44544}, color = {0.7, 0.95, 1}, sound = "softbell3",
         stacks = 2, look = "frost",
         tooltip = "\n\nWith two charges up, both arcs show; when you use one, the right arc goes."},
     {key = "heatingup", label = "Heating Up", buff = "Heating Up", class = "MAGE",
-        talents = {400624}, ids = {400625}, color = {1, 0.45, 0.1}, sound = "powerup",
+        talents = {400624}, ids = {400625}, color = {1, 0.45, 0.1}, sound = "softbell3",
         stacks = 3, look = "fire",
         tooltip = "\n\nThe left arc shows from the first stack, and both show at three, when Pyroblast is fastest."},
     {key = "mageclearcasting", label = "Clearcasting", buff = "Clearcasting",
@@ -326,17 +329,25 @@ DBR.COMBO_CLASSES = {ROGUE = true, DRUID = true}
 -- 1.3.0's "Dyre's Sax", Bb up to the held high Bb. notes: the points below
 -- the most; full and spend: the Full and Spend sounds' defaults. "full" plays
 -- Full's sound for every point and keeps the Full and Spend sounds as they are.
+-- Soft bell (Dyre, 2026-12-29), the default since then for new installs: four
+-- rising notes and a held fifth, from Dyre's Sounds; a saved set stays.
 DBR.COMBO_SETS = {
+    bell = {label = "Soft bell", notes = {"softbell1", "softbell2", "softbell3", "softbell4"}, full = "softbell5",
+        spend = "softbell1"},
     bassoon = {label = "Bassoon", notes = {"bassoon1", "bassoon2", "bassoon3", "bassoon4", "bassoon5", "bassoon6",
         "bassoon7"}, full = "bassoon8", spend = "bassoon1"},
     sax = {label = "Sax", notes = {"sax1", "sax2", "sax3", "sax4", "sax5", "sax6", "sax7"}, full = "sax8",
         spend = "sax1"},
     full = {label = "Same as Full"},
 }
-DBR.COMBO_SET_ORDER = {"bassoon", "sax", "full"}
-DBR.COMBO_DEFAULT_SET = "bassoon"
-DBR.COMBO_FULL_SOUND = DBR.COMBO_SETS.bassoon.full
-DBR.COMBO_SPEND_SOUND = DBR.COMBO_SETS.bassoon.spend
+DBR.COMBO_SET_ORDER = {"bell", "bassoon", "sax", "full"}
+DBR.COMBO_DEFAULT_SET = "bell"
+DBR.COMBO_FULL_SOUND = DBR.COMBO_SETS.bell.full
+DBR.COMBO_SPEND_SOUND = DBR.COMBO_SETS.bell.spend
+-- With a Dyre's Sounds that lacks the soft bell, its notes play the bassoon's
+-- (the held one the held one).
+DBR.COMBO_BELL_FALLBACK = {softbell1 = "bassoon1", softbell2 = "bassoon2", softbell3 = "bassoon3",
+    softbell4 = "bassoon4", softbell5 = "bassoon8"}
 -- With a Dyre's Sounds older than 1.4.0 a bassoon note plays the sax note of
 -- the same number (then the chimes' default).
 DBR.COMBO_FALLBACK = {pattern = "^bassoon(%d)$", prefix = "sax"}

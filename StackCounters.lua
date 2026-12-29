@@ -42,8 +42,8 @@ DBR.ARCANE_BLAST_SPELL = 1239696
 DBR.ARCANE_BLAST_AURA = 400573
 DBR.ARCANE_BLAST_SECONDS = 18
 -- The note sets for Arcane Blast's stacks: the combo chimes' own.
-DBR.ARCANE_BLAST_NOTE_SETS = {"bassoon", "sax"}
-DBR.DEFAULT_ARCANE_BLAST_NOTES = "bassoon"
+DBR.ARCANE_BLAST_NOTE_SETS = {"bell", "bassoon", "sax"}
+DBR.DEFAULT_ARCANE_BLAST_NOTES = "bell"
 
 local MIN_TOOLKIT = 1
 local COMBO_POWER = 4
@@ -139,7 +139,8 @@ local function SanitizeOne(saved, spec, sanitizePosition)
         repaired.sound = saved.sound ~= false
         -- soundKey (the aura sound's file, before the notes) is dropped.
         local set = saved.noteSet
-        repaired.noteSet = (set == "bassoon" or set == "sax") and set or DBR.DEFAULT_ARCANE_BLAST_NOTES
+        local known = type(set) == "string" and DBR.COMBO_SETS[set]
+        repaired.noteSet = known and known.full and set or DBR.DEFAULT_ARCANE_BLAST_NOTES
     end
     return repaired
 end

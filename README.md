@@ -261,7 +261,7 @@ gold mark at the target.
   round, as the stacks last that long from the first cast. After a `/reload`
   mid-round, the timer comes back with the next round. **Sound for each
   stack** plays a note per stack that rises as they build, with a held note
-  at 4, also in combat; **Note set** picks Bassoon or Sax, the combo point
+  at 4, also in combat; **Note set** picks Soft bell, Bassoon, or Sax, the combo point
   chimes' notes. After a `/reload` mid-round, the notes start again with the
   next round. The rows are
   greyed until you learn Arcane Blast. Classic Era has no Arcane Blast, so no
@@ -482,16 +482,19 @@ Rogues, and Druids in Cat Form: a note as you earn each combo point, rising
 from low Bb, a held note when you reach the most, and low Bb again when you
 spend them, also in combat. Several points at once play in order. One point
 fading out of combat, a new target, and leaving Cat Form are silent. Under
-**Combo Point Chimes** in `/dbr`: **Enable**, **Full** and **Spend** (each
+**Combo point counter** in `/dbr`: **Sound for each point**, **Full** and **Spend** (each
 with its own sound), **Only when full**, and **Note set**:
 
-- **Bassoon** (the default; Dyre's Sounds 1.4.0's "Dyre's Bassoon"): a quick
+- **Soft bell** (the default on new installs; "Dyre's Soft Bell"): a quiet
+  bell that rises, with a held note at the most.
+- **Bassoon** (Dyre's Sounds 1.4.0's "Dyre's Bassoon"): a quick
   comic climb, the held F at the most.
 - **Sax** (Dyre's Sounds 1.3.0's "Dyre's Sax"): a scale up to the held high
   Bb.
 - **Same as Full**: each point plays the Full sound.
 
 Full and Spend follow the set unless you chose your own sound. With a Dyre's
+Sounds that lacks the Soft bell, the Bassoon plays. With a Dyre's
 Sounds older than 1.4.0 the Bassoon plays the Sax notes; with one older than
 1.3.0, its default chime.
 

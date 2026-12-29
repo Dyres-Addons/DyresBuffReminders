@@ -114,7 +114,7 @@ While a proc is up, an arc shows on each side of your character, and a sound pla
 Every proc of your class is listed and greyed out until you learn its talent. Each one has its own arc and sound switches, and one switch turns them all off. The arcs need Dyre's Toolkit 2.12 or later. With an older one, you get the sounds only.
 
 ### Combo point chimes
-Rogues, and Druids in Cat Form, hear a rising note for each combo point, a held note at the most points, and a sound when they spend them. The default is a comic bassoon climb. You can pick a sax scale instead, or one sound for every point.
+Rogues, and Druids in Cat Form, hear a rising note for each combo point, a held note at the most points, and a sound when they spend them. The default is a soft bell. You can pick a comic bassoon climb or a sax scale instead, or one sound for every point.
 
 ### Cast chimes
 A short sound plays right after you cast a travel spell or shift into a Druid form, also in combat. Aspect of the Cheetah, Sprint, Dash, and Travel Form say "Meep meep". Bear Form says "Rawr" and Cat Form says "Meow". Warriors can add Charge, Intercept, Execute, and a few other moves, and each one has its own switch and sound.

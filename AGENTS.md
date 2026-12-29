@@ -949,7 +949,7 @@ spells that make a warning apply. Ask the author before changing
   false from before it), `target`, `theme` ("bar", "arcUp",
   "arcDown"), `side` ("left", "right"), and the widget's `position`, `scale`,
   `opacity`; Arcane Blast also `sound` (default true) and `noteSet`
-  ("bassoon" or "sax", default "bassoon"; the aura sound's `soundKey` is
+  ("bell", "bassoon", or "sax", default "bell"; the aura sound's `soundKey` is
   dropped on load). Repaired with the Toolkit's `SanitizeStackCounter` when there.
   In the profile. One key per feature: a character is one class.
 - Each counter, and the combo point chimes, follows its own switch only, not
@@ -998,7 +998,7 @@ spells that make a warning apply. Ask the author before changing
   watches every listed setting but the parent's own; Dyre, 2026-12-17: "The
   'side' doesn't unlock when you pick arc"),
   Arcane Blast's `_SOUND` ("Sound for each stack") and `_NOTESET` ("Note set":
-  Bassoon, Sax; a pick plays its held note), then the size rows. Greyed, never
+  Soft bell, Bassoon, Sax; a pick plays its held note), then the size rows. Greyed, never
   hidden, until the Toolkit has `STACK_COUNTER_VERSION` (the Enable tooltip
   then adds "Needs a newer Dyre's Toolkit."), and Arcane Blast's until the
   character knows 1239696 (by ID or spellbook name).
@@ -1393,7 +1393,7 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   (unreleased; brainsenhh on CurseForge, 2026-12-16): talent 400624 (as
   TalentsForeverBook), buff 400625, 20 s, 3 stacks, each -25% Pyroblast cast time
   (Forever 1.60.1.71427's Spell, SpellEffect, SpellAuraOptions, SpellMisc on
-  wago.tools); Fire, sound "powerup", `stacks = 3`: the engine's left arc from the
+  wago.tools); Fire, sound "softbell3" ("powerup" until 2026-12-29), `stacks = 3`: the engine's left arc from the
   first stack, the right one at three, the sound at each stack. Two arcs cannot
   show two stacks apart from one, and the engine has no sound for the buff's end
   (`UnitAuraSoundTrigger.Removed` exists): both would be Toolkit changes. The
@@ -1483,7 +1483,12 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   Envenom; Ferocious Bite, Rip, TBC's Maim). To confirm on Forever.
 - Note sets (`DBR.COMBO_SETS`; author, 1.7.0: "Try this as the primary
   theme for combo-point notes, move what we have to a second theme"):
-  "Bassoon" (default; Dyre's Sounds 1.4.0, bassoon1 upward, Full bassoon8,
+  "Soft bell" (the default since 2026-12-29, for new installs only: a saved
+  set stays; Dyre: "Soft bell", then "use the same stack-sounds across the
+  board", so Fingers of Frost and Heating Up ring softbell3 at each stack, and
+  Dyre's Debuff Tracker's Winter's Chill has the set too; softbell1 to 4, Full
+  softbell5, Spend softbell1; missing in an older Dyre's Sounds: the bassoon),
+  "Bassoon" (Dyre's Sounds 1.4.0, bassoon1 upward, Full bassoon8,
   the held F, Spend bassoon1), "Sax" (1.3.0, sax1 upward, Full sax8, Spend
   sax1), and "Same as Full" (each point plays Full's sound). Full and Spend
   follow a set with notes when they hold some set's default (the player
@@ -1493,7 +1498,9 @@ toggle lives in DSU". docs/CUE_MODEL.md: families Proc and Window.
   bassoon key an older Dyre's Sounds lacks plays the sax note of the same
   number, then the chimes' default.
 - Settings `db.combo` = {enabled, full, spend, onlyFull, noteSet,
-  fullSound, spendSound}: a "Combo Point Chimes" section (Rogues and
+  fullSound, spendSound}: since 2026-12-29 rows in the "Combo point counter"
+  section, its switch now "Sound for each point" and not greyed by the
+  counter's Enable (Dyre could not find them; before, an own section, Rogues and
   Druids): Enable, Full and Spend (switch and sound, the chimes' two-row
   fallback), "Only when full" (off), "Note set" (a dropdown; none without
   `Settings.CreateDropdown` and `CreateControlTextContainer`). 1.6.0's

@@ -1,6 +1,6 @@
 local _, DBR = ...
 
-local USAGE = "Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes, Combo Point Chimes), /dbr unlock, "
+local USAGE = "Use /dbr (settings: Reminders, Consumables, Chimes, Procs, Cast Chimes), /dbr unlock, "
     .. "/dbr lock, /dbr reset, /dbr show <proc>, /dbr debug, /dbr probe on|off, or /dbr sprobe [watch]."
 local UNAVAILABLE = "Dyre's Buff Reminders is unavailable. Check the DBR login message."
 
