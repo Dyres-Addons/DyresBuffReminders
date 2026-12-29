@@ -1179,9 +1179,14 @@ spells that make a warning apply. Ask the author before changing
   parent or anchor them to the bar or an icon: that makes the bar protected, and
   it must change in combat. They are placed by numbers on UIParent, again at each
   refresh and each `SetPoint` of the bar. Made and changed out of combat only,
-  hidden at `PLAYER_REGEN_DISABLED`. None for a stone you would have to make, nor
+  hidden at `PLAYER_REGEN_DISABLED`. None for a stone you would have to make (asked
+  again 2026-12-29; Dyre: "I think that part is fine"), nor
   for Well Fed. Replacing one that is running out can raise the game's own
   question. `/dbr debug`: "consumableClick". Works in client (Dyre, 2026-12-27).
+- Look (Dyre, 2026-12-29: "uses the red border instead of the glowing one"):
+  food, oil, and stone follow `db.missingStyle` while missing (`DBR.CreateAlert`,
+  `DBR.ShowAlert` in Reminders.lua) and are yellow while running out. The food's
+  glow is icon size under its aura slot. Ammo and reagents keep the red border.
 - One tokened `C_Timer` for the next start or end; events only.
 
 ### Cooldown chimes (built; merged from DCC)

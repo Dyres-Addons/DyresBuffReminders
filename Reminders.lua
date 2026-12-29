@@ -1274,6 +1274,33 @@ local function SizeAlert(icon)
     end
 end
 
+-- Also for the Consumables bar's food, oil, and stone (Consumables.lua).
+function DBR.CreateAlert(icon)
+    -- The missing glow (SetBorder), a child of the border frame. Our own
+    -- frame with the template's art, not ActionButtonSpellAlertTemplate: its
+    -- mixin stops the loop on hide and does not start it again, and our icon
+    -- hides and shows by its driver in combat. A plain frame with an engine
+    -- animation: no clicks, no scripts, no OnUpdate.
+    local alert = CreateFrame("Frame", nil, icon.glow)
+    alert:EnableMouse(false)
+    alert:Hide()
+    local art = alert:CreateTexture(nil, "ARTWORK")
+    art:SetAllPoints()
+    art:SetAtlas(GLOW_ATLAS)
+    local flip = alert:CreateAnimationGroup()
+    flip:SetLooping("REPEAT")
+    local book = flip:CreateAnimation("FlipBook")
+    book:SetTarget(art)
+    book:SetFlipBookRows(GLOW_ROWS)
+    book:SetFlipBookColumns(GLOW_COLUMNS)
+    book:SetFlipBookFrames(GLOW_FRAMES)
+    book:SetFlipBookFrameWidth(0)
+    book:SetFlipBookFrameHeight(0)
+    book:SetDuration(GLOW_SECONDS)
+    alert.art, alert.flip = art, flip
+    icon.alert = alert
+end
+
 local function ShowAlert(icon, on)
     local alert = icon.alert
     if not alert then
@@ -1290,6 +1317,7 @@ local function ShowAlert(icon, on)
         alert:Hide()
     end
 end
+DBR.ShowAlert = ShowAlert
 
 -- Out of combat: our icon's own border, red while missing, else none. Under
 -- the aura slot it stays red, so it shows the moment the slot goes. With
@@ -2381,29 +2409,7 @@ local function CreateIcon(reminder, bar, name, template)
     fade:SetToAlpha(PULSE_LOW_ALPHA)
     fade:SetDuration(PULSE_SECONDS)
     icon.pulse = pulse
-    -- The missing glow (SetBorder), a child of the border frame. Our own
-    -- frame with the template's art, not ActionButtonSpellAlertTemplate: its
-    -- mixin stops the loop on hide and does not start it again, and our icon
-    -- hides and shows by its driver in combat. A plain frame with an engine
-    -- animation: no clicks, no scripts, no OnUpdate.
-    local alert = CreateFrame("Frame", nil, glow)
-    alert:EnableMouse(false)
-    alert:Hide()
-    local art = alert:CreateTexture(nil, "ARTWORK")
-    art:SetAllPoints()
-    art:SetAtlas(GLOW_ATLAS)
-    local flip = alert:CreateAnimationGroup()
-    flip:SetLooping("REPEAT")
-    local book = flip:CreateAnimation("FlipBook")
-    book:SetTarget(art)
-    book:SetFlipBookRows(GLOW_ROWS)
-    book:SetFlipBookColumns(GLOW_COLUMNS)
-    book:SetFlipBookFrames(GLOW_FRAMES)
-    book:SetFlipBookFrameWidth(0)
-    book:SetFlipBookFrameHeight(0)
-    book:SetDuration(GLOW_SECONDS)
-    alert.art, alert.flip = art, flip
-    icon.alert = alert
+    DBR.CreateAlert(icon)
     icon:Hide()
     return icon
 end

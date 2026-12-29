@@ -247,8 +247,11 @@ not show means a wrong talent ID: report it with `/dbr debug`.
 - [ ] Weapon stone, a melee class: carry a sharpening stone with a sword and none
       applied: red icon; apply it: gone. With a mace, only a weightstone counts.
       Two weapons: the icon stays until both hands have one.
-- [ ] Weapon stone, a Blacksmith with a recipe, its materials, and no stone: red
-      icon, "you can make one"; `/dbr debug` says `make=true`.
+- [ ] Weapon stone, a Blacksmith with a recipe, its materials, and no stone: a
+      glowing icon, "you can make one"; `/dbr debug` says `make=true`. Make
+      one, and a click puts it on.
+- [ ] Weapon stone, oil, and Well Fed, missing: the glow, or the red border with
+      Missing buff on Red border; running out: yellow.
 - [ ] Well Fed, turned on: a red icon; eat a buff food: gone, and `/dbr debug`
       lists its ID in seenIDs. In a battleground, die: the icon is back after the
       resurrection; eat the same food: the game's food picture covers it.

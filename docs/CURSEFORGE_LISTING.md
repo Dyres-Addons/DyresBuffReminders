@@ -96,8 +96,8 @@ A **Consumables bar** counts them, also in combat. When you're low, the count tu
 - Druids see Rebirth's seeds and Gift of the Wild's berries. Mages see Arcane Powder. Warlocks see Infernal Stones and Demonic Figurines. Each one is there once you know its spell.
 - Turn on **Only when low** and an icon shows only once you're down to its warning number, so a full stack of Arcane Powder doesn't sit on your screen all day. Thanks to spacedogscrym and Neoila on CurseForge for asking.
 - With the **Reagent Economy** Legacy talent, the reagent icons hide, because your spells don't need them.
-- **Weapon oil** and **Weapon stone** show a red icon when your weapon has none on it and you carry one you can use, or when it's about to run out. Click the icon outside of combat to put one on. Blacksmiths also see the stone icon when they have the recipe and materials to make one.
-- **Well Fed** shows a red icon while you have no food buff, and it comes back after you die, even in a battleground. It's off at first. Thanks to the CurseForge player who asked for food and oil.
+- **Weapon oil** and **Weapon stone** show a glowing icon when your weapon has none on it and you carry one you can use, or when it's about to run out. Click the icon outside of combat to put one on. Blacksmiths also see the stone icon when they have the recipe and materials to make one.
+- **Well Fed** shows a glowing icon while you have no food buff, and it comes back after you die, even in a battleground. It's off at first. Thanks to the CurseForge player who asked for food and oil.
 
 ### Low mana and low health warnings
 Turn them on, and "Low mana" or "Low health" pulses on screen while it's at or below a percent you choose, so you can drink or heal up before the next pull. Start a fight that low, and you hear it too. Low mana works for every class with mana, low health for every class, and you can put each warning anywhere. Thanks to FreedomIsntFree on CurseForge for the idea.

@@ -1440,6 +1440,7 @@ local function AddMissingStyle(master, Enabled)
             end
             DBR.db.missingStyle = value
             DBR.RefreshReminders()
+            DBR.RefreshConsumables()
         end)
     local function Choices()
         local container = Settings.CreateControlTextContainer()

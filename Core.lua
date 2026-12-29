@@ -119,7 +119,7 @@ local REQUIRED_NAMESPACE = {
     "RefreshLowHealth", "PreviewLowHealth", "LowHealthWidget", "ReportLowHealthDebug",
     "SanitizeSoulstone", "SanitizeSoulstoneUp", "InitializeSoulstone", "PreviewSoulstone", "SoulstoneSample",
     "ReportSoulstoneDebug", "ShowWarning", "KnowsTalent", "ReagentsFree",
-    "SanitizeFoodIDs", "OilApplies", "StoneApplies",
+    "CreateAlert", "ShowAlert", "SanitizeFoodIDs", "OilApplies", "StoneApplies",
     "ClassChimes", "SoundLibrary", "ReportMissingSounds", "SanitizeChimes", "ImportChimes", "ReportOtherChimes",
     "InitializeChimes", "PreviewChime", "ReportChimesDebug",
     "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc", "ShowProc",

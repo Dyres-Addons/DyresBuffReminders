@@ -127,6 +127,7 @@ local ICON_GAP = 10
 local BORDER = 3
 local GOLD = {1, 0.82, 0}
 local RED = {1, 0.2, 0.2}
+local YELLOW = {1, 1, 0}
 local WHITE = {1, 1, 1}
 local PULSE_SECONDS = 0.6
 -- The count's font when its template gives none.
@@ -701,6 +702,18 @@ local function ShowUpkeep(entry, state, texture)
     local shown = (state == "missing" or state == "soon") and not Away()
     ShowCount(icon, shown and (state == "soon" and "low" or "missing") or "ok", nil)
     icon.count:SetText("")
+    -- As the reminders (Dyre, 2026-12-29): missing is "Missing buff"'s glow or
+    -- red border, running out is yellow. The food's glow stays inside its icon,
+    -- so the game's picture of the buff covers it.
+    local glowing = shown and state == "missing" and DBR.db.missingStyle == "glow" and DBR.GlowArt()
+    if glowing then
+        Pulse(icon, false)
+        icon.glow:SetBackdropBorderColor(RED[1], RED[2], RED[3], 0)
+    elseif shown and state == "soon" then
+        icon.glow:SetBackdropBorderColor(YELLOW[1], YELLOW[2], YELLOW[3])
+    end
+    icon.underSlot = entry == upkeep.food and upkeep.layer ~= nil
+    DBR.ShowAlert(icon, glowing)
     return shown or not DBR.db.locked
 end
 
@@ -1094,6 +1107,7 @@ function DBR.InitializeConsumables(class)
         -- Inside the icon, so the game's food buff covers it whole.
         icon.glow:ClearAllPoints()
         icon.glow:SetAllPoints(icon)
+        DBR.CreateAlert(icon)
         made[1].icon = icon
         ammo.icons[#ammo.icons + 1] = icon
     end

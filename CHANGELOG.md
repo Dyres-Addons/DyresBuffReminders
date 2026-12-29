@@ -5,6 +5,10 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.29.1
+### Fixes
+- The **Weapon stone**, **Weapon oil**, and **Well Fed** icons now glow while something's missing, like your other reminders, and turn yellow when it's about to run out. If you picked **Red border** under **Missing buff** in `/dbr`, they follow that too.
+
 ## 1.29.0
 ### Features
 - Priests: new **Power Word: Shield** reminder, one icon you can put anywhere. In a group with a tank, it watches the tank, and a click shields them. Solo, or with no tank in reach, it watches you. It stays quiet while **Weakened Soul** is up, then comes back when you can shield again. In a fight the game doesn't let AddOns see the tank's buffs, so there it goes by your own casts. It's on by default. If you don't want it, turn it off under **Reminders** in `/dbr`. Thanks to RyleyD on CurseForge for the idea!

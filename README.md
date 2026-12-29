@@ -320,10 +320,11 @@ so their icons hide and their settings are greyed. Ammo still counts.
 
 ## Food, weapon oil, and stones
 
-Three reminders in the same **Consumables** bar. Each shows a red icon only while
+Three reminders in the same **Consumables** bar. Each shows an icon only while
 something is missing or about to run out (the last 10% at first, **Remind before a
-buff runs out**). Click the oil's or the stone's icon to put the best one you carry
-on that weapon, main hand first. In combat the icons show, but a click does
+buff runs out**): a glow or a red border while it is missing, as you chose at
+**Missing buff**, and yellow while it is running out. Click the oil's or the
+stone's icon to put the best one you carry on that weapon, main hand first. In combat the icons show, but a click does
 nothing: the game does not let AddOns change buttons then. Well Fed, and a stone
 you would have to make first, are for looking at only.
 
