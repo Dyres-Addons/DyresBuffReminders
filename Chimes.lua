@@ -413,6 +413,7 @@ end
 local function Cancel(chime)
     chimes.generation[chime.key] = (chimes.generation[chime.key] or 0) + 1
     chimes.readyAt[chime.key] = nil
+    DBR.ReadyArcCooldown(chime.key)
 end
 
 -- Chimes `lead` seconds before a cooldown of this many seconds ends; a newer
@@ -421,6 +422,7 @@ local function Schedule(chime, seconds, source)
     Cancel(chime)
     local generation = chimes.generation[chime.key]
     chimes.readyAt[chime.key] = GetTime() + seconds
+    DBR.ReadyArcCooldown(chime.key, seconds)
     Log(string.format("scheduled %s #%d in %.1fs (%s)", chime.key, generation, seconds, source))
     C_Timer.After(math.max(0, seconds - DBR.db.chimes.lead), function()
         if chimes.generation[chime.key] ~= generation then

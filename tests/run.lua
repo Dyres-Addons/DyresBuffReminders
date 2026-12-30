@@ -1456,7 +1456,7 @@ end
 test("the TOC loads every runtime file in order, with the release metadata", function()
     equal(table.concat(RUNTIME_FILES, ","),
         "Commands.lua,Core.lua,Buffs.lua,Reminders.lua,AuraEngine.lua,Seals.lua,Consumables.lua,AspectBar.lua,"
-            .. "DrainLife.lua,LowWarnings.lua,Soulstone.lua,ChimeSpells.lua,"
+            .. "DrainLife.lua,ReadyArc.lua,LowWarnings.lua,Soulstone.lua,ChimeSpells.lua,"
             .. "Chimes.lua,"
             .. "ProcSpells.lua,Procs.lua,StackCounters.lua,Probe.lua,Options.lua")
     local state = fixture()
@@ -1512,11 +1512,11 @@ test("a mixed install stays off and says what to do", function()
     local noBuffs = fixture({files = {"Commands.lua", "Core.lua", "Reminders.lua", "Seals.lua", "Options.lua"}})
     contains(noBuffs.last(), "missing Buffs.lua, Seals.lua, ChimeSpells.lua, or ProcSpells.lua")
     local noChimes = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "Soulstone.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "ReadyArc.lua", "LowWarnings.lua", "Soulstone.lua", "ChimeSpells.lua", "ProcSpells.lua", "Procs.lua",
         "Options.lua"}})
     contains(noChimes.last(), "missing ClassChimes")
     local noProcs = fixture({files = {"Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua",
-        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "Soulstone.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
+        "Seals.lua", "Consumables.lua", "AspectBar.lua", "DrainLife.lua", "ReadyArc.lua", "LowWarnings.lua", "Soulstone.lua", "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua",
         "Options.lua"}})
     contains(noProcs.last(), "missing ClassProcs")
 end)
@@ -8226,6 +8226,17 @@ engineTest("proc cues: Heating Up: Fire arcs, the right one at three stacks, a s
     equal(left.ids[400624], nil, "never the talent, which has the same name")
     equal(left.button.display.stackGate, nil, "the left arc: from the first stack")
     equal(right.button.display.stackOptions.minApplications, 3, "the right arc: at three")
+    -- Proc engine 4 (Toolkit 2.31.0): the left arc is faint until two stacks.
+    local tooltip
+    for _, cue in ipairs(state.dbr.PROC_CUES) do
+        if cue.key == "heatingup" then tooltip = cue.tooltip end
+    end
+    if state.toolkit.PROC_ENGINE_VERSION >= 4 then
+        equal(handle.Container("heatingup", "leftFull").slots[1].button.display.stackOptions.minApplications, 2)
+        contains(tooltip, "One stack is a faint left arc")
+    else
+        contains(tooltip, "The left arc shows from the first stack")
+    end
     local triggers = {}
     for _, entry in pairs(state.auraSounds) do
         if entry.info.spellID == 400625 then triggers[entry.trigger] = true end
@@ -10076,6 +10087,141 @@ test("chimes: the spoken text is repaired: one line, trimmed, at most 100 bytes,
     equal(db.chimes.speech.frostnova, nil)
     equal(db.chimes.speech.gone, nil, "only chime spells")
 end)
+
+-- The Fire Blast arc (Dyre, 2026-12-29, from user_kknnzo4ewmlh406z on CurseForge) ----------
+-- It draws in the ring's procs lane, shared since Toolkit 2.31.0: like the
+-- proc engine tests, only beside ../DyresToolkit.
+local HAS_SHARED_LANE = HAS_PROC_ENGINE and HAS_STACK_COUNTER and (function()
+    local file = io.open(TOOLKIT_DIR .. "ArcRing.lua", "rb")
+    local found = file ~= nil and file:read("*a"):find("ARC_LANE_SHARED = true", 1, true) ~= nil
+    if file then file:close() end
+    return found
+end)()
+if HAS_SHARED_LANE then
+    local FIRE_BLAST = 2136
+    local function mage(options)
+        options = options or {}
+        local state = fixture({class = options.class or "MAGE", known = options.known or {[FIRE_BLAST] = true},
+            procEngine = HAS_PROC_ENGINE, db = options.db or {readyArc = {enabled = true}}})
+        return state, state.env.DyresBuffRemindersReadyArc
+    end
+    local function combat(state, on)
+        state.combat = on
+        state.emit(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
+    end
+
+    test("Fire Blast arc: in combat only, gone from the cast until the cooldown ends, chime off", function()
+        local state, frame = mage()
+        equal(state.dbr.db.chimes.spells.fireblast, false, "the chime is off")
+        equal(frame.shown, false, "out of combat")
+        combat(state, true)
+        equal(frame.shown, true, "ready")
+        state.cast(FIRE_BLAST)
+        equal(frame.shown, false, "on cooldown")
+        state.advance(7.5)
+        equal(frame.shown, false, "not early, as the chime is")
+        state.advance(0.6)
+        equal(frame.shown, true, "ready again")
+        equal(#state.played, 0, "no sound")
+        state.cast(FIRE_BLAST)
+        combat(state, false)
+        equal(frame.shown, false, "the fight is over")
+        state.advance(20)
+        equal(frame.shown, false)
+        combat(state, true)
+        equal(frame.shown, true)
+        equal(frame.scripts.OnUpdate, nil, "no OnUpdate")
+    end)
+
+    test("Fire Blast arc: a second cast replaces the first timer; another spell's cooldown does nothing", function()
+        local state, frame = mage()
+        combat(state, true)
+        state.cast(FIRE_BLAST)
+        state.advance(6)
+        state.cast(FIRE_BLAST)
+        state.advance(3)
+        equal(frame.shown, false, "the first timer is dead")
+        state.advance(5.1)
+        equal(frame.shown, true)
+        state.dbr.ReadyArcCooldown("blink", 15)
+        equal(frame.shown, true)
+        state.dbr.ReadyArcCooldown("fireblast", 8)
+        state.dbr.ReadyArcCooldown("fireblast")
+        equal(frame.shown, true, "a reset")
+    end)
+
+    test("Fire Blast arc: on by default, in the ring's procs lane, with its rows under Procs", function()
+        local state, frame = mage({db = {}})
+        local lane = state.toolkit.ArcLane("procs")
+        equal(frame.parent, lane.frame, "in the ring, no widget of its own")
+        equal(frame.dyre, nil)
+        equal(lane.active, true, "the lane takes room with no proc known")
+        combat(state, true)
+        equal(frame.shown, true, "on")
+        local row, side = state.row("DBR_READY_ARC"), state.row("DBR_READY_ARC_SIDE")
+        equal(row.setting:GetValue(), true)
+        equal(active(row), true)
+        row.setting:SetValue(false)
+        equal(frame.shown, false, "off")
+        equal(active(side), false, "greyed while off")
+        combat(state, false)
+        equal(lane.active, false, "off: no room")
+        state.toolkit.Unlock()
+        equal(frame.shown, false, "no sample while off")
+        row.setting:SetValue(true)
+        equal(frame.shown, true, "a sample")
+        state.toolkit.Lock()
+        equal(frame.shown, false)
+        state.settings.DBR_CHIMES_ENABLED:SetValue(false)
+        combat(state, true)
+        equal(frame.shown, true, "also with the chimes off")
+        local master = state.settings.DYRE_DYRESBUFFREMINDERS_PROCS_ENABLED
+        master:SetValue(false)
+        equal(frame.shown, false, "the Procs switch turns it off at once")
+        equal(active(row), false, "and greys it")
+        master:SetValue(true)
+        equal(frame.shown, true)
+        local _, off = mage({db = {readyArc = {enabled = false}}})
+        combat(_, true)
+        equal(off.shown, false, "a saved off stays")
+    end)
+
+    test("Fire Blast arc: at the bottom by default, or the top, the same distance out", function()
+        local state, frame = mage({db = {}})
+        local function y() return frame.points[#frame.points][5] end
+        local side = state.settings.DBR_READY_ARC_SIDE
+        equal(side:GetValue(), "bottom")
+        local below = y()
+        equal(below < 0, true)
+        side:SetValue("top")
+        equal(state.dbr.db.readyArc.side, "top")
+        equal(y(), -below)
+        side:SetValue("sideways")
+        equal(state.dbr.db.readyArc.side, "bottom", "a bad value: the default")
+        equal(y(), below)
+    end)
+
+    test("Fire Blast arc: a toolkit that cannot share a lane has no arc and no rows", function()
+        local state = fixture({class = "MAGE", known = {[FIRE_BLAST] = true}, procEngine = true,
+            beforeLogin = function(env) env.DyresToolkit.ARC_LANE_SHARED = nil end})
+        equal(state.env.DyresBuffRemindersReadyArc, nil)
+        equal(state.row("DBR_READY_ARC"), nil)
+        state.cast(FIRE_BLAST)
+    end)
+
+    test("Fire Blast arc: greyed until Fire Blast is learned; no arc for another class", function()
+        local state, frame = mage({known = {}})
+        equal(active(state.row("DBR_READY_ARC")), false)
+        combat(state, true)
+        equal(frame.shown, false)
+        state.known[FIRE_BLAST] = true
+        state.emit("SPELLS_CHANGED")
+        equal(frame.shown, true)
+        equal(active(state.row("DBR_READY_ARC")), true)
+        local _, other = mage({class = "WARLOCK"})
+        equal(other, nil)
+    end)
+end
 
 -- The Drain Life flash (Dyre, 2026-12-06, from ShadowTech87 on CurseForge) ----------------
 -- Health and mana are secret in combat on Forever. These mocks return a secret

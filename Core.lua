@@ -113,6 +113,8 @@ local REQUIRED_NAMESPACE = {
     "ReportConsumablesDebug", "SanitizeAspectBar", "InitializeAspectBar", "RefreshAspectBar", "AspectBarWidget",
     "ReportAspectBarDebug", "SanitizeDrainLife", "InitializeDrainLife", "RefreshDrainLife", "DrainLifeWidget",
     "DrainLifeKnown", "ReportDrainLifeDebug",
+    "SanitizeReadyArc", "InitializeReadyArc", "RefreshReadyArc", "ReadyArcCooldown", "ReadyArcKnown", "HasReadyArc",
+    "ReportReadyArcDebug",
     "ManaCurve", "PlainManaAlpha", "SanitizeLowMana", "HasMana", "LowManaReadable", "InitializeLowMana",
     "RefreshLowMana", "PreviewLowMana", "LowManaWidget", "ReportLowManaDebug",
     "LowHealthCurve", "PlainLowHealthAlpha", "SanitizeLowHealth", "LowHealthReadable", "InitializeLowHealth",
@@ -123,7 +125,7 @@ local REQUIRED_NAMESPACE = {
     "ClassChimes", "SoundLibrary", "ReportMissingSounds", "SanitizeChimes", "ImportChimes", "ReportOtherChimes",
     "InitializeChimes", "PreviewChime", "ReportChimesDebug",
     "ClassProcs", "HasProcSounds", "SanitizeProcs", "SanitizeProcSound", "ApplyProcSounds", "PreviewProc", "ShowProc",
-    "InitializeProcs", "ImportProcs", "SanitizeProcCues", "ImportProcCues", "ApplyProcs", "InitializeProcCues",
+    "ProcsOn", "InitializeProcs", "ImportProcs", "SanitizeProcCues", "ImportProcCues", "ApplyProcs", "InitializeProcCues",
     "SanitizeCasts", "ClassCasts", "InitializeCasts", "PreviewCast", "SanitizeCombo", "HasComboChimes",
     "InitializeCombo", "PreviewCombo", "ReportComboDebug",
     "ReportCastsDebug", "ReportProcsDebug", "OtherProcs", "ReportOtherProcs", "AddOnLoaded",
@@ -270,6 +272,9 @@ function DBR.SanitizeDB(db)
     if DBR.SanitizeDrainLife then
         db.drainLife = DBR.SanitizeDrainLife(db.drainLife, SanitizePosition)
     end
+    if DBR.SanitizeReadyArc then
+        db.readyArc = DBR.SanitizeReadyArc(db.readyArc)
+    end
     if DBR.SanitizeLowMana and DBR.SanitizeChimeSound then
         db.lowMana = DBR.SanitizeLowMana(db.lowMana, SanitizePosition)
         db.lowHealth = DBR.SanitizeLowHealth(db.lowHealth, SanitizePosition)
@@ -379,6 +384,7 @@ function DBR.ApplyProfile()
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
     DBR.RefreshDrainLife()
+    DBR.RefreshReadyArc()
     DBR.RefreshLowMana()
     DBR.RefreshLowHealth()
     DBR.RefreshStackCounters()
@@ -474,6 +480,7 @@ function DBR.ApplyLocked(locked)
     DBR.RefreshConsumables()
     DBR.RefreshAspectBar()
     DBR.RefreshDrainLife()
+    DBR.RefreshReadyArc()
     DBR.RefreshLowMana()
     DBR.RefreshLowHealth()
 end
@@ -518,6 +525,7 @@ function DBR.ReportDebug()
     DBR.ReportConsumablesDebug()
     DBR.ReportAspectBarDebug()
     DBR.ReportDrainLifeDebug()
+    DBR.ReportReadyArcDebug()
     DBR.ReportLowManaDebug()
     DBR.ReportLowHealthDebug()
     DBR.ReportStackCountersDebug()
@@ -597,6 +605,7 @@ events:SetScript("OnEvent", function(self, event, loadedName)
     DBR.InitializeConsumables(class)
     DBR.InitializeAspectBar(class)
     DBR.InitializeDrainLife(class)
+    DBR.InitializeReadyArc(class)
     DBR.InitializeLowMana()
     DBR.InitializeLowHealth()
     DBR.InitializeSoulstone(class)

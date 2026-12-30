@@ -5,6 +5,11 @@ The release builder copies the section for the TOC version into the GitHub
 release notes and the CurseForge changelog, and fails if that section is
 missing.
 
+## 1.31.0
+### Features
+- Mages: you can now tell your **Heating Up** stacks apart. One stack is a faint left arc, two is a bright one, and three is both arcs. This needs the latest Dyre's Toolkit. Thanks to user_kknnzo4ewmlh406z on CurseForge for the idea!
+- Mages: new **Fire Blast arc**, a small arc of flames with your other arcs while Fire Blast is ready. It only shows in a fight, and it's on by default. Under **Procs** in `/dbr` you can put it at the top or the bottom, or turn it off. This also needs the latest Dyre's Toolkit. This one came from user_kknnzo4ewmlh406z too!
+
 ## 1.30.0
 ### Features
 - **A softer sound for stacks:** combo points and Arcane Blast stacks now play a quiet little bell on new installs, instead of the bassoon. It still rises as you build. Heating Up and Fingers of Frost ring the same bell at each stack. If you already use Dyre's Buff Reminders, your sounds stay as they are. To switch, open `/dbr` and set **Note set** to **Soft bell**. For the two procs, pick **Dyre's Soft Bell** in their sound menus. This needs the latest Dyre's Sounds. Thanks to the player who said it sounded like a circus orchestra!

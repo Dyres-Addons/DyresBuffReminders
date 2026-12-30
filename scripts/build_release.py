@@ -21,7 +21,7 @@ from pathlib import Path
 
 ADDON = "DyresBuffReminders"
 RUNTIME_FILES = ("Commands.lua", "Core.lua", "Buffs.lua", "Reminders.lua", "AuraEngine.lua", "Seals.lua", "Consumables.lua",
-                 "AspectBar.lua", "DrainLife.lua", "LowWarnings.lua", "Soulstone.lua",
+                 "AspectBar.lua", "DrainLife.lua", "ReadyArc.lua", "LowWarnings.lua", "Soulstone.lua",
                  "ChimeSpells.lua", "Chimes.lua", "ProcSpells.lua", "Procs.lua", "StackCounters.lua", "Probe.lua",
                  "Options.lua")
 TEXT_FILES = (ADDON + ".toc",) + RUNTIME_FILES + ("LICENSE",)
@@ -29,7 +29,7 @@ TEXT_FILES = (ADDON + ".toc",) + RUNTIME_FILES + ("LICENSE",)
 # Shields Up 1.4), made by scripts/make_arcane_arcs.py and make_element_arcs.py. The builder requires
 # uncompressed 32-bit, power-of-two TGAs.
 MEDIA_FILES = ("Textures/ArcaneArc.tga", "Textures/ArcaneArcLeft.tga", "Textures/FireArc.tga",
-               "Textures/FireArcLeft.tga", "Textures/FrostArc.tga", "Textures/FrostArcLeft.tga",
+               "Textures/FireArcLeft.tga", "Textures/FireArcTop.tga", "Textures/FrostArc.tga", "Textures/FrostArcLeft.tga",
                "Textures/ShadowArc.tga", "Textures/ShadowArcLeft.tga",
                "Textures/SteelArc.tga", "Textures/SteelArcLeft.tga",
                "Textures/NatureArc.tga", "Textures/NatureArcLeft.tga")

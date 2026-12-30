@@ -1023,6 +1023,21 @@ spells that make a warning apply. Ask the author before changing
   the arc, the arc ring, and the curve feed for secret combo points (the
   Toolkit's).
 
+### The Fire Blast arc and Heating Up's stacks (built, unreleased; Dyre, 2026-12-29)
+
+- Both from user_kknnzo4ewmlh406z on CurseForge; Dyre: "Yes, build both".
+- ReadyArc.lua, Mages only: a small flame arc in the arc ring's procs lane, at the
+  top or the bottom (`db.readyArc.side`), in combat, while Fire Blast is ready.
+  Needs Toolkit 2.31.0's `ARC_LANE_SHARED`. Art: FireArcTop.tga, made from
+  FireArc.tga by scripts/make_ready_arc.py; the bottom is a flip. Chimes.lua's `Schedule` and
+  `Cancel` tell it the cooldown (`DBR.ReadyArcCooldown`), chime on or off.
+  `db.readyArc.enabled` starts on (Dyre: "Turn it on"). Its rows are in the
+  Procs section, after the proc arcs, and that section's Enable turns it off too
+  (Dyre, of its first place under Chimes: "it doesn't chime, why is it there?").
+- Heating Up has `fullAt = 2`: Dyre's Toolkit proc engine 4 (2.31.0) draws the
+  left arc at half strength below two stacks. An older engine ignores it, and
+  the row's tooltip is then `plainTooltip`.
+
 ### The Soulstone warning (built, unreleased; Dyre, 2026-12-25)
 
 - edwin_isme619 on CurseForge asked for a notice 1 minute before a Soulstone
@@ -1857,7 +1872,7 @@ switching; no account table.
 ## Project structure
 
 - Runtime files: DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua, Soulstone.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, ReadyArc.lua, LowWarnings.lua, Soulstone.lua,
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, StackCounters.lua, Probe.lua, Options.lua, loaded in that order. Commands
@@ -1978,7 +1993,7 @@ switching; no account table.
   player-facing changes; the builder puts it at the top of release-notes.md
   and fails without it.
 - Package only DyresBuffReminders.toc, Commands.lua, Core.lua,
-  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, LowWarnings.lua, Soulstone.lua,
+  Buffs.lua, Reminders.lua, AuraEngine.lua, Seals.lua, Consumables.lua, AspectBar.lua, DrainLife.lua, ReadyArc.lua, LowWarnings.lua, Soulstone.lua,
   ChimeSpells.lua,
   Chimes.lua,
   ProcSpells.lua, Procs.lua, StackCounters.lua, Probe.lua, Options.lua, Textures/ArcaneArc.tga,

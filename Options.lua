@@ -455,7 +455,7 @@ local function AddProcCuesSection(filter)
 end
 
 -- The proc sounds section, for a class with procs on a client that can play them.
-local function AddProcsSection(filter)
+local function AddProcRows(filter)
     if DBR.procEngine then
         return AddProcCuesSection(filter)
     end
@@ -482,6 +482,50 @@ local function AddProcsSection(filter)
     for _, proc in ipairs(spells) do
         AddProc(proc, library, procsSwitch)
     end
+    return true
+end
+
+-- The Fire Blast arc (ReadyArc.lua), after the proc arcs (Dyre, 2026-12-29,
+-- of its first place under Chimes: "it doesn't chime, why is it there?"). The
+-- section's Enable turns it off too. Greyed until Fire Blast is learned.
+local function AddReadyArc()
+    local watch = {"DYRE_DYRESBUFFREMINDERS_PROCS_ENABLED", "DBR_PROCS_ENABLED"}
+    local function Usable() return DBR.ReadyArcKnown() and DBR.ProcsOn() end
+    local row = Flag("DBR_READY_ARC", "Fire Blast arc", "readyArc", "enabled", true,
+        "Show a small arc of flames by your character in combat while Fire Blast is ready.", DBR.RefreshReadyArc)
+    Nest(row, nil, Usable, watch)
+    if type(Settings.CreateDropdown) ~= "function" or type(Settings.CreateControlTextContainer) ~= "function" then
+        return
+    end
+    local side = Register("DBR_READY_ARC_SIDE", Settings.VarType.String, "Position", DBR.DEFAULT_READY_ARC_SIDE,
+        function() return DBR.db.readyArc.side end,
+        function(value)
+            DBR.db.readyArc.side = value == "top" and "top" or DBR.DEFAULT_READY_ARC_SIDE
+            DBR.RefreshReadyArc()
+        end)
+    local function Choices()
+        local container = Settings.CreateControlTextContainer()
+        for _, choice in ipairs(DBR.READY_ARC_SIDES) do
+            container:Add(choice.key, choice.label)
+        end
+        return container:GetData()
+    end
+    Nest(Settings.CreateDropdown(category, side, Choices, "Whether the Fire Blast arc is above or below your character."),
+        row, function() return DBR.db.readyArc.enabled and Usable() end, watch)
+end
+
+local function AddProcsSection(filter)
+    local added = AddProcRows(filter)
+    if Part() == "master" or not DBR.HasReadyArc() or not Wanted(filter, DBR.READY_ARC.chime) then
+        return added
+    end
+    if not Own() and (not added or (tonumber(DBR.toolkit.SETTINGS_SECTIONS_VERSION) or 0) < 2) then
+        return added
+    end
+    if not added then
+        Heading("Procs")
+    end
+    AddReadyArc()
     return true
 end
 

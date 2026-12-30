@@ -434,6 +434,7 @@ class ReleaseTests(unittest.TestCase):
         # The proc arcs' art (ProcSpells.lua's DBR.PROC_ART, 1.13.0).
         self.assertEqual(builder.MEDIA_FILES, ("Textures/ArcaneArc.tga", "Textures/ArcaneArcLeft.tga",
                                                "Textures/FireArc.tga", "Textures/FireArcLeft.tga",
+                                               "Textures/FireArcTop.tga",
                                                "Textures/FrostArc.tga", "Textures/FrostArcLeft.tga",
                                                "Textures/ShadowArc.tga", "Textures/ShadowArcLeft.tga",
                                                "Textures/SteelArc.tga", "Textures/SteelArcLeft.tga",
@@ -444,6 +445,13 @@ class ReleaseTests(unittest.TestCase):
             for name in builder.MEDIA_FILES:
                 self.assertIn("DyresBuffReminders/" + name, names)
             self.assertEqual(len(names), len(builder.PACKAGE_FILES))
+
+
+    def test_committed_ready_arc_matches_the_build(self):
+        spec = importlib.util.spec_from_file_location("make_ready_arc", ROOT / "scripts" / "make_ready_arc.py")
+        arc = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(arc)
+        self.assertEqual((ROOT / "Textures" / "FireArcTop.tga").read_bytes(), arc.build())
 
 
 if __name__ == "__main__":

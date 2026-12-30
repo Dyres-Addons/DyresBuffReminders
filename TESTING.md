@@ -22,7 +22,7 @@
 
 ```sh
 .tools/luarocks-3.13.0-win32/win32/lua5.1/bin/lua5.1.exe tests/run.lua
-.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua LowWarnings.lua Soulstone.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
+.tools/luarocks-3.13.0-win32/win32/lua5.1/bin/luac5.1.exe -p Commands.lua Core.lua Buffs.lua Reminders.lua AuraEngine.lua Seals.lua Consumables.lua AspectBar.lua DrainLife.lua ReadyArc.lua LowWarnings.lua Soulstone.lua ChimeSpells.lua Chimes.lua ProcSpells.lua Procs.lua Probe.lua Options.lua tests/run.lua
 # The proc cue tests (1.13.0) need ../DyresToolkit with proc engine 2; with
 # the copy in tests/toolkit they say "skipped" and pass.
 .tools/python-3.13.7/python.exe -m unittest discover -s tests -p 'test_*.py'

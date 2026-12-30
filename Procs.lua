@@ -545,6 +545,10 @@ local function LocalizeProcTooltips()
         if proc.macroTooltip then
             proc.tooltip = DBR.MISSILE_BARRAGE_TOOLTIP .. DBR.MissileBarrageMacro()
         end
+        -- Before engine 4 the left arc looks the same at one stack and two.
+        if proc.fullAt and DBR.ProcEngine().PROC_ENGINE_VERSION < 4 then
+            proc.tooltip = proc.plainTooltip
+        end
     end
 end
 
@@ -564,9 +568,22 @@ function DBR.InitializeProcCues()
         store = cues.steppedAside and function() return ASIDE_STORE end or function() return DBR.db.procCues end,
         learned = function() return DBR.db.procIDs end,
     })
+    if cues.handle then
+        -- The Procs section's Enable calls Apply: the Fire Blast arc follows it.
+        local apply = cues.handle.Apply
+        function cues.handle.Apply()
+            apply()
+            DBR.RefreshReadyArc()
+        end
+    end
     if cues.handle and cues.steppedAside then
         DBR.Report(SAO_ASIDE)
     end
+end
+
+-- The Procs section's Enable: the engine's, or Proc Chimes'.
+function DBR.ProcsOn()
+    return (DBR.procEngine and DBR.db.procCues or DBR.db.procs).enabled ~= false
 end
 
 -- After a setting change or a profile copy: the engine's or Proc Chimes'.
